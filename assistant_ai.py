@@ -4,6 +4,8 @@ import http.client
 import json
 import os
 import re
+import socket
+import ssl
 import threading
 from pathlib import Path
 
@@ -98,6 +100,43 @@ def context(db, mode, sid, rowid):
     return summary + "".join(f"\n{tag} : {n}" for tag, n in sorted(counts.items()))
 
 
+def network_error(exc):
+    # Never include the request, server body, or raw exception in the UI.
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return "Certificat OpenAI non vérifié. Contrôlez la date du PC et le réseau."
+    if isinstance(exc, ssl.SSLError):
+        return "Échec de la connexion sécurisée TLS à OpenAI."
+    if isinstance(exc, socket.gaierror):
+        return "Erreur DNS. Le PC ne trouve pas api.openai.com."
+    if isinstance(exc, TimeoutError):
+        return (
+            "Délai dépassé. La demande peut avoir été reçue. Aucun renvoi automatique."
+        )
+    if isinstance(exc, ConnectionRefusedError):
+        return "Connexion refusée par le réseau ou le serveur."
+    if isinstance(exc, (ConnectionError, http.client.HTTPException)):
+        return "Connexion interrompue pendant l’échange avec OpenAI."
+    if isinstance(exc, OSError):
+        return f"Erreur réseau (code {getattr(exc, 'winerror', None) or exc.errno})."
+    return f"Erreur interne de l’assistant ({type(exc).__name__})."
+
+
+def check_connection():
+    conn = http.client.HTTPSConnection("api.openai.com", timeout=12)
+    try:
+        conn.request(
+            "POST", "/v1/responses", b"{}", {"Content-Type": "application/json"}
+        )
+        status = conn.getresponse().status
+        if status != 401:
+            raise ValueError(
+                f"Réponse inattendue du service (HTTP {status}). Clé non testée."
+            )
+        return "OpenAI est joignable. Test sans clé et sans données d’analyse."
+    finally:
+        conn.close()
+
+
 def request(key, prompt):
     if not re.fullmatch(r"sk-[A-Za-z0-9_-]{20,}", key):
         raise ValueError("Saisissez une nouvelle clé API valide.")
@@ -112,7 +151,7 @@ def request(key, prompt):
             max_output_tokens=1200,
         )
     ).encode()
-    conn = http.client.HTTPSConnection("api.openai.com", timeout=45)
+    conn = http.client.HTTPSConnection("api.openai.com", timeout=120)
     try:
         conn.request(
             "POST",
@@ -124,7 +163,8 @@ def request(key, prompt):
         if response.status != 200:
             raise ValueError(
                 {
-                    401: "Clé refusée. Vérifiez la nouvelle clé.",
+                    400: "Demande non acceptée (HTTP 400). Vérifiez le modèle et la question.",
+                    401: "Clé refusée (HTTP 401). Vérifiez la nouvelle clé.",
                     403: "Accès refusé pour ce projet.",
                     404: "Modèle indisponible pour ce projet.",
                     429: "Quota ou limite de débit atteint. Vérifiez votre compte.",
@@ -202,6 +242,9 @@ class Assistant(QDialog):
         row = box(None, True)
         self.submit = button("Envoyer à OpenAI", self.send, "arrow", "primary")
         row.addWidget(self.submit)
+        self.check = button("Tester la connexion", self.test_connection)
+        self.check.setToolTip("Vérifier l’accès à OpenAI sans clé ni données d’analyse")
+        row.addWidget(self.check)
         row.addStretch()
         row.addWidget(button("←  Retour", self.reject))
         layout.addLayout(row)
@@ -290,6 +333,12 @@ class Assistant(QDialog):
                 with Path(path).open("x", encoding="utf-8") as f:
                     f.write(self.answer.toPlainText())
 
+    def test_connection(self):
+        if self.pending:
+            return
+        self.info.setText("Test de connexion sans clé…")
+        self.run_task(check_connection, testing=True)
+
     def send(self):
         if self.pending:
             return
@@ -328,10 +377,6 @@ class Assistant(QDialog):
         self.key = key
         self.secret.clear()
         self.key_hint()
-        self.pending = True
-        self.submit.setEnabled(False)
-        self.mode.setEnabled(False)
-        self.question.setReadOnly(True)
         self.info.setText("Demande en cours… Vous pouvez revenir à CyberShield.")
         self.answer_title.setText(
             self.mode.currentText()
@@ -342,14 +387,23 @@ class Assistant(QDialog):
             )
         )
         self.answer.clear()
+        self.run_task(lambda: request(key, prompt))
+
+    def run_task(self, task, testing=False):
+        self.pending = True
+        self.was_enabled = self.submit.isEnabled()
+        self.submit.setEnabled(False)
+        self.check.setEnabled(False)
+        self.mode.setEnabled(False)
+        self.question.setReadOnly(True)
 
         def work():
             try:
-                result = True, request(key, prompt)
+                result = not testing, task()
             except ValueError as exc:
                 result = False, str(exc)
-            except Exception:
-                result = False, "Connexion impossible. Vérifiez le réseau et réessayez."
+            except Exception as exc:
+                result = False, network_error(exc)
             try:
                 self.finished_request.emit(*result)
             except RuntimeError:
@@ -359,7 +413,8 @@ class Assistant(QDialog):
 
     def done_request(self, ok, text):
         self.pending = False
-        self.submit.setEnabled(True)
+        self.check.setEnabled(True)
+        self.submit.setEnabled(self.was_enabled)
         self.mode.setEnabled(True)
         self.question.setReadOnly(False)
         self.info.setText(

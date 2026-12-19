@@ -29,6 +29,12 @@ Vérifiez le texte modifiable avant de cliquer sur **Envoyer à OpenAI**. L’as
 
 Par défaut, la clé reste en mémoire pendant la session. Sous Windows, **Mémoriser sur Windows** chiffre la clé avec DPAPI dans le profil utilisateur au moment de l’envoi. Les programmes exécutés sous le même compte peuvent avoir accès à cette clé. **Oublier** retire la copie locale sans révoquer la clé chez OpenAI. Le scanner fonctionne sans clé et sans connexion.
 
+### Diagnostic de connexion
+
+Dans **Assistant IA**, cliquez sur **Tester la connexion**. Le test envoie un objet JSON vide à la même adresse HTTPS que l’assistant, sans clé ni texte de la fenêtre. Un refus HTTP 401 est attendu pour ce test et confirme que le service répond. Il ne valide ni la clé, ni le quota, ni l’accès au modèle. Pour tester depuis le terminal, utilisez `python app.py --check-openai` et vérifiez le code de sortie (0 si le test réussit).
+
+Lors d’une demande réelle, un refus 401 concerne la clé transmise. Un code 429 indique une limite de débit ou de quota. En cas de délai dépassé, la demande peut déjà avoir été traitée. CyberShield ne la renvoie pas automatiquement.
+
 ## Parcours de vérification
 
 1. Créez un fichier texte contenant exactement `CyberShield harmless test`, sans retour à la ligne ni BOM. Dans **Analyses**, ouvrez le fichier individuel. Le score attendu est 100. Le texte `CYBERSHIELD-YARA-DEMO-2026` permet de tester YARA avec un score de 85.

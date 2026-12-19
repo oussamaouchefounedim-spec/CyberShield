@@ -7,12 +7,42 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 from app import App, QApplication
-from assistant_ai import request, context
+from assistant_ai import request, context, check_connection, network_error
+import socket
+import ssl
 
 FAKE = "sk-" + "x" * 30
 
 
 class AssistantTests(unittest.TestCase):
+    @patch("assistant_ai.http.client.HTTPSConnection")
+    def test_connection_without_credentials(self, connect):
+        conn = connect.return_value
+        conn.getresponse.return_value.status = 401
+        self.assertIn("joignable", check_connection())
+        conn.request.assert_called_once_with(
+            "POST", "/v1/responses", b"{}", {"Content-Type": "application/json"}
+        )
+        conn.getresponse.return_value.status = 503
+        with self.assertRaisesRegex(ValueError, "503"):
+            check_connection()
+        conn.request.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            check_connection()
+        self.assertEqual(conn.close.call_count, 3)
+
+    def test_network_messages(self):
+        for error, label in [
+            (socket.gaierror, "DNS"),
+            (ssl.SSLCertVerificationError, "Certificat"),
+            (TimeoutError, "Délai"),
+            (ConnectionResetError, "interrompue"),
+            (RuntimeError, "interne"),
+        ]:
+            message = network_error(error(FAKE))
+            self.assertIn(label, message)
+            self.assertNotIn(FAKE, message)
+
     @patch("assistant_ai.http.client.HTTPSConnection")
     def test_api(self, connect):
         conn = connect.return_value
@@ -31,7 +61,7 @@ class AssistantTests(unittest.TestCase):
             }
         ).encode()
         self.assertEqual(request(FAKE, "Question"), "Réponse simulée")
-        connect.assert_called_once_with("api.openai.com", timeout=45)
+        connect.assert_called_once_with("api.openai.com", timeout=120)
         method, path, body, headers = conn.request.call_args.args
         self.assertEqual((method, path), ("POST", "/v1/responses"))
         self.assertFalse(json.loads(body)["store"])

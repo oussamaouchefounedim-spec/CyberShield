@@ -891,6 +891,11 @@ class App(QWidget):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--check-openai"]:
+        from assistant_ai import check_connection
+
+        check_connection()
+        sys.exit(0)
     qt = QApplication(sys.argv)
     qt.setStyle("Fusion")
 
