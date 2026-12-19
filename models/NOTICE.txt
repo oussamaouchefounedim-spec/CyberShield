@@ -4,6 +4,8 @@ https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-
 Revision e8f8c211226b894fcb81acc59f3b34ba3efd5f42
 Apache License 2.0. Original quantized ONNX file renamed language.onnx.
 CyberShield adds a separate classifier trained with French examples.
-PE classifier trained on ClaMP numerical headers (Ajit Kumar et al.).
+PE classifier trained on ClaMP numerical headers (Ajit Kumar et al.)
+and MalwareData.csv.gz metadata from O'Reilly Japan, ml-security-jp, chapter 3.
+https://github.com/oreilly-japan/ml-security-jp/tree/master/ch03
 https://github.com/urwithajit9/ClaMP
 Experimental. No executable samples included.

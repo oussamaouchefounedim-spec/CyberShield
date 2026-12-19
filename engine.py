@@ -70,7 +70,7 @@ def inspect(path, signatures, pack=None):
         if values is not None:
             try:
                 risk = offline.predict_pe(values)
-                if risk >= 0.88:
+                if risk >= offline.pe_threshold():
                     reasons.append("LightGBM PE32 expérimental · à vérifier")
                     score = max(score, 40)
             except Exception:

@@ -13,6 +13,7 @@ build/
 .env.*
 *.onnx
 !models/pe.onnx
+!baseline/pe.onnx
 models/tokenizer.json
 *.tmp
 .ruff_cache/

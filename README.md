@@ -21,7 +21,7 @@ Sous Linux et macOS, utilisez python3 et .venv/bin/python. Les dépendances nati
 
 ## Assistant local par défaut
 
-Ouvrez Assistant IA, choisissez Question libre et cliquez sur Répondre hors ligne. Le modèle MiniLM multilingue transforme le texte en vecteur puis un classifieur reconnaît 15 thèmes. Des règles explicites donnent priorité à certaines actions du logiciel. Les réponses proviennent de fiches rédigées en français et des résultats locaux. Les modes Explication, Conseils et Rapport utilisent des règles et des modèles de texte. Il n’y a pas de génération libre ni de mémoire conversationnelle.
+Ouvrez Assistant IA, choisissez Question libre et cliquez sur Répondre hors ligne. Le modèle MiniLM multilingue transforme le texte en vecteur puis un classifieur reconnaît 15 thèmes. Le classifieur peut aussi s’abstenir. Les réponses proviennent de fiches rédigées en français et des résultats locaux. Les modes Explication, Conseils et Rapport utilisent des règles et des modèles de texte. Il n’y a pas de génération libre ni de mémoire conversationnelle.
 
 Exemples de questions disponibles
 
@@ -30,7 +30,9 @@ Exemples de questions disponibles
 - Comment isoler un fichier ?
 - Comment restaurer un document ?
 
-Le modèle [MiniLM quantifié](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) est utilisé sous Apache 2.0. Pour les développeurs, prepare_models.py récupère les deux ressources manquantes à une révision fixe et vérifie leur SHA-256. Le modèle de langue reste figé. train_topics.py ajuste les centres des 15 classes avec 60 questions. La première évaluation a classé correctement 10 des 15 formulations réservées. Les raccourcis ont ensuite été adaptés à ces exemples. Une nouvelle évaluation indépendante reste nécessaire.
+Le modèle [MiniLM quantifié](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) est utilisé sous Apache 2.0. Pour les développeurs, prepare_models.py récupère les deux ressources manquantes à une révision fixe et vérifie leur SHA-256. MiniLM reste figé. Une couche linéaire régularisée est entraînée sur 1 380 formulations françaises dérivées de 210 exemples métier et 40 exemples hors sujet.
+
+Le contrôle final, distinct des 72 questions de développement, porte sur 45 questions et 15 demandes hors sujet rédigées pour le projet. Le nouveau modèle donne 33 bonnes orientations, 2 mauvaises et 10 abstentions, contre 27, 9 et 9 précédemment. Il rejette 10 des 15 demandes hors sujet contre 12 auparavant. Ces essais mesurent l’orientation des questions. La qualité des réponses reste à confirmer par des utilisateurs externes.
 
 ## Option OpenAI
 
@@ -78,24 +80,33 @@ Le premier import exige une clé publique Ed25519 brute de 32 octets vérifiée 
 
 ## Détecteur PE32 intégré
 
-LightGBM analyse 28 champs d’en-tête des fichiers PE x86 32 bits lisibles dans les 64 premiers Kio. Le modèle ONNX expérimental ajoute un indice de 40 points minimum lorsque sa sortie atteint 0,88. Il ne déclenche jamais une isolation automatique. Les autres formats, notamment les exécutables 64 bits, restent analysés par les signatures et règles classiques.
+LightGBM analyse 28 champs d’en-tête des fichiers PE x86 32 bits lisibles dans les 64 premiers Kio. Le modèle ONNX expérimental ajoute un indice de 40 points minimum au seuil enregistré dans models/pe_metrics.json (environ 0,881). Il ne déclenche jamais une isolation automatique. Les autres formats, notamment les exécutables 64 bits, restent analysés par les signatures et règles classiques.
 
-L’entraînement repose sur les valeurs numériques du [jeu de données ClaMP](https://github.com/urwithajit9/ClaMP). Les vecteurs identiques sont dédupliqués et les étiquettes contradictoires écartées. Répartition aléatoire stratifiée avec graine 42, 2 880 exemples pour l’entraînement, 617 pour choisir le seuil et 618 pour le test. Résultats du modèle seul sur ce test
+Les sources numériques sont [ClaMP](https://github.com/urwithajit9/ClaMP) et [MalwareData](https://github.com/oreilly-japan/ml-security-jp/tree/master/ch03). Sur 143 231 lignes initiales, 127 302 correspondent au format retenu. Après retrait de 98 340 répétitions et de 48 vecteurs aux étiquettes contradictoires, il reste 28 914 vecteurs distincts.
 
-| Mesure | Résultat |
-|---|---:|
-| Vrais positifs | 216 |
-| Faux négatifs | 52 |
-| Vrais négatifs | 346 |
-| Faux positifs | 4 |
-| Précision | 98,2 % |
-| Rappel | 80,6 % |
-| F1 | 88,5 % |
-| Taux de faux positifs | 1,14 % |
+Les fichiers sont regroupés par 22 champs structurels. Les groupes contenant des exemples de ClaMP, utilisés par l’ancien modèle, restent dans l’apprentissage. On utilise 22 800 exemples pour entraîner trois variantes LightGBM, 3 008 pour sélectionner le seuil et la variante selon le rappel avec une cible de 0,8 % de faux positifs, et 3 106 pour le test commun.
 
-Ce corpus historique ne constitue pas un test sur des menaces actuelles. La séparation ne garantit pas l’indépendance des familles de fichiers. Ne déduisez pas de ces chiffres une efficacité sur votre poste. Gardez votre antivirus système actif.
+| Mesure sur le même test | Ancien modèle | Nouveau modèle |
+|---|---:|---:|
+| Vrais positifs | 388 | 873 |
+| Faux négatifs | 683 | 198 |
+| Vrais négatifs | 2 028 | 2 015 |
+| Faux positifs | 7 | 20 |
+| Précision | 98,2 % | 97,8 % |
+| Rappel | 36,2 % | 81,5 % |
+| F1 | 52,9 % | 88,9 % |
+| Taux de faux positifs | 0,34 % | 0,98 % |
 
-Pour reproduire l’entraînement, installez lightgbm, scikit-learn, onnx et onnxmltools. Placez uniquement le CSV numérique ClaMP_Raw-5184.csv dans build/headers.csv puis lancez train_pe.py et train_topics.py dans cet ordre. Le second script actualise le manifeste des modèles. Vérifiez le paquet avec CyberShield.exe --test-local-models (code de sortie 0).
+Le taux de fausses alertes dépasse la cible de validation sur le test. Le regroupement limite les similarités sans garantir une séparation par familles. Ces données historiques ne mesurent pas la protection contre les menaces actuelles. Gardez votre antivirus système actif.
+
+### Reproduire les essais
+
+Exécutez prepare_models.py puis installez lightgbm, scikit-learn, onnx et onnxmltools. Créez build et copiez [le CSV ClaMP](https://raw.githubusercontent.com/urwithajit9/ClaMP/master/dataset/ClaMP_Raw-5184.csv) dans build/headers.csv et [le tableau compressé](https://raw.githubusercontent.com/oreilly-japan/ml-security-jp/master/ch03/MalwareData.csv.gz) dans build/large.csv.gz sans décompression. Les empreintes des deux sources sont contrôlées avant lecture.
+
+1. Lancez python train_large.py puis python fit_french.py pour entraîner les candidats dans build.
+2. Lancez python evaluate_fr.py puis python audit_fr.py pour les mesures comparatives. Les modèles précédents se trouvent dans baseline.
+3. Examinez les rapports avant de lancer python install_models.py qui remplace les modèles locaux et recalcule les empreintes. Vérifiez avec python -m unittest et python app.py --test-local-models avant compilation.
+4. Les scripts historiques train_pe.py et train_topics.py sont réservés à l’ancienne méthode.
 
 ## Modèle optionnel des paquets signés
 

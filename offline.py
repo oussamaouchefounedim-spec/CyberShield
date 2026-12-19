@@ -117,8 +117,37 @@ def embedding(text):
     return vector / max(float(np.linalg.norm(vector)), 1e-8)
 
 
-def classify(text):
+@lru_cache(maxsize=1)
+def pe_threshold():
+    return json.loads(verified("pe_metrics.json").read_text())["threshold"]
+
+
+@lru_cache(maxsize=1)
+def language_head():
     import numpy as np
+
+    model = json.loads(verified("topics.json").read_text(encoding="utf8"))
+    for key in ("weights", "prototypes", "centres"):
+        if key in model:
+            model[key] = np.asarray(model[key], dtype=np.float32)
+    return model
+
+
+def classify(text):
+    return classify_vector(text, embedding(text), language_head())
+
+
+def classify_vector(text, vector, model):
+    import numpy as np
+
+    if "weights" in model:
+        if max(model["prototypes"] @ vector) < model["minimum"]:
+            return None
+        scores = vector @ model["weights"]
+        best = int(np.argmax(scores))
+        if scores[best] - np.partition(scores, -2)[-2] < model["margin"]:
+            return None
+        return model["labels"][best]
 
     for pattern, topic in [
         (r"\b(restaur\w*|récupér\w*|remettre|sortir de quarantaine)\b", "restauration"),
@@ -129,8 +158,7 @@ def classify(text):
     ]:
         if re.search(pattern, text.casefold()):
             return topic
-    model = json.loads(verified("topics.json").read_text(encoding="utf8"))
-    scores = np.asarray(model["centres"]) @ embedding(text)
+    scores = np.asarray(model["centres"]) @ vector
     best = int(np.argmax(scores))
     if (
         scores[best] < model["minimum"]
