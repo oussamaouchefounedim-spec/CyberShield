@@ -1,48 +1,51 @@
-import sys
-from collections import deque
 import json
-import threading
-import queue
 import os
+import queue
+import sys
+import threading
+from collections import deque
 from pathlib import Path
+
 import psutil
-import activity
-from PySide6.QtCore import QTimer, QStandardPaths, QLockFile
+from PySide6.QtCore import QLockFile, QStandardPaths, QTimer
 from PySide6.QtWidgets import (
-    QApplication,
-    QSystemTrayIcon,
-    QWidget,
-    QTableWidget,
-    QTableWidgetItem,
     QAbstractItemView,
+    QApplication,
+    QFileDialog,
     QHeaderView,
     QLineEdit,
-    QFileDialog,
     QMessageBox,
     QProgressBar,
+    QSystemTrayIcon,
+    QTableWidget,
+    QTableWidgetItem,
+    QWidget,
 )
 from reportlab.pdfgen.canvas import Canvas
+
+import activity
+import offline
+import protection
+from assistant_ai import Assistant
 from design import (
-    box,
-    card,
-    label,
-    glyph,
-    button,
+    AMBER,
+    BLUE,
+    CSS,
+    MINT,
     Hero,
-    icon,
-    Qt,
     QColor,
     QFrame,
-    BLUE,
-    MINT,
-    AMBER,
-    CSS,
+    Qt,
+    box,
+    button,
+    card,
+    glyph,
+    icon,
+    label,
 )
 from engine import Store, regular
-import protection
-import offline
+from security_core import Core, State, health
 from url_dialog import URLDialog
-from assistant_ai import Assistant
 
 MUTED = "#98aac7"
 PAGES = [
@@ -75,16 +78,19 @@ def export_report(db, sid, path, ext):
         if ext == "json":
             f.write(
                 (
-                    json.dumps(dict(analyse=summary, bilan=counts), ensure_ascii=False)[
-                        :-1
-                    ]
+                    json.dumps(
+                        {"analyse": summary, "bilan": counts}, ensure_ascii=False
+                    )[:-1]
                     + ',"résultats":['
                 ).encode()
             )
             for i, (s, h, e, r) in enumerate(rows):
-                item = dict(
-                    score=s, sha256=h, entropie=e, motif=r if s >= 0 else "Ignoré"
-                )
+                item = {
+                    "score": s,
+                    "sha256": h,
+                    "entropie": e,
+                    "motif": r if s >= 0 else "Ignoré",
+                }
                 f.write(
                     (("," if i else "") + json.dumps(item, ensure_ascii=False)).encode()
                 )
@@ -147,7 +153,13 @@ class App(QWidget):
         self.net_worker = None
         self.socket_rows = []
         self.net_state = "Lecture des connexions…"
-        self.notifications = True
+        self.core = Core(self.store.base)
+        self.notifications = self.core.notifications
+        self.last_health = {}
+        self.watch_failed = self.install_failed = self.install_ready = False
+        self.model_state = State.LOADING
+        self.state_labels = {}
+        self.structured = False
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         self.tray.setToolTip("CyberShield")
         self.tray.messageClicked.connect(self.open_alerts)
@@ -219,6 +231,9 @@ class App(QWidget):
         self.cancel.hide()
         status.addWidget(self.cancel)
         self.main.addLayout(status)
+        self.core_warning = label("", 13, AMBER)
+        self.core_warning.setWordWrap(True)
+        self.main.addWidget(self.core_warning)
         self.show_page(0)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
@@ -262,13 +277,8 @@ class App(QWidget):
         if n in (9, 10):
             self.title.setText("Réseau TCP / UDP" if n == 9 else "Installations")
             self.links[3].setChecked(True)
-        monitoring = self.watch or self.installer
-        self.badge.setText(
-            "●  Surveillance active" if monitoring else "○  Surveillance inactive"
-        )
-        self.badge.setStyleSheet(
-            f"color:{MINT if monitoring else AMBER};font-size:13px;font-weight:600"
-        )
+        self.state_labels = {}
+        self.refresh_health()
         if self.body:
             self.main.removeWidget(self.body)
             self.body.hide()
@@ -290,11 +300,67 @@ class App(QWidget):
             self.installations,
         ][n]()
 
+    def refresh_health(self):
+        watch = self.watch
+        files = health(
+            watch.observer if watch else None,
+            failed=self.watch_failed or bool(watch and not watch.folder.is_dir()),
+        )
+        install = health(
+            self.installer,
+            failed=self.install_failed,
+            ready=self.install_ready
+            and not (self.installer and self.installer.stop_event.is_set()),
+        )
+        states = {"files": files, "install": install, "models": self.model_state}
+        for key, state in states.items():
+            if self.last_health.get(key) != state:
+                self.core.emit(key, state.name.lower())
+            if (
+                key in self.state_labels
+                and self.state_labels[key].text() != state.value
+            ):
+                item = self.state_labels[key]
+                item.setText(state.value)
+                item.setStyleSheet(
+                    f"color:{MINT if state == State.ON else AMBER};font-size:13px"
+                )
+        self.last_health = states
+        if State.ERROR in (files, install):
+            text = "Surveillance en erreur"
+        elif State.LOADING in (files, install):
+            text = "Transition en cours"
+        elif files == install == State.ON:
+            text = "Fichiers et installations actifs"
+        elif files == State.ON:
+            text = "Fichiers uniquement"
+        elif install == State.ON:
+            text = "Installations uniquement"
+        else:
+            text = "Surveillance inactive"
+        if self.badge.text() != text:
+            self.badge.setText(text)
+            self.badge.setStyleSheet(
+                f"color:{MINT if files == install == State.ON else AMBER};font-size:13px;font-weight:600"
+            )
+        errors = " · ".join(filter(None, [self.core.config_error, self.core.log_error]))
+        self.core_warning.setText(errors)
+        self.core_warning.setVisible(bool(errors))
+        if self.installer and install == State.ERROR:
+            self.install_state = "En erreur"
+
     def dashboard(self):
         l = self.layout_body
         row = self.db.execute(
             STATS + "WHERE s.id=(SELECT max(id) FROM scans) GROUP BY s.id"
         ).fetchone()
+        try:
+            offline.session("temporal.onnx")
+            offline.temporal_threshold()
+            self.model_state = State.ON
+        except Exception:  # noqa: BLE001 - les moteurs natifs lèvent aussi des erreurs spécifiques
+            self.model_state = State.ERROR
+        self.refresh_health()
         hero = Hero()
         hero.setMinimumHeight(195)
         content = box(hero, False, 25, 8)
@@ -309,7 +375,7 @@ class App(QWidget):
         )
         content.addWidget(
             label(
-                "Analyse en cours…" if self.busy else "Votre scanner est prêt",
+                "Analyse en cours…" if self.busy else "Analyse à la demande",
                 28,
                 "white",
                 700,
@@ -372,38 +438,29 @@ class App(QWidget):
         c.addWidget(label("État des modules", 17, "white", 650))
         try:
             pack = protection.current(self.db)
-        except Exception:
+        except Exception:  # noqa: BLE001 - les paquets peuvent échouer dans plusieurs bibliothèques natives
+            self.core.emit("rules", "error")
             c.addWidget(
                 label("Paquet invalide • restaurez la version précédente", 13, AMBER)
             )
             bottom.addWidget(f, 5)
             l.addLayout(bottom, 3)
             return
-        for k, v, ok in [
-            ("SHA-256 et YARA", f"Actifs · v{pack.version}", True),
-            (
-                "Fichiers",
-                "Surveillés" if self.watch else "À la demande",
-                bool(self.watch),
-            ),
-            (
-                "Détecteur local",
-                "PE 32 et 64 bits"
-                if (offline.ROOT / "temporal.onnx").is_file()
-                else "Non installé",
-                (offline.ROOT / "pe.onnx").is_file(),
-            ),
-            (
-                "Installations",
-                "Surveillées" if self.installer else "À activer",
-                bool(self.installer),
-            ),
+        for k, key in [
+            ("SHA-256 et YARA", None),
+            ("Fichiers", "files"),
+            ("EMBER · PE32 / PE64", "models"),
+            ("Installations", "install"),
         ]:
             r = box(None, True)
             r.addWidget(label(k, 13, MUTED))
             r.addStretch()
-            r.addWidget(label(v, 13, MINT if ok else "#becbe2", 600))
+            item = label(f"Chargés · v{pack.version}", 13, MINT, 600)
+            if key:
+                self.state_labels[key] = item
+            r.addWidget(item)
             c.addLayout(r)
+        self.refresh_health()
         c.addStretch()
         bottom.addWidget(f, 5)
         l.addLayout(bottom, 3)
@@ -507,13 +564,16 @@ class App(QWidget):
                 finally:
                     worker.db.close()
                 self.events.put((source, sid))
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - frontière du thread de scan, erreur transmise à Qt
                 self.events.put(("error", str(e) or type(e).__name__))
 
         threading.Thread(target=run).start()
 
     def poll(self):
         self.poll_security()
+        self.refresh_health()
+        if self.page == 10:
+            self.install_stats()
         while not self.events.empty():
             kind, val = self.events.get()
             if kind == "progress":
@@ -523,6 +583,7 @@ class App(QWidget):
             self.progress.hide()
             self.cancel.hide()
             if kind == "error":
+                self.core.emit("scan", "error")
                 self.status.setText("Erreur  •  " + val[:84])
                 continue
             row = self.db.execute(
@@ -553,13 +614,14 @@ class App(QWidget):
                 ],
             ):
                 if flag:
-                    self.notice(reason)
+                    self.notice(
+                        reason, "overflow" if reason.startswith("File") else "burst"
+                    )
             if paths:
                 self.start(self.watch.folder, paths, "Surveillance")
 
-    def notice(self, reason):
-        with self.db:
-            self.db.execute("INSERT INTO audit(action,sha) VALUES (?, '')", (reason,))
+    def notice(self, reason, event="notice", result="ok"):
+        self.core.emit(event, "warning" if event in ("burst", "overflow") else result)
         self.status.setText(reason)
         QApplication.alert(self)
 
@@ -569,29 +631,25 @@ class App(QWidget):
         if not self.watch:
             return
         if not self.watch.observer.is_alive() or not self.watch.folder.is_dir():
+            self.watch_failed = True
             self.toggle()
-            self.notice("Surveillance interrompue • dossier inaccessible")
+            self.notice(
+                "Surveillance interrompue • dossier inaccessible", "files", "error"
+            )
             return
         volumes = {
             p.mountpoint for p in psutil.disk_partitions() if "removable" in p.opts
         }
         if self.volumes is not None:
             for v in volumes - self.volumes:
-                self.notice("Support amovible détecté • " + v)
+                self.notice("Support amovible détecté • " + v, "volume")
         self.volumes = volumes
         processes = {
             (p.pid, p.info["create_time"]): p.info["name"]
             for p in psutil.process_iter(["name", "create_time"])
         }
-        if self.processes:
-            with self.db:
-                self.db.executemany(
-                    "INSERT INTO audit(action,sha) VALUES (?, '')",
-                    [
-                        (f"Processus démarré · {processes[k]} · PID {k[0]}",)
-                        for k in processes.keys() - self.processes
-                    ],
-                )
+        if self.processes and processes.keys() - self.processes:
+            self.core.emit("process")
         self.processes = set(processes)
 
     def open_alerts(self):
@@ -606,6 +664,7 @@ class App(QWidget):
         score, path, reason = rows[0]
         if score <= 0:
             return
+        self.core.emit("alert", "warning")
         name = Path(path).name
         level = "Alerte" if score >= 60 else "Indice à vérifier"
         message = f"{origin} · {name[:64]} · {score}/100 · {reason[:100]}"
@@ -624,7 +683,7 @@ class App(QWidget):
     def scan_apps(self):
         roots = activity.app_dirs()
         if not roots:
-            self.notice("Aucun dossier logiciel accessible")
+            self.notice("Aucun dossier logiciel accessible", "scan", "error")
             return
         self.start(roots[0], roots, "Logiciels installés")
 
@@ -773,13 +832,22 @@ class App(QWidget):
             f"{self.install_state}   ·   {self.processed} analysés   ·   {self.detected} alertes   ·   {self.skipped} ignorés"
         )
         self.roots_label.setText(
-            ("Surveillés · " + "  /  ".join(self.tracked))
+            ("Dossiers · " + "  /  ".join(self.tracked))
             if self.tracked
             else "Dossiers logiciels · " + "  /  ".join(map(str, activity.app_dirs()))
         )
 
     def toggle_notifications(self):
-        self.notifications = not self.notifications
+        try:
+            self.core.save(not self.notifications)
+        except OSError:
+            self.status.setText(
+                "Paramètres non enregistrés · vérifier la configuration et le disque"
+            )
+            self.core.emit("config", "error")
+            return
+        self.notifications = self.core.notifications
+        self.core.emit("config")
         self.show_page(10)
 
     def toggle_install(self):
@@ -793,11 +861,17 @@ class App(QWidget):
             )
             self.tracked = []
             self.processed = self.skipped = self.detected = 0
+            self.install_failed = self.install_ready = False
             self.install_state = "Démarrage"
             self.installer = activity.InstallationMonitor(
                 self.store.base, folder, self.security_events
             )
-            self.installer.start()
+            try:
+                self.installer.start()
+            except RuntimeError:
+                self.installer = None
+                self.install_failed = True
+                self.install_state = "En erreur"
         self.show_page(10)
 
     def poll_security(self):
@@ -811,27 +885,28 @@ class App(QWidget):
             if kind == "root":
                 self.tracked.append(val)
             elif kind == "ready":
-                self.install_state = f"Active · {val} dossiers"
+                self.install_ready = val > 0
+                self.install_failed |= not self.install_ready
+                self.install_state = (
+                    "En erreur" if self.install_failed else f"Active · {val} dossiers"
+                )
             elif kind == "warning":
+                self.install_failed = True
+                self.install_state = "En erreur"
                 self.status.setText(val)
                 QApplication.alert(self)
             elif kind == "batch":
-                sid, rows = val
+                _, rows = val
                 self.processed += sum(r[0] >= 0 for r in rows)
                 self.detected += sum(r[0] > 0 for r in rows)
                 self.skipped += sum(r[0] < 0 for r in rows)
                 self.notify_result(rows, "Installation / processus")
             elif kind == "end":
                 self.installer = None
-                self.install_state = "Arrêtée"
+                self.install_state = "En erreur" if self.install_failed else "Arrêtée"
                 self.tracked = []
                 if self.page == 10:
                     self.show_page(10)
-                if not self.watch:
-                    self.badge.setText("○  Surveillance inactive")
-                    self.badge.setStyleSheet(
-                        f"color:{AMBER};font-size:13px;font-weight:600"
-                    )
             if self.page == 10:
                 self.install_stats()
 
@@ -855,7 +930,7 @@ class App(QWidget):
         )
         self.tile(
             "Activité des processus",
-            "Avec la surveillance, les nouveaux processus sont consignés toutes les 3 secondes.",
+            "Vérification toutes les 3 secondes. Les démarrages sont regroupés sans nom ni PID dans Événements.",
             "list",
             "Journal",
             lambda: self.show_page(6),
@@ -881,11 +956,22 @@ class App(QWidget):
             folder = QFileDialog.getExistingDirectory(self, "Dossier à surveiller")
             if not folder:
                 return
-            regular(Path(folder))
-            self.watch = protection.Watch(folder, self.store.base)
+            try:
+                regular(Path(folder))
+                self.watch = protection.Watch(folder, self.store.base)
+            except (OSError, ValueError, RuntimeError):
+                self.watch_failed = True
+                self.refresh_health()
+                self.status.setText("Impossible de surveiller ce dossier")
+                return
+            self.watch_failed = False
             self.processes = set()
             self.volumes = None
-            self.notice("Surveillance activée")
+            self.notice(
+                "Surveillance activée"
+                if self.watch.observer.is_alive()
+                else "Surveillance indisponible"
+            )
         self.show_page(self.page)
 
     def actions(self, *items):
@@ -1075,8 +1161,25 @@ class App(QWidget):
             self.store.release(uid, restore)
             self.show_page(4)
 
+    def core_events(self):
+        self.structured = not self.structured
+        self.show_page(6)
+
     def audit(self):
-        self.actions(("Actualiser", lambda: self.show_page(6)))
+        self.actions(
+            ("Actualiser", lambda: self.show_page(6)),
+            (
+                "Historique SQLite" if self.structured else "Événements",
+                self.core_events,
+            ),
+        )
+        if self.structured:
+            self.table(
+                ["Date UTC", "Composant", "Événement", "Résultat"],
+                self.core.recent(),
+                stretch=2,
+            )
+            return
         self.table(
             ["Date", "Action", "Empreinte"],
             self.db.execute(
@@ -1134,18 +1237,18 @@ class App(QWidget):
                 return
             key = (Path(path).read_bytes(),)
             if not self.confirm(
-                "Faire confiance à cette clé ? Vérifiez-la auprès de l’éditeur.\n"
+                "Faire confiance à cette clé · Vérifiez-la auprès de l’éditeur.\n"
                 + key[0].hex()
             ):
                 return
         with open(file, "rb") as f:
             protection.install(self.db, f.read(16 * 1024**2 + 1), key[0])
-        self.notice("Mise à jour vérifiée et installée")
+        self.notice("Mise à jour vérifiée et installée", "update")
 
     def rollback(self):
         if self.confirm("Revenir au paquet précédent ?"):
             protection.rollback(self.db)
-            self.notice("Retour à la version précédente")
+            self.notice("Retour à la version précédente", "rollback")
 
     def exclude(self):
         path = QFileDialog.getExistingDirectory(self, "Exclure un dossier")
@@ -1202,7 +1305,7 @@ if __name__ == "__main__":
         from webguard import analyse
 
         analyse("https://example.org")
-        offline.predict_pe([0] * len(offline.FIELDS))
+        offline.check_ember()
         if offline.classify("que signifie entropie élevée") != "entropie":
             sys.exit(2)
         sys.exit(0)

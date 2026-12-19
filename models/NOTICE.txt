@@ -4,12 +4,12 @@ https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-
 Revision e8f8c211226b894fcb81acc59f3b34ba3efd5f42
 Apache License 2.0. Original quantized ONNX file renamed language.onnx.
 CyberShield adds a separate classifier trained with French examples.
-PE classifier trained on ClaMP numerical headers (Ajit Kumar et al.)
-and MalwareData.csv.gz metadata from O'Reilly Japan, ml-security-jp, chapter 3.
-https://github.com/oreilly-japan/ml-security-jp/tree/master/ch03
-https://github.com/urwithajit9/ClaMP
-Experimental. No executable samples included.
-Additional temporal classifier trained from sampled numerical fields of EMBER2024.
-https://huggingface.co/datasets/joyce8/EMBER2024 (Apache-2.0)
+CyberShield's only bundled PE classifier is a LightGBM model exported to ONNX.
+It uses 23 static PE32 and PE32+ fields sampled from numerical EMBER2024 data.
+Source https://huggingface.co/datasets/joyce8/EMBER2024
+Revision 3d23efef7c0f0b702c5024400cfff4c3744a3832. Apache-2.0.
+Changes include temporal splitting, deduplication, training and ONNX conversion.
+The full Apache 2.0 terms are in LICENSE-MiniLM.txt (also applicable to EMBER).
+No raw PE samples are included.
 Domain classifier trained from PhiUSIIL Phishing URL Dataset, Prasad and Chandra,
 UCI Machine Learning Repository, https://archive.ics.uci.edu/dataset/967 (CC BY 4.0).

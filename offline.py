@@ -1,11 +1,13 @@
 """Read-only local inference. No downloading at runtime."""
 
-from functools import lru_cache
 import hashlib
 import json
-from pathlib import Path
-import struct
 import re
+import struct
+from functools import lru_cache
+from pathlib import Path
+
+from release_assets import ALLOWED
 
 ROOT = Path(__file__).resolve().parent / "models"
 FIELDS = {
@@ -59,8 +61,12 @@ def features(data):
 
 @lru_cache(maxsize=6)
 def verified(name):
+    if name not in ALLOWED:
+        raise ValueError("Ressource hors distribution")
     path = ROOT / name
     expected = json.loads((ROOT / "checksums.json").read_text())[name]
+    if expected != ALLOWED[name] or path.is_symlink():
+        raise ValueError("Empreinte de référence non autorisée")
     with path.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != expected:
             raise ValueError("Modèle local altéré")
@@ -78,15 +84,6 @@ def session(name):
     return ort.InferenceSession(
         str(verified(name)), opts, providers=["CPUExecutionProvider"]
     )
-
-
-def predict_pe(values):
-    import numpy as np
-
-    out = session("pe.onnx").run(
-        None, {"features": np.array([values], dtype=np.float32)}
-    )
-    return float(out[1][0][1])
 
 
 def temporal_features(data):
@@ -128,7 +125,28 @@ def temporal_alert(data):
     result = session("temporal.onnx").run(
         None, {"features": np.asarray([values], dtype=np.float32)}
     )
-    return float(result[1][0][1]) >= temporal_threshold()
+    scores = result[1]
+    if (
+        scores.shape != (1, 2)
+        or not np.isfinite(scores).all()
+        or not ((scores >= 0) & (scores <= 1)).all()
+    ):
+        raise ValueError("Sortie EMBER incorrecte")
+    return float(scores[0][1]) >= temporal_threshold()
+
+
+def check_ember():
+    for machine, magic, size in [(332, 267, 224), (34404, 523, 240)]:
+        header = bytearray(512)
+        header[:2] = b"MZ"
+        struct.pack_into("<I", header, 60, 128)
+        struct.pack_into("<4sHH", header, 128, b"PE\0\0", machine, 3)
+        struct.pack_into("<H", header, 148, size)
+        struct.pack_into("<H", header, 152, magic)
+        if temporal_features(header) is None or not isinstance(
+            temporal_alert(header), bool
+        ):
+            raise ValueError("Test EMBER impossible")
 
 
 @lru_cache(maxsize=1)
@@ -157,11 +175,6 @@ def embedding(text):
     if vector.ndim == 2:
         vector = vector.mean(axis=0)
     return vector / max(float(np.linalg.norm(vector)), 1e-8)
-
-
-@lru_cache(maxsize=1)
-def pe_threshold():
-    return json.loads(verified("pe_metrics.json").read_text())["threshold"]
 
 
 @lru_cache(maxsize=1)

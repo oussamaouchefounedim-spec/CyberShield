@@ -2,9 +2,9 @@
 
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import tempfile
+from pathlib import Path
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent / "models"
@@ -20,7 +20,11 @@ def digest(path):
 
 
 def prepare():
+    from release_assets import ALLOWED
+
     manifest = json.loads((ROOT / "checksums.json").read_text())
+    if manifest != ALLOWED:
+        raise ValueError("Manifest mismatch")
     for name, remote in [
         ("language.onnx", "onnx/model_quint8_avx2.onnx"),
         ("tokenizer.json", "tokenizer.json"),

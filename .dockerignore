@@ -19,3 +19,7 @@
 !linux/
 !CyberShield.spec
 !native_bridge.py
+!security_core.py
+!release_assets.py
+models/pe.onnx
+models/pe_metrics.json

@@ -57,7 +57,7 @@ def categories(reason):
         ("Entropie élevée", "Entropie élevée"),
         ("YARA", "Règle YARA"),
         ("ONNX", "Indicateur du modèle local"),
-        ("LightGBM", "Indicateur expérimental PE32"),
+        ("LightGBM", "Indicateur EMBER expérimental PE32 / PE64"),
     ]:
         if any(part.startswith(prefix) for part in reason.split(", ")):
             tags.append(name)

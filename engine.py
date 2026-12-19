@@ -72,19 +72,10 @@ def inspect(path, signatures, pack=None):
                 score = max(score, 40)
         except Exception:
             reasons.append("Modèle EMBER indisponible")
-        values = offline.features(sample)
-        if values is not None:
-            try:
-                risk = offline.predict_pe(values)
-                if risk >= offline.pe_threshold():
-                    reasons.append("LightGBM PE32 expérimental · à vérifier")
-                    score = max(score, 40)
-            except Exception:
-                reasons.append("Modèle PE32 indisponible")
         for rule in pack.rules.match(data=sample, timeout=1):
             reasons.append("YARA · " + rule.rule)
             score = max(score, 85)
-        if pack.session:
+        if pack.session and not sample.startswith(b"MZ"):
             risk = pack.predict(
                 [s.st_size, entropy, int(sample.startswith(b"MZ")), len(path.suffixes)]
             )
