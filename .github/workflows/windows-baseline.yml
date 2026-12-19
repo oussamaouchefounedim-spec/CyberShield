@@ -19,7 +19,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m venv .venv
-      - run: .venv/Scripts/python -m pip install --only-binary=:all: --require-hashes -r windows.lock
+      - run: |
+          .venv/Scripts/python -m pip install --only-binary=:all: --require-hashes -r windows.lock
       - run: .venv/Scripts/python tools/windows.py test
       - run: .venv/Scripts/python tools/windows.py build
       - name: Install, open, close and uninstall on disposable runner
