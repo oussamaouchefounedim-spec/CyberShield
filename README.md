@@ -6,7 +6,7 @@
 | --- | --- |
 | Windows x64 | [Installateur MSI](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v0.4.0/CyberShield-Setup-x64.msi) · [Archive portable](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v0.4.0/CyberShield-Windows-x64.zip) |
 | Debian 12 amd64 | [Paquet DEB expérimental](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v0.4.0-linux/CyberShield-Linux-amd64.deb) |
-| Chrome, Edge et Opera | [Extension ZIP](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v0.4.0/CyberShield-Extension.zip) |
+| Chrome, Edge et Opera | [Extension ZIP](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/extension-v2.1.1/CyberShield-Extension-2.1.1.zip) |
 
 Les paquets sont expérimentaux et non signés. Les modèles PE ciblent les exécutables Windows, y compris lorsque l’analyse est effectuée sous Linux.
 
