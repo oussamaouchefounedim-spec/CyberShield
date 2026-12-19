@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
     QComboBox,
 )
 from design import box, label, button, AMBER, MINT
+import offline
+from topics import TOPICS
 
 MODEL = "gpt-5.4-mini"
 INSTRUCTIONS = (
@@ -55,6 +57,7 @@ def categories(reason):
         ("Entropie élevée", "Entropie élevée"),
         ("YARA", "Règle YARA"),
         ("ONNX", "Indicateur du modèle local"),
+        ("LightGBM", "Indicateur expérimental PE32"),
     ]:
         if any(part.startswith(prefix) for part in reason.split(", ")):
             tags.append(name)
@@ -278,7 +281,8 @@ class Assistant(QDialog):
         head = box(None, True)
         head.addWidget(label("Assistant IA", 23, "white", 700))
         head.addStretch()
-        head.addWidget(label("OpenAI   /   " + MODEL, 13, MINT))
+        self.cloud = QCheckBox("Option OpenAI   /   " + MODEL)
+        head.addWidget(self.cloud)
         layout.addLayout(head)
         keys = box(None, True)
         self.secret = QLineEdit()
@@ -291,7 +295,8 @@ class Assistant(QDialog):
         self.remember.setVisible(os.name == "nt")
         keys.addWidget(self.secret, 1)
         keys.addWidget(self.remember)
-        keys.addWidget(button("Oublier", self.forget))
+        self.forget_button = button("Oublier", self.forget)
+        keys.addWidget(self.forget_button)
         layout.addLayout(keys)
         self.mode = QComboBox()
         self.mode.addItems(MODES)
@@ -309,9 +314,9 @@ class Assistant(QDialog):
         layout.addWidget(self.info)
         row = box(None, True)
         self.submit = button("Envoyer à OpenAI", self.send, "arrow", "primary")
-        row.addWidget(self.submit)
-        self.local = button("Conseils locaux", self.show_local)
+        self.local = button("Répondre hors ligne", self.show_local, "arrow", "primary")
         row.addWidget(self.local)
+        row.addWidget(self.submit)
         self.check = button("Tester la connexion", self.test_connection)
         self.check.setToolTip("Vérifier l’accès à OpenAI sans clé ni données d’analyse")
         row.addWidget(self.check)
@@ -337,6 +342,33 @@ class Assistant(QDialog):
         layout.addLayout(bottom)
         self.mode.currentIndexChanged.connect(self.prepare)
         self.finished_request.connect(self.done_request)
+        self.cloud.toggled.connect(self.switch_provider)
+        self.switch_provider()
+
+    def switch_provider(self):
+        online = self.cloud.isChecked()
+        for widget in (self.secret, self.forget_button, self.submit, self.check):
+            widget.setVisible(online)
+        self.remember.setVisible(online and os.name == "nt")
+        self.local.setVisible(not online)
+        self.question.setReadOnly(not online and self.mode.currentIndex() != 0)
+        self.scope.setText(
+            (
+                "Aperçu de l’envoi à OpenAI"
+                if online
+                else "MiniLM  •  Local  /  15 thèmes CyberShield"
+            )
+            + (
+                f"   /   Analyse nº {self.sid}"
+                if self.sid and self.mode.currentIndex()
+                else ""
+            )
+        )
+        self.info.setText(
+            "Vérifiez le texte. Chaque demande peut être facturée."
+            if online
+            else "Sans clé ni réseau. Essayez « Résume mon analyse » ou « Comment isoler un fichier ? »"
+        )
 
     def open_mode(self, mode=0, sid=None, rowid=None):
         if not self.pending:
@@ -364,37 +396,61 @@ class Assistant(QDialog):
 
     def prepare(self):
         mode = self.mode.currentIndex()
-        self.scope.setText(
-            "Aperçu modifiable de l’envoi"
-            + (f"   /   Analyse nº {self.sid}" if self.sid and mode >= 2 else "")
-        )
+        self.local.setEnabled(True)
+        self.switch_provider()
         try:
             data = context(self.db, mode, self.sid, self.rowid)
         except ValueError as exc:
             self.question.clear()
             self.info.setText(str(exc))
             self.submit.setEnabled(False)
+            self.local.setEnabled(False)
             return
         self.question.setPlainText((PROMPTS[mode] + "\n" + data).strip())
         self.submit.setEnabled(True)
-        self.info.setText(
-            "Vérifiez le texte avant l’envoi. Chaque demande peut être facturée. Aucun fichier joint."
-        )
 
     def show_local(self):
         if self.pending:
             return
-        self.mode.setCurrentIndex(2)
+        mode = self.mode.currentIndex()
+        prompt = self.question.toPlainText().strip()
+        if mode == 0 and not prompt:
+            self.info.setText("Saisissez une question sur CyberShield.")
+            return
         try:
+            summary = context(self.db, mode, self.sid, self.rowid)
             advice = local_advice(self.db, self.sid)
         except ValueError as exc:
             self.info.setText(str(exc))
             return
-        self.info.setText("Mode local • Aucune clé requise. Aucune donnée envoyée.")
+        self.info.setText("Traitement sur cet ordinateur…")
         self.answer_title.setText(
-            "Conseils locaux" + (f" • Analyse nº {self.sid}" if self.sid else "")
+            "Réponse locale" + (f" • Analyse nº {self.sid}" if self.sid else "")
         )
-        self.answer.setPlainText(advice)
+
+        def respond():
+            if mode == 1:
+                note = TOPICS["entropie" if "Entropie" in summary else "score"][1]
+                return summary + "\n\n" + note + "\n\n" + TOPICS["quarantaine"][1]
+            if mode == 2:
+                return advice
+            if mode == 3:
+                return "Rapport CyberShield\n" + advice
+            try:
+                topic = offline.classify(prompt[:1000])
+            except Exception:
+                return "Modèle de langue indisponible. Les modes Conseils et Rapport restent accessibles."
+            if topic in ("bilan", "conseils"):
+                return advice
+            if not topic:
+                return "Je ne reconnais pas ce sujet. " + TOPICS["aide"][1]
+            return TOPICS[topic][1]
+
+        if mode:
+            self.info.setText("Mode local • Aucune donnée envoyée.")
+            self.answer.setPlainText(respond())
+        else:
+            self.run_task(respond, local=True)
 
     def forget(self):
         self.key = ""
@@ -474,7 +530,9 @@ class Assistant(QDialog):
         self.answer.clear()
         self.run_task(lambda: request(key, prompt))
 
-    def run_task(self, task, testing=False):
+    def run_task(self, task, testing=False, local=False):
+        self.local_task = local
+        self.cloud.setEnabled(False)
         self.pending = True
         self.testing = testing
         self.local.setEnabled(False)
@@ -500,11 +558,18 @@ class Assistant(QDialog):
 
     def done_request(self, ok, text):
         self.pending = False
-        self.local.setEnabled(True)
+        self.cloud.setEnabled(True)
+        self.local.setEnabled(self.was_enabled)
         self.check.setEnabled(True)
         self.submit.setEnabled(self.was_enabled)
         self.mode.setEnabled(True)
-        self.question.setReadOnly(False)
+        self.question.setReadOnly(
+            not self.cloud.isChecked() and self.mode.currentIndex() != 0
+        )
+        if self.local_task:
+            self.info.setText("Mode local • Aucune donnée envoyée.")
+            self.answer.setPlainText(text)
+            return
         self.info.setText(
             "Réponse à vérifier • chaque nouvel envoi peut être facturé."
             if ok

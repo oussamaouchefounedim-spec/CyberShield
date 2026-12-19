@@ -6,19 +6,35 @@ Application de bureau expérimentale en français, développée avec Python, Qt 
 
 ## Démarrer
 
+Avec l’archive portable Windows x64, extrayez le dossier complet puis ouvrez CyberShield.exe. Le dossier _internal contient les bibliothèques et modèles. Aucune clé, installation de Python ou connexion n’est requise pour le mode local. Version de test non signée.
+
 Sur le poste de développement Windows, utilisez **F5** dans VS Code ou double-cliquez sur **Lancer.cmd**. Après clonage, installez Python 3.12 puis exécutez ces commandes dans le dossier du dépôt.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe prepare_models.py
 .\.venv\Scripts\python.exe app.py
 ```
 
 Sous Linux et macOS, utilisez python3 et .venv/bin/python. Les dépendances natives de Qt doivent être présentes.
 
-## Assistant IA facultatif
+## Assistant local par défaut
 
-Ouvrez **Assistant IA** et saisissez une nouvelle clé personnelle dans le champ masqué. Révoquez toute clé exposée depuis la [console OpenAI](https://platform.openai.com/api-keys). Ne placez aucune clé dans le code ou le dépôt.
+Ouvrez Assistant IA, choisissez Question libre et cliquez sur Répondre hors ligne. Le modèle MiniLM multilingue transforme le texte en vecteur puis un classifieur reconnaît 15 thèmes. Des règles explicites donnent priorité à certaines actions du logiciel. Les réponses proviennent de fiches rédigées en français et des résultats locaux. Les modes Explication, Conseils et Rapport utilisent des règles et des modèles de texte. Il n’y a pas de génération libre ni de mémoire conversationnelle.
+
+Exemples de questions disponibles
+
+- Résume mon analyse
+- Que signifie une entropie élevée ?
+- Comment isoler un fichier ?
+- Comment restaurer un document ?
+
+Le modèle [MiniLM quantifié](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) est utilisé sous Apache 2.0. Pour les développeurs, prepare_models.py récupère les deux ressources manquantes à une révision fixe et vérifie leur SHA-256. Le modèle de langue reste figé. train_topics.py ajuste les centres des 15 classes avec 60 questions. La première évaluation a classé correctement 10 des 15 formulations réservées. Les raccourcis ont ensuite été adaptés à ces exemples. Une nouvelle évaluation indépendante reste nécessaire.
+
+## Option OpenAI
+
+Cochez **Option OpenAI** pour afficher les commandes distantes et saisir votre clé dans le champ masqué. Révoquez toute clé exposée depuis la [console OpenAI](https://platform.openai.com/api-keys). Ne placez aucune clé dans le code ou le dépôt.
 
 - **Question libre** transmet uniquement la question et les consignes fixes de l’assistant. Chaque demande est indépendante.
 - **Alertes → Expliquer** prépare l’indice et les catégories de détection de la ligne choisie.
@@ -60,7 +76,28 @@ L’outil `python pack.py chemin/cle.pem 1 paquet.json --hashes signatures.txt -
 
 Le premier import exige une clé publique Ed25519 brute de 32 octets vérifiée indépendamment. Cette clé reste associée aux paquets suivants. Un paquet JSON de 16 Mio maximum contient deux champs base64, `payload` et `signature`. La signature porte sur les octets décodés de payload. Le contenu signé est un JSON de schéma 1, avec une version entière croissante. Les champs optionnels hashes, rules et model contiennent respectivement une chaîne de SHA-256 séparés par des espaces, du texte YARA sans inclusion et un modèle ONNX en base64. Les paquets précédents sont conservés pour le retour arrière. N’installez que des paquets de confiance. Aucun flux officiel de signatures n’est fourni.
 
-## Évaluation IA
+## Détecteur PE32 intégré
+
+LightGBM analyse 28 champs d’en-tête des fichiers PE x86 32 bits lisibles dans les 64 premiers Kio. Le modèle ONNX expérimental ajoute un indice de 40 points minimum lorsque sa sortie atteint 0,88. Il ne déclenche jamais une isolation automatique. Les autres formats, notamment les exécutables 64 bits, restent analysés par les signatures et règles classiques.
+
+L’entraînement repose sur les valeurs numériques du [jeu de données ClaMP](https://github.com/urwithajit9/ClaMP). Les vecteurs identiques sont dédupliqués et les étiquettes contradictoires écartées. Répartition aléatoire stratifiée avec graine 42, 2 880 exemples pour l’entraînement, 617 pour choisir le seuil et 618 pour le test. Résultats du modèle seul sur ce test
+
+| Mesure | Résultat |
+|---|---:|
+| Vrais positifs | 216 |
+| Faux négatifs | 52 |
+| Vrais négatifs | 346 |
+| Faux positifs | 4 |
+| Précision | 98,2 % |
+| Rappel | 80,6 % |
+| F1 | 88,5 % |
+| Taux de faux positifs | 1,14 % |
+
+Ce corpus historique ne constitue pas un test sur des menaces actuelles. La séparation ne garantit pas l’indépendance des familles de fichiers. Ne déduisez pas de ces chiffres une efficacité sur votre poste. Gardez votre antivirus système actif.
+
+Pour reproduire l’entraînement, installez lightgbm, scikit-learn, onnx et onnxmltools. Placez uniquement le CSV numérique ClaMP_Raw-5184.csv dans build/headers.csv puis lancez train_pe.py et train_topics.py dans cet ordre. Le second script actualise le manifeste des modèles. Vérifiez le paquet avec CyberShield.exe --test-local-models (code de sortie 0).
+
+## Modèle optionnel des paquets signés
 
 Installez la dépendance facultative `onnx`, puis utilisez `python train.py donnees.csv modele.onnx`. Le CSV doit contenir les colonnes `id,split,size,entropy,mz,suffixes,label`, un identifiant unique, des lignes réparties entre train, validation et test, avec les deux classes 0 et 1 dans chaque groupe. Les entrées sont la taille en octets, l’entropie, l’indicateur MZ et le nombre de suffixes. Séparez les familles de fichiers avant entraînement pour limiter les biais. Le script évalue une régression logistique, vérifie les sorties ONNX et affiche précision, rappel, F1 et taux de faux positifs au seuil 0,8. Le test automatisé n’emploie que des données synthétiques. Aucun modèle qualifié n’est livré.
 

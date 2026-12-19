@@ -6,4 +6,5 @@ psutil>=6
 yara-python>=4.5
 onnxruntime>=1.20
 numpy>=2
+tokenizers==0.21.4
 pywin32>=306; sys_platform == "win32"

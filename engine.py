@@ -10,6 +10,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet
 import protection
+import offline
 import yara
 
 LIMIT = 64 * 1024**2
@@ -65,6 +66,15 @@ def inspect(path, signatures, pack=None):
             reasons.append("Entropie élevée")
             score += 20
     if pack:
+        values = offline.features(sample)
+        if values is not None:
+            try:
+                risk = offline.predict_pe(values)
+                if risk >= 0.88:
+                    reasons.append("LightGBM PE32 expérimental · à vérifier")
+                    score = max(score, 40)
+            except Exception:
+                reasons.append("Modèle PE32 indisponible")
         for rule in pack.rules.match(data=sample, timeout=1):
             reasons.append("YARA · " + rule.rule)
             score = max(score, 85)

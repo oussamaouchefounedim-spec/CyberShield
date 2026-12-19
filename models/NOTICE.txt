@@ -1,0 +1,9 @@
+MiniLM multilingual sentence encoder and tokenizer
+sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+Revision e8f8c211226b894fcb81acc59f3b34ba3efd5f42
+Apache License 2.0. Original quantized ONNX file renamed language.onnx.
+CyberShield adds a separate classifier trained with French examples.
+PE classifier trained on ClaMP numerical headers (Ajit Kumar et al.).
+https://github.com/urwithajit9/ClaMP
+Experimental. No executable samples included.

@@ -38,6 +38,7 @@ from design import (
 )
 from engine import Store, regular
 import protection
+import offline
 from assistant_ai import Assistant
 
 MUTED = "#98aac7"
@@ -354,9 +355,11 @@ class App(QWidget):
                 bool(self.watch),
             ),
             (
-                "Modèle IA",
-                "Chargé" if pack.session else "Non installé",
-                bool(pack.session),
+                "Détecteur local",
+                "PE32 · expérimental"
+                if (offline.ROOT / "pe.onnx").is_file()
+                else "Non installé",
+                (offline.ROOT / "pe.onnx").is_file(),
             ),
             ("Blocage natif", "Indisponible", False),
         ]:
@@ -895,6 +898,11 @@ if __name__ == "__main__":
         from assistant_ai import check_connection
 
         check_connection()
+        sys.exit(0)
+    if sys.argv[1:] == ["--test-local-models"]:
+        offline.predict_pe([0] * len(offline.FIELDS))
+        if offline.classify("que signifie entropie élevée") != "entropie":
+            sys.exit(2)
         sys.exit(0)
     qt = QApplication(sys.argv)
     qt.setStyle("Fusion")
