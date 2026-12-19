@@ -1,0 +1,40 @@
+const {chromium}=require("playwright")
+const assert=require("node:assert/strict")
+const path=require("node:path"),fs=require("node:fs")
+;(async()=>{
+ const ext=fs.mkdtempSync(path.resolve("build/mail-"))
+ fs.cpSync(process.argv[2]||"extension",ext,{recursive:true})
+ const manifest=require(path.join(ext,"manifest.json"))
+ delete manifest.key
+ manifest.host_permissions=["https://mail.google.com/*","https://outlook.live.com/*"]
+ fs.writeFileSync(path.join(ext,"manifest.json"),JSON.stringify(manifest))
+ const ctx=await chromium.launchPersistentContext("",{channel:"chromium",headless:true,args:["--disable-extensions-except="+ext,"--load-extension="+ext]})
+ try{
+  const worker=ctx.serviceWorkers()[0]||await ctx.waitForEvent("serviceworker")
+  const popup=await ctx.newPage()
+  popup.setDefaultTimeout(5000)
+  await popup.goto(worker.url().replace("worker.js","popup.html"))
+  await popup.click("#manual summary")
+  await popup.fill("#paste","Urgent, changez votre mot de passe http://127.0.0.1/test")
+  await popup.click("#review")
+  await popup.locator("#message").filter({hasText:"IP directe"}).waitFor()
+  await popup.click("#clear")
+  assert.equal(await popup.inputValue("#paste"),"")
+  for(const [host,markup] of [["mail.google.com",'<div data-message-id="m"><div class="a3s">BODY</div></div>'],["outlook.live.com",'<div role="document" id="UniqueMessageBody_1">BODY</div>']]){
+   const page=await ctx.newPage()
+   await page.route("**/*",route=>route.fulfill({contentType:"text/html",body:markup.replace("BODY","Older message")+markup.replace("BODY",'<span>urgent password</span> <a href="http://127.0.0.1/">https://example.org</a>')}))
+   await page.goto("https://"+host+"/fixture")
+   await page.bringToFront()
+   const run=()=>popup.evaluate(async()=>{await inspectMail(false);return document.querySelector("#message").textContent})
+   assert.match(await run(),/non identifié/)
+   await page.evaluate(()=>window.getSelection().selectAllChildren(document.querySelector("span")))
+   const report=await run()
+   assert.match(report,/sélectionné/)
+   assert.match(report,/urgence/)
+   assert.match(report,/destination/)
+   assert.match(report,/IP directe/)
+   console.log(host,"OK")
+   await page.close()
+  }
+ }finally{await ctx.close()}
+})().catch(err=>{console.error(err);process.exitCode=1})

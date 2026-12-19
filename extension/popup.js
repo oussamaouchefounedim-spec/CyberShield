@@ -19,16 +19,44 @@ async function display(text){
 }
 find("form").onsubmit=e=>{e.preventDefault();display(find("input[type=text]").value);};
 chrome.tabs.query({active:true,currentWindow:true}).then(([tab])=>{if(!seq)display(tab?.url||"");});
-find("#mail").onclick=async()=>{
-  const out=find("#message");
-  out.textContent="Analyse locale…";
-  try{
-    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-    const url=new URL(tab.url);
-    if(url.protocol!=="https:"||!mailHost(url.hostname))throw Error();
-    const [r]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readMessage});
-    if(!r.result)throw Error();
-    out.textContent=mailReport(r.result,await getModel());
-    await chrome.runtime.sendMessage({cmd:"mail"});
-  }catch{out.textContent="Ouvrez un seul message dans Gmail ou Outlook Web. Si la vue est incompatible, utilisez un fichier .eml dans CyberShield.";}
-};
+const result = find("#message");
+const paste = find("#paste");
+const mailButton = find("#mail");
+const review = find("#review");
+function showResult(text) {
+  result.textContent = text;
+  result.scrollTop = 0;
+  result.scrollIntoView({block:"nearest"});
+}
+async function inspectMail(manual) {
+  mailButton.disabled = review.disabled = true;
+  showResult("Analyse locale…");
+  try {
+    let data;
+    if(manual) {
+      if(!paste.value.trim())return showResult("Collez d’abord le texte à analyser.");
+      data = pastedMessage(paste.value);
+    } else {
+      const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+      if(!tab?.url)return showResult("Onglet inaccessible. Ouvrez votre message puis cliquez à nouveau sur l’icône de CyberShield.");
+      const url=new URL(tab.url);
+      if(url.protocol!=="https:"||!mailHost(url.hostname))return showResult("Ouvrez Gmail ou Outlook Web, ou utilisez « Analyser du texte collé » ci-dessous.");
+      try {
+        const [r]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readMessage});
+        data=r?.result;
+      } catch {
+        return showResult("Lecture refusée. Vérifiez l’accès de CyberShield à cette messagerie dans le menu Extensions, puis rechargez l’onglet.");
+      }
+      if(!data)return showResult("Message non identifié. Dépliez le message, sélectionnez quelques mots dans son corps et relancez l’analyse. Sinon, collez son texte ci-dessous.");
+    }
+    showResult(mailReport(data,await getModel()));
+    chrome.runtime.sendMessage({cmd:"mail"}).catch(()=>{});
+  } catch {
+    showResult("Analyse impossible. Vérifiez le modèle local dans Configuration et diagnostic.");
+  } finally {
+    mailButton.disabled = review.disabled = false;
+  }
+}
+mailButton.onclick=()=>inspectMail(false);
+review.onclick=()=>inspectMail(true);
+find("#clear").onclick=()=>{paste.value="";result.textContent="";paste.focus();};
