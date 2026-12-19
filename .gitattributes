@@ -5,3 +5,5 @@ baseline/*.json -text
 extension/domain.json -text
 models/*.json whitespace=cr-at-eol
 linux/*.sh text eol=lf
+docs/*.css text eol=lf
+docs/*.js text eol=lf

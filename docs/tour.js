@@ -1,3 +1,4 @@
+if (window.top === window.self) {
 const choices = document.querySelectorAll('.choice')
 const screenLink = document.querySelector('.screen')
 choices.forEach(button => button.onclick = () => {
@@ -16,10 +17,17 @@ filters.forEach((b,i) => b.onclick = () => filter(i))
 document.querySelector('.secondary').onclick = () => filter(2)
 document.querySelector('nav a[href="#install"]').onclick = () => filter(0)
 if(location.hash === '#linux') filter(2)
+const commands = new Set([
+  'sudo apt install ./CyberShield-Linux-amd64.deb',
+  'sudo apt remove cybershield',
+  'Get-FileHash ./CyberShield-Setup-x64.msi',
+  'sha256sum CyberShield-Linux-amd64.deb'
+])
 document.querySelectorAll('[data-done]').forEach(button => {
   const label = button.textContent
   button.onclick = async () => {
     const code = button.previousElementSibling
+    if (!commands.has(code.textContent)) return
     try {
       await navigator.clipboard.writeText(code.textContent)
       button.textContent = button.dataset.done
@@ -97,12 +105,9 @@ search.oninput = () => {
 }
 const hashes = {
   "9c9548a3c6b32273c93d1cd34c5809e6b83d98f8484550da01930eed41dbd957": "CyberShield-Extension-2.2.1.zip",
-  "79a886f5d557c1e844fcaa6acb8508291f6cfe927ec782490e50cb5335d0743d": "CyberShield-Extension-2.2.0.zip",
-  "1c80fb9f04ada06b9eed02c0fa6dd793576b2cfc798fc99210165b2b46f714cc": "CyberShield-Extension-2.1.1.zip",
   "e7970f902dcf42e7a38d9e1fd2d759c68062db84be9d456fcbf4444412a591d1": "CyberShield-Linux-amd64.deb",
   "ad072cfccd5f8a06df6917d1829d312e01235e9aba05a528e0a734e7c13103fe": "CyberShield-Setup-x64.msi",
   "3e94e6110e5e14f2517e9481fda729a4d218adee614d1a3c2c762a594c49c61b": "CyberShield-Windows-x64.zip",
-  "f01330ebec31e77c44e0ef6bfe91ba2344b555da2e0a6055a92fafff56094a7a": "CyberShield-Extension.zip"
 }
 const file = one('#file'), pick = one('#pick'), output = one('output')
 pick.onclick = () => file.click()
@@ -128,4 +133,5 @@ file.onchange = async () => {
     pick.disabled = false
     file.value = ''
   }
+}
 }
