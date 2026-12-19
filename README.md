@@ -1,5 +1,15 @@
 # CyberShield · 0.4
 
+[Site officiel](https://oussamaouchefounedim-spec.github.io/CyberShield/) · [Téléchargements et empreintes SHA-256](https://github.com/oussamaouchefounedim-spec/CyberShield/releases) · [Site multilingue](docs/) · [Extension](extension/) · [Compilation Linux](linux/)
+
+| Plateforme | CyberShield 0.4.0 |
+| --- | --- |
+| Windows x64 | [Installateur MSI](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v0.4.0/CyberShield-Setup-x64.msi) · [Archive portable](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v0.4.0/CyberShield-Windows-x64.zip) |
+| Debian 12 amd64 | [Paquet DEB expérimental](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v0.4.0-linux/CyberShield-Linux-amd64.deb) |
+| Chrome, Edge et Opera | [Extension ZIP](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v0.4.0/CyberShield-Extension.zip) |
+
+Les paquets sont expérimentaux et non signés. Les modèles PE ciblent les exécutables Windows, y compris lorsque l’analyse est effectuée sous Linux.
+
 Application de bureau expérimentale en français, développée avec Python, Qt et SQLite. Gardez votre antivirus actif. Les règles incluses couvrent des tests inoffensifs et quelques heuristiques. Une absence d’alerte ne garantit pas l’innocuité d’un fichier.
 
 ![Vue d’ensemble de CyberShield](preview.png)

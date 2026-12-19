@@ -17,4 +17,4 @@ cybershield
 
 Les modèles PE visent les exécutables Windows. Pas de classification ELF ni de liaison native au navigateur sous Linux. Pour désinstaller, utiliser `sudo apt remove cybershield`. Les données utilisateur dans `~/.cybershield` restent sur disque.
 
-Le dossier privé `website/` contient le site multilingue. Les changements sur main y déclenchent la publication des fichiers statiques via le workflow Publish website. Les binaires font l'objet d'une publication distincte après vérification des empreintes.
+Le dossier `docs/` contient le site multilingue. GitHub Pages publie ce dossier depuis la branche main. Les installateurs sont distribués dans les Releases du même dépôt après vérification des empreintes.
