@@ -1,4 +1,4 @@
-# CyberShield · 0.3
+# CyberShield · 0.4
 
 Application de bureau expérimentale en français, développée avec Python, Qt et SQLite. Gardez votre antivirus actif. Les règles incluses couvrent des tests inoffensifs et quelques heuristiques. Une absence d’alerte ne garantit pas l’innocuité d’un fichier.
 
@@ -8,11 +8,24 @@ Application de bureau expérimentale en français, développée avec Python, Qt 
 
 ### Analyse d’adresses et extension
 
-Dans **Analyser une URL**, collez une adresse HTTP ou HTTPS puis choisissez **Analyser**. CyberShield examine le domaine et quelques indices structurels localement, sans résoudre le domaine, télécharger de page ni enregistrer les liens. Un résultat neutre ne garantit ni la sécurité du site ni celle d’un téléchargement. Les URL internationalisées ou ambiguës peuvent être interprétées différemment par chaque navigateur.
+Dans **Web et e-mails → Adresse URL**, collez une adresse HTTP ou HTTPS puis choisissez **Analyser**. CyberShield examine le domaine et quelques indices structurels localement, sans résoudre le domaine, télécharger de page ni enregistrer les liens. Un résultat neutre ne garantit ni la sécurité du site ni celle d’un téléchargement. Les URL internationalisées ou ambiguës peuvent être interprétées différemment par chaque navigateur.
 
 1. Utilisez **Ouvrir le dossier de l’extension** ou extrayez CyberShield-Extension.zip dans un emplacement permanent.
 2. Ouvrez la gestion des extensions sur Opera (`opera://extensions`), Chrome (`chrome://extensions`) ou Edge (`edge://extensions`). Activez le mode développeur puis chargez le dossier non empaqueté contenant manifest.json. Cette version locale n’est pas distribuée par les boutiques.
-3. Cliquez sur l’icône pour examiner l’onglet ou collez une adresse sans l’ouvrir. Le mode par défaut utilise activeTab. Le mode facultatif sur les onglets requiert l’autorisation tabs, qui donne accès aux adresses de navigation. Un point d’exclamation indique un élément à vérifier après navigation. Décochez cette option pour retirer l’autorisation. L’extension ne bloque pas la navigation.
+3. Épinglez CyberShield dans le menu Extensions. Cliquez sur son icône pour examiner l’onglet ou collez une adresse sans l’ouvrir. Le mode par défaut utilise activeTab. Cochez **Protection web** et autorisez l’accès aux sites HTTP et HTTPS pour contrôler automatiquement les nouvelles navigations prises en charge. Décochez cette option pour arrêter le contrôle et retirer cet accès.
+4. Dans **Web et e-mails → Navigateur**, activez la liaison Windows. L’application enregistre un hôte Native Messaging pour le compte Windows courant. Le connecteur est accessible uniquement à l’identifiant de l’extension livré. Il enregistre des compteurs, le dernier état communiqué et l’heure du contact dans .cybershield/browser.db. Il fonctionne aussi lorsque la fenêtre principale est fermée. Pour le retirer, désactivez la liaison dans CyberShield. Le contrôle local reste utilisable séparément.
+
+La protection détourne les navigations GET principales HTTP(S) vers une page de contrôle locale. Les liens sans indicateur continuent automatiquement. En cas d’alerte, **Quitter le site** ferme l’onglet. **Continuer une fois** autorise temporairement une seule adresse dans cet onglet. La règle est retirée à l’envoi des en-têtes ou par minuterie si la requête ne part pas. Le navigateur peut retarder la minuterie. Les adresses invalides et celles contenant des identifiants peuvent rester bloquées. Le passage par la page de contrôle peut perturber certains liens profonds ou parcours de connexion.
+
+Limites importantes : aucune garantie sur les connexions déjà établies, le DNS, les préconnexions, le cache, les WebSockets, les requêtes des sous-ressources, les formulaires POST, les changements internes de page ou les pages réservées au navigateur. Les adresses peuvent figurer dans l’historique géré par le navigateur. Ce contrôle ne remplace pas un pare-feu.
+
+### Contrôle des messages
+
+Dans Gmail ou Outlook Web, ouvrez un seul message et cliquez sur **Analyser l’e-mail ouvert** dans l’extension. Le code inspecte le texte et les liens du corps affiché au clic. Les vues non reconnues ou ambiguës demandent de passer par un fichier .eml. La disposition des services peut changer. Le texte examiné est limité à 60 000 caractères et 50 liens.
+
+Dans **Web et e-mails → E-mail**, sélectionnez un fichier .eml de 5 Mio maximum. Les indices incluent les adresses de réponse différentes, les formulations urgentes, les demandes sensibles, les liens incohérents et certains noms de pièces jointes. Les liens ne sont pas suivis, le contenu des pièces jointes n’est pas exécuté ni analysé et l’identité de l’expéditeur n’est pas authentifiée. Aucune connexion au compte de messagerie.
+
+Pour compiler sous Windows, exécutez d’abord `pyinstaller --console --onedir --name CyberShieldLink --distpath build/native native_bridge.py`, puis `pyinstaller CyberShield.spec`. Les tests Chromium utilisent des profils temporaires. Lancez `node browser_test.cjs` et `node gate_test.cjs` avec Playwright et Chromium installés. Le second test utilise un serveur local et une copie de l’extension avec autorisation d’hôte préaccordée pour ce profil.
 
 Le modèle de domaine est entraîné sur [PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset) (Prasad et Chandra, CC BY 4.0). Onze mesures lexicales sont calculées sur le domaine sans préfixe www. Les domaines identiques sont dédupliqués, les labels contradictoires écartés. Le regroupement approximatif par les deux derniers composants répartit les domaines entre apprentissage (153 061), validation (32 729) et test (33 089). Le modèle seul signale 6 834 des 14 339 domaines de phishing et 205 des 18 750 domaines légitimes. Les avertissements supplémentaires du logiciel ne sont pas inclus dans ces métriques. Les pages compromises sur un domaine habituel peuvent passer inaperçues.
 

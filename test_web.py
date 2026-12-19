@@ -42,8 +42,11 @@ class WebTests(unittest.TestCase):
         manifest = json.loads(
             (webguard.EXT / "manifest.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(manifest["permissions"], ["activeTab"])
-        self.assertEqual(manifest["optional_permissions"], ["tabs"])
+        self.assertIn("activeTab", manifest["permissions"])
+        self.assertNotIn("tabs", manifest["permissions"])
+        self.assertEqual(
+            manifest["optional_host_permissions"], ["http://*/*", "https://*/*"]
+        )
         self.assertNotIn("host_permissions", manifest)
 
     def test_temporal_features(self):

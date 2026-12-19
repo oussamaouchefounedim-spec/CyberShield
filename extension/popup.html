@@ -1,22 +1,13 @@
-<!doctype html>
-<html lang="fr">
-<meta charset="utf-8">
-<title>CyberShield</title>
-<style>
-*{box-sizing:border-box}body{width:365px;margin:0;padding:20px;background:#0b1221;color:#eaf0ff;font:14px/1.5 "Segoe UI",sans-serif}
-header{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700}
-small{margin-left:auto;font-size:11px;color:#47e4bf}
-section{padding:16px;margin:16px 0;background:#14213a;border-radius:14px;border:1px solid #293d5d;overflow-wrap:anywhere}
-h1{font-size:18px;margin:0 0 6px}ul{margin:8px 0 0;padding-left:17px}
-input[type=text],button{font:inherit;width:100%;border-radius:8px;padding:10px;border:1px solid #395582;color:white;background:#101b30}
-button{background:#4367ef;font-weight:600;cursor:pointer;margin:8px 0 15px}
-button:hover{background:#5279ff}p{font-size:12px;color:#adbfdf}label{cursor:pointer}
-</style>
-<header><svg width="26" height="29" viewBox="0 0 26 29"><path d="M13 2L2 6v8Q2 22 13 27Q24 22 24 14V6Z M8 14l4 4 6-8" stroke="#47e4bf" stroke-width="2" fill="none"/></svg>CyberShield<small>HORS LIGNE</small></header>
-<section aria-live="polite"><h1 id="state">Vérification…</h1><div id="host"></div><ul id="flags"></ul></section>
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<title>CyberShield</title><link rel="stylesheet" href="style.css">
+<body><main><header><span>◈</span> CyberShield<small>LOCAL</small></header>
+<p id="app">Vérification de la liaison…</p>
+<section><label><input id="auto" type="checkbox" disabled> Protection web</label>
+<p class="muted">Avant une navigation HTTP(S) principale de type GET, CyberShield examine l’adresse. En cas d’indice, vous choisissez de quitter ou de continuer. Ce contrôle ne filtre pas toutes les connexions réseau.</p>
+<div id="notice" role="status"></div></section>
+<h1 id="state">Adresse de l’onglet</h1><div id="host"></div><ul id="flags"></ul>
 <form><input aria-label="Adresse à examiner" type="text" maxlength="8192" autocomplete="off" spellcheck="false" placeholder="Coller un lien sans l’ouvrir"><button>Analyser le lien</button></form>
-<label><input id="auto" type="checkbox"> Signaler les liens à vérifier sur l’icône</label>
-<p>Analyse locale de l’adresse uniquement. Le contenu de la page et les redirections ne sont pas vérifiés. Aucun historique enregistré. Le mode automatique demande l’accès aux adresses des onglets.</p>
-<p>Modèle dérivé de PhiUSIIL, Prasad et Chandra, UCI, CC BY 4.0.</p>
-<script src="guard.js"></script><script src="popup.js"></script>
-</html>
+<button class="secondary" id="mail">Analyser l’e-mail ouvert</button>
+<div id="message" aria-live="polite"></div>
+<p class="muted">Gmail et Outlook Web uniquement, sur demande. Aucun message transmis. Les pièces jointes ne sont pas ouvertes. Épinglez CyberShield dans le menu Extensions pour garder son icône visible.</p></main>
+<script src="guard.js"></script><script src="mail.js"></script><script src="popup.js"></script></body></html>

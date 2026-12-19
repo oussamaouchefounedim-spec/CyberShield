@@ -11,7 +11,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=tls_files + [("models", "models"),("extension","extension")],
+    datas=tls_files + [("models", "models"),("extension","extension"), ("build/native/CyberShieldLink","bridge")],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

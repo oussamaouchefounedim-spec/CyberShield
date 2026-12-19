@@ -1,11 +1,42 @@
 {
   "manifest_version": 3,
-  "name": "CyberShield • Analyse de liens",
-  "description": "Examine localement le domaine et la structure d’une adresse HTTP ou HTTPS.",
-  "version": "1.0.0",
-  "permissions": ["activeTab"],
-  "optional_permissions": ["tabs"],
-  "action": {"default_title": "CyberShield", "default_popup": "popup.html"},
-  "background": {"service_worker": "worker.js"},
-  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self'"}
+  "name": "CyberShield • Protection web et e-mail",
+  "version": "2.0.0",
+  "icons": {"16":"shield16.png","32":"shield32.png","48":"shield48.png","128":"shield128.png"},
+  "description": "Contrôle local des navigations principales, analyse des e-mails à la demande et liaison avec CyberShield.",
+  "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh8CaDGgxzF59mxHWfwhWmp9Dk9pSvKdUy/fRW1zIMY3O+iRXURP8X4832R/E2lSEIy4JaA55Ydirqf7f8JqTtQ==",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "declarativeNetRequestWithHostAccess",
+    "nativeMessaging",
+    "webRequest",
+    "alarms"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_icon": {"16":"shield16.png","32":"shield32.png"},
+    "default_title": "CyberShield",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "check.html"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+  }
 }

@@ -162,13 +162,13 @@ class App(QWidget):
             self.links.append(b)
         nav.addStretch()
         self.urls = URLDialog(self)
-        nav.addWidget(button("  Analyser une URL", self.urls.open, "scan"))
+        nav.addWidget(button("  Web et e-mails", self.urls.open, "scan"))
         self.assistant = Assistant(self)
         nav.addWidget(
             button("  Assistant IA", self.assistant.open_mode, "pulse", "primary")
         )
         nav.addWidget(label("  ●   Moteur local", 13, MINT, 600))
-        nav.addWidget(label("  v0.3   /   Expérimental", 12, MUTED))
+        nav.addWidget(label("  v0.4   /   Expérimental", 12, MUTED))
         self.main = box(None, False, 25, 15)
         outer.addLayout(self.main, 1)
         top = box(None, True)
@@ -928,6 +928,7 @@ if __name__ == "__main__":
     win = App(base)
     win.show()
     if sys.argv[1:] == ["--url-guard"]:
+        win.urls.tabs.setCurrentIndex(2)
         win.urls.open()
     if sys.argv[1:] == ["--local-advice"]:
         win.assistant.open_mode(2)

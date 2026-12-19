@@ -26,6 +26,21 @@ const assert=require("node:assert/strict");
     await field.fill("file:///example");
     await field.press("Enter");
     await p.getByText("Adresse non analysée").waitFor({timeout:4000});
+    const mail=await ctx.newPage();
+    await mail.route("**/*",route=>route.fulfill({contentType:"text/html",body:
+      '<div class="a3s aiL" role="document" aria-label="Message body">urgent password <a href="http://127.0.0.1/">https://example.org</a></div>'}));
+    for (const host of ["mail.google.com","outlook.live.com","example.org"]){
+      await mail.goto("https://"+host+"/fixture");
+      await mail.addScriptTag({path:path.join(ext,"mail.js")});
+      const sample=await mail.evaluate(()=>readMessage());
+      if(host==="example.org"){assert.equal(sample,null);continue;}
+      const report=await p.evaluate(async data=>mailReport(data,await getModel()),sample);
+      assert.match(report,/urgence/);
+      assert.match(report,/destination/);
+      assert.match(report,/IP directe/);
+      await mail.evaluate(()=>document.body.appendChild(document.querySelector("div").cloneNode(true)));
+      assert.equal(await mail.evaluate(()=>readMessage()),null);
+    }
     assert.deepEqual(errors,[]);
     console.log("Popup and service worker OK");
   } finally {await ctx.close();}
