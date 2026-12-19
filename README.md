@@ -62,6 +62,6 @@ Installez la dépendance facultative `onnx`, puis utilisez `python train.py donn
 
 ## Vérification et périmètre restant
 
-Lancez `python -m unittest -v` dans l’environnement virtuel. Pour la compilation locale, installez PyInstaller puis utilisez `pyinstaller --windowed --name CyberShield --exclude-module tkinter app.py`. Conservez tout le dossier dist/CyberShield.
+Lancez `python -m unittest -v` dans l’environnement virtuel. Pour la compilation locale, installez PyInstaller puis utilisez `pyinstaller CyberShield.spec`. Cette configuration inclut le fichier de politique TLS lorsque Python le fournit. Conservez tout le dossier dist/CyberShield. Sous Windows, vérifiez l’exécutable avec `(Start-Process .\dist\CyberShield\CyberShield.exe -ArgumentList --check-openai -Wait -PassThru).ExitCode`. Une connexion réussie renvoie 0.
 
 La version 1.0 exige encore un corpus représentatif et une évaluation indépendante, une protection native avant ouverture, une analyse comportementale corrélée, la réputation externe sur consentement, le durcissement de la quarantaine et la rétention, une gestion des rôles et de l’API, les traductions, les thèmes, les mises à jour du programme, la validation multiplateforme et les installateurs signés. Signalez les problèmes au propriétaire en privé, sans joindre de données personnelles ni de fichiers suspects.

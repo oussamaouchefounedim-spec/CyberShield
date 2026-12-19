@@ -5,6 +5,7 @@ __pycache__/
 dist/
 build/
 *.spec
+!CyberShield.spec
 *.pem
 *.key
 *.dpapi
