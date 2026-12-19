@@ -96,6 +96,7 @@ search.oninput = () => {
   one('.empty').hidden = !!one('#faq details:not([hidden])')
 }
 const hashes = {
+  "9c9548a3c6b32273c93d1cd34c5809e6b83d98f8484550da01930eed41dbd957": "CyberShield-Extension-2.2.1.zip",
   "79a886f5d557c1e844fcaa6acb8508291f6cfe927ec782490e50cb5335d0743d": "CyberShield-Extension-2.2.0.zip",
   "1c80fb9f04ada06b9eed02c0fa6dd793576b2cfc798fc99210165b2b46f714cc": "CyberShield-Extension-2.1.1.zip",
   "e7970f902dcf42e7a38d9e1fd2d759c68062db84be9d456fcbf4444412a591d1": "CyberShield-Linux-amd64.deb",
