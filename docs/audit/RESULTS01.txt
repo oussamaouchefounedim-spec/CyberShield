@@ -1,0 +1,54 @@
+> -m pip check
+No broken requirements found.
+> prepare_models.py
+> -m ruff format --check tools
+2 files already formatted
+> -m ruff check tools
+All checks passed!
+> -m mypy --check-untyped-defs tools
+Success: no issues found in 2 source files
+> site_integrity.py
+All locales verified
+> -m unittest -v
+test_installation (test_activity.ActivityTests.test_installation) ... ok
+test_installer_argument (test_activity.ActivityTests.test_installer_argument) ... ok
+test_new_process_and_exclusions (test_activity.ActivityTests.test_new_process_and_exclusions) ... ok
+test_notifications (test_activity.ActivityTests.test_notifications) ... ok
+test_sockets (test_activity.ActivityTests.test_sockets) ... ok
+test_back_navigation (test_app.Tests.test_back_navigation) ... ok
+test_cancel (test_app.Tests.test_cancel) ... ok
+test_changed (test_app.Tests.test_changed) ... ok
+test_exclusion (test_app.Tests.test_exclusion) ... ok
+test_integrity (test_app.Tests.test_integrity) ... ok
+test_interface (test_app.Tests.test_interface) ... ok
+test_monitor (test_app.Tests.test_monitor) ... ok
+test_restore (test_app.Tests.test_restore) ... ok
+test_rules (test_app.Tests.test_rules) ... ok
+test_scan (test_app.Tests.test_scan) ... ok
+test_signed_pack (test_app.Tests.test_signed_pack) ... ok
+test_yara (test_app.Tests.test_yara) ... ok
+test_api (test_assistant.AssistantTests.test_api) ... ok
+test_connection_without_credentials (test_assistant.AssistantTests.test_connection_without_credentials) ... ok
+test_four_modes (test_assistant.AssistantTests.test_four_modes) ... ok
+test_limit_reasons (test_assistant.AssistantTests.test_limit_reasons) ... ok
+test_local_and_fallback (test_assistant.AssistantTests.test_local_and_fallback) ... ok
+test_network_messages (test_assistant.AssistantTests.test_network_messages) ... ok
+test_counter_only (test_mail.MailTests.test_counter_only) ... ok
+test_limits (test_mail.MailTests.test_limits) ... ok
+test_local_html (test_mail.MailTests.test_local_html) ... ok
+test_detector (test_offline.LocalModels.test_detector) ... ok
+test_private_question (test_offline.LocalModels.test_private_question) ... ok
+test_shortcuts (test_offline.LocalModels.test_shortcuts) ... ok
+test_startup (test_startup.StartupTest.test_startup) ... ok
+test_numeric_pipeline (test_training.TrainingTests.test_numeric_pipeline) ... ok
+test_indicators (test_web.WebTests.test_indicators) ... ok
+test_invalid (test_web.WebTests.test_invalid) ... ok
+test_manifest (test_web.WebTests.test_manifest) ... ok
+test_never_connect (test_web.WebTests.test_never_connect) ... ok
+test_temporal_features (test_web.WebTests.test_temporal_features) ... ok
+test_existing_output_preserved (test_windows_foundations.BuildTests.test_existing_output_preserved) ... ok
+> -c raise SystemExit(17)
+test_failed_build_propagates_exit (test_windows_foundations.BuildTests.test_failed_build_propagates_exit) ... ok
+test_hashes_and_direct_dependencies (test_windows_foundations.BuildTests.test_hashes_and_direct_dependencies) ... ok
+Ran 40 tests in 12.926s
+OK

@@ -1,0 +1,54 @@
+name: Windows baseline
+on:
+  push:
+    branches: [ci/windows-baseline]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m venv .venv
+      - run: |
+          .venv/Scripts/python -m pip install --only-binary=:all: --require-hashes -r windows.lock
+      - run: .venv/Scripts/python tools/windows.py test
+      - run: .venv/Scripts/python tools/windows.py build
+      - name: Install, open, close and uninstall on disposable runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msi = @(Get-ChildItem build/msi-*/*.msi)
+          if ($msi.Count -ne 1) { throw 'Expected one package' }
+          Get-FileHash $msi[0].FullName
+          $app = "$env:LOCALAPPDATA\Programs\CyberShield\CyberShield.exe"
+          if (Test-Path $app) { throw 'Machine is not clean' }
+          function Invoke-PackageTest([string]$mode) {
+            $p = Start-Process msiexec.exe -ArgumentList "$mode `"$($msi[0].FullName)`" /qn /norestart" -PassThru -Wait -WindowStyle Hidden
+            if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          }
+          Invoke-PackageTest '/i'
+          try {
+            & $app --test-local-models | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'Local model check failed' }
+            $gui = Start-Process $app -PassThru
+            for ($n=0; $n -lt 90; $n++) {
+              Start-Sleep 1
+              $gui.Refresh()
+              if ($gui.HasExited) { throw 'Premature exit' }
+              if ($gui.MainWindowTitle -like '*CyberShield*') { break }
+            }
+            if ($n -ge 90 -or !$gui.CloseMainWindow() -or !$gui.WaitForExit(30000) -or $gui.ExitCode -ne 0) { throw 'GUI lifecycle failed' }
+          } finally {
+            Invoke-PackageTest '/x'
+          }
+          if (Test-Path $app) { throw 'Uninstall incomplete' }
