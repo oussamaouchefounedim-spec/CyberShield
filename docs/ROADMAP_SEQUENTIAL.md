@@ -6,7 +6,7 @@ Cahier des charges du 19 décembre 2026, version 1.0. Pour chaque ligne, exigenc
 |---|---|---|
 | 00 | VERIFIED | Inventaire, matrice, dépendances, limites des MSI, build, tests et rapport |
 | 01 | VERIFIED | Environnement Windows propre, versions et empreintes, build GUI/bridge/MSI, CI, démarrage et arrêt |
-| 02 | NOT STARTED | États de santé et configuration, événements structurés, rotation et incidents disque |
+| 02 | VERIFIED | États de santé et configuration, événements structurés, rotation et incidents disque |
 | 03 | NOT STARTED | Datasets autorisés, séparation, entraînement local reproductible, fiches, refus de promotion |
 | 04 | NOT STARTED | Registre ONNX, entrées et sorties, indisponibilité, latence, mémoire et parité |
 | 05 | NOT STARTED | Orchestration, calendrier, règles, seuils et limites par fichier |
