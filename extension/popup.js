@@ -5,12 +5,13 @@ async function display(text,source="Lien saisi"){
   const n=++seq;
   find("#source").textContent=source;
   try{
-    const {host,flags}=analyse(text,await getModel());
+    const {host,flags,advisory}=analyse(text,await getModel());
     if(n!==seq)return;
-    find("#state").textContent=flags.length?"Adresse à vérifier":"Aucun indice détecté";
+    find("#state").textContent=flags.length?"Adresse à vérifier":advisory?"Page du projet CyberShield":"Aucun indice détecté";
     find("#state").className=flags.length?"warn":"";
     find("#host").textContent=host;
-    find("#flags").replaceChildren(...flags.map(f=>{let li=document.createElement("li");li.textContent=f;return li;}));
+    const notes=advisory?["Nom atypique selon le modèle. Ce seul indice ne bloque pas cette page. Contenu non vérifié."]:flags;
+    find("#flags").replaceChildren(...notes.map(f=>{let li=document.createElement("li");li.textContent=f;return li;}));
   }catch{
     if(n!==seq)return;
     find("#state").textContent="Adresse non analysée";

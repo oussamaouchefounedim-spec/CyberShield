@@ -71,8 +71,12 @@ async function revoke(tabId) {
 async function permit(tabId,raw) {
   const url=new URL(raw);
   if(!["https:","http:"].includes(url.protocol)||url.username||url.password) throw Error("Invalid destination");
+  // Chromium can include the fragment in the rule match. Match only the
+  // reviewed fragment or the identical request without a fragment.
+  const escape=value=>value.replace(/[.*+?^$(){}|[\]\\]/g,"\\$&");
+  const fragment=url.href.slice(url.href.split("#")[0].length);
   url.hash="";
-  const regexFilter="^"+url.href.replace(/[.*+?^$(){}|[\]\\]/g,"\\$&")+"$";
+  const regexFilter="^"+escape(url.href)+(fragment?"("+escape(fragment)+")?":"")+"$";
   const id=ruleId(tabId);
   await chrome.alarms.create("revoke-"+tabId,{when:Date.now()+15000});
   await dnr.updateSessionRules({removeRuleIds:[id], addRules:[{
@@ -96,7 +100,7 @@ async function inspectTab(tabId,url) {
   try {
     const report=analyse(url,await getModel());
     warning=report.flags.length>0;
-    title=warning?"Adresse à vérifier · "+report.flags[0]:"Aucun indice détecté";
+    title=warning?"Adresse à vérifier · "+report.flags[0]:report.advisory?"Page du projet · nom atypique":"Aucun indice détecté";
   } catch {}
   if((await chrome.tabs.get(tabId)).url!==url || !await isActive())return;
   await chrome.action.setBadgeBackgroundColor({tabId,color:warning?"#b54514":"#137362"});

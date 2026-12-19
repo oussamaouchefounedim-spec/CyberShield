@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CyberShield • Protection web et e-mail",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "options_page": "setup.html",
   "icons": {"16":"shield16.png","32":"shield32.png","48":"shield48.png","128":"shield128.png"},
   "description": "Contrôle local des navigations principales, analyse des e-mails à la demande et liaison avec CyberShield.",

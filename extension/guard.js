@@ -42,8 +42,14 @@ function analyse(value, model) {
   if (/https?%3a|https?:\/\//i.test(url.hash)) flags.push("Autre adresse dans le fragment");
   if (/https?%3a|https?:\/\//i.test(url.search)) flags.push("Autre adresse dans les paramètres");
   if (!ip && !host.includes(".")) flags.push("Nom local sans domaine complet");
-  else if (!ip && estimate(host,model) >= model.threshold) flags.push("Profil de domaine atypique selon le modèle");
-  return {host,flags};
+  // Only the published landing pages, never other projects on this shared host.
+  const projectPage = url.origin==="https://oussamaouchefounedim-spec.github.io" &&
+    /^\/(?:CyberShield|cybershield-downloads)(?:\/(?:en|ar|es))?\/?$/.test(url.pathname) &&
+    !url.search && /^(?:#(?:tour|install|features|verify|faq|linux|guide))?$/.test(url.hash);
+  const atypical = !ip && host.includes(".") && estimate(host,model) >= model.threshold;
+  const advisory = atypical && projectPage && !flags.length;
+  if(atypical && !advisory) flags.push("Profil de domaine atypique selon le modèle");
+  return {host,flags,advisory};
 }
 
 let loaded;
