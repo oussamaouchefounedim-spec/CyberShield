@@ -4,7 +4,7 @@
 
 ## 2. Statut
 
-IN PROGRESS. Les expériences PE23 sont reproductibles. Les conditions d’usage des données du modèle PE32 historique restent à confirmer.
+BLOCKED. Les expériences PE23 sont reproductibles. Les conditions d’usage des données du modèle PE32 historique restent à confirmer.
 
 ## 3. Fichiers modifiés
 
@@ -37,7 +37,7 @@ build/env01/Scripts/ruff check training_lab.py train_temporal.py test_training_l
 build/env01/Scripts/python tools/windows.py test
 ```
 
-54 tests réussis, dont les cas de corruption, classe inconnue, classe absente, doublons, fuites entre périodes, limites numériques et refus d’un mauvais candidat. L’avertissement de dimension ONNX de ClaMP a disparu après correction. scikit-learn signale un import de compatibilité superflu dans les dépendances de conversion.
+54 tests réussis initialement, 59 après la revue de provenance (RESULTS03B.txt), dont les cas de corruption, classe inconnue, classe absente, doublons, fuites entre périodes, limites numériques et refus d’un mauvais candidat. L’avertissement de dimension ONNX de ClaMP a disparu après correction. scikit-learn signale un import de compatibilité superflu dans les dépendances de conversion.
 
 ## 6. Preuves
 
@@ -70,7 +70,7 @@ Les dépôts [ClaMP](https://github.com/urwithajit9/ClaMP) et [O’Reilly Japan]
 
 ## 11. Décision
 
-Rester à l’étape 03 jusqu’au choix sur le modèle historique et à la vérification des conditions retenues. Pas de promotion.
+Le choix de conserver les deux modèles est confirmé. Rester à l’étape 03 jusqu’à réception et vérification des justificatifs des deux tables historiques. Voir [le complément de provenance](PROVENANCE_PE32.md). Pas de promotion.
 
 ## 12. Étape suivante
 

@@ -1,13 +1,18 @@
 """Publish locally trained candidates after reviewing the comparison reports."""
 
-from pathlib import Path
 import hashlib
 import json
 import shutil
+from pathlib import Path
+
 from offline import ROOT
+from training_provenance import check_promotion, inspect_sources
 
 
 def install():
+    sources = inspect_sources()
+    for model in ("models/pe.onnx", "models/topics.json"):
+        check_promotion(sources, model)
     build = Path("build")
     manifest = json.loads((ROOT / "checksums.json").read_text())
     for name in (

@@ -1,5 +1,6 @@
 """Evaluate strictly later observations, deduplicating by the numerical input."""
 
+import argparse
 import json
 import platform
 import tempfile
@@ -24,11 +25,21 @@ def dataset():
     return prepare(Path("build/ember"), json.loads(MANIFEST.read_bytes()))
 
 
-def train():
+def train(*, pe32=False):
     start = time.perf_counter()
     LAB.mkdir(parents=True, exist_ok=True)
-    folder = Path(tempfile.mkdtemp(prefix="trees-", dir=LAB))
-    total, ((x, y), (vx, vy), (tx, ty)) = dataset()
+    prefix = "pe32-" if pe32 else "trees-"
+    folder = Path(tempfile.mkdtemp(prefix=prefix, dir=LAB))
+    total, parts = dataset()
+    if pe32:
+        parts = [(a[a[:, 0] == 267], b[a[:, 0] == 267]) for a, b in parts]
+    if any(set(labels.tolist()) != {0, 1} for _, labels in parts):
+        raise ValueError("Both classes required in each partition")
+    (x, y), (vx, vy), (tx, ty) = parts
+    for part, (features, labels) in zip(
+        ("train", "validation", "test"), parts, strict=True
+    ):
+        np.savez_compressed(folder / (part + ".npz"), x=features, y=labels)
     best = None
     for leaves in (16, 32, 48):
         clf = LGBMClassifier(
@@ -49,15 +60,16 @@ def train():
         if best is None or result["recall"] > best[0]:
             best = (result["recall"], clf, threshold)
     _, clf, threshold = best
+    graph_name = "cybershield_pe23_x86_v1" if pe32 else "cybershield_pe23_v1"
     model = convert_lightgbm(
         clf,
-        name="cybershield_pe23_v1",
+        name=graph_name,
         initial_types=[("features", FloatTensorType([None, 23]))],
         target_opset=15,
         zipmap=False,
     )
     model.graph.output[0].type.tensor_type.shape.dim[0].dim_param = "N"
-    model.graph.name = "cybershield_pe23_v1"
+    model.graph.name = graph_name
     model.opset_import.sort(key=lambda op: (op.domain, op.version))
     raw = model.SerializeToString(deterministic=True)
     clf.booster_.save_model(str(folder / "checkpoint.txt"))
@@ -82,6 +94,8 @@ def train():
     )
     for magic, name in [(267, "PE32"), (523, "PE64")]:
         mask = tx[:, 0] == magic
+        if not mask.any():
+            continue
         results[name] = metrics(ty[mask], scores[mask], threshold)
     results["test_count"] = results.pop("test")
     deployed = verified("temporal.onnx").read_bytes()
@@ -99,7 +113,11 @@ def train():
         test=assess(ty, scores, threshold),
         parity=float(np.max(abs(scores - expected))),
         manifest=digest(MANIFEST.read_bytes()),
-        version="pe23-trees-v1",
+        version="pe23-x86-v1" if pe32 else "pe23-trees-v1",
+        dataset_version=json.loads(MANIFEST.read_bytes())["version"],
+        training_code=digest(Path(__file__).read_bytes()),
+        preparation_code=digest(Path("training_lab.py").read_bytes()),
+        checkpoint=digest((folder / "checkpoint.txt").read_bytes()),
         onnx=digest(raw),
         params=clf.get_params(),
         python=platform.python_version(),
@@ -125,4 +143,8 @@ def train():
 
 
 if __name__ == "__main__":
-    train()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--pe32", action="store_true", help="Evaluate only PE32 rows from EMBER"
+    )
+    train(pe32=parser.parse_args().pe32)
