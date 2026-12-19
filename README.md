@@ -1,39 +1,48 @@
-# CyberShield — prototype 0.1
+# CyberShield · 0.2
 
-Scanner expérimental hors ligne. Gardez votre antivirus actif. Un score nul signifie uniquement qu’aucune règle locale ne correspond. Les signatures intégrées couvrent deux tests inoffensifs uniquement. Le score est une somme de règles plafonnée à 100, sans estimation probabiliste.
+Application de bureau expérimentale en français, développée avec Python, Qt et SQLite. Gardez votre antivirus actif. Les règles incluses couvrent des tests inoffensifs et quelques heuristiques. Une absence d’alerte ne garantit pas l’innocuité d’un fichier.
 
-## Utilisation
+![Vue d’ensemble de CyberShield](preview.png)
 
-Sous Windows avec le runtime Codex de développement, double-cliquez sur Lancer.cmd. Pour une installation indépendante, utilisez Python 3.12 avec Tk et exécutez dans le dossier du projet
+## Démarrer
+
+Sur le poste de développement Windows, utilisez **F5** dans VS Code ou double-cliquez sur **Lancer.cmd**. Après clonage, installez Python 3.12 puis exécutez ces commandes dans le dossier du dépôt.
 
 ```powershell
-py -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
 ```
 
-Sous Linux ou macOS, utilisez python3 et .venv/bin/python. Les tests se lancent avec python -m unittest -v dans un environnement graphique.
+Sous Linux et macOS, utilisez python3 et .venv/bin/python. Les dépendances natives de Qt doivent être présentes.
 
-1. Créez un fichier texte contenant exactement `CyberShield harmless test` sans retour à la ligne, encodé en UTF-8 sans BOM.
-2. Choisissez Fichier. Le résultat attendu est Test CyberShield, score 100. Rapide cible Downloads, Volume parcourt le volume du dossier personnel. Sélectionnez un support USB manuellement.
-3. Sélectionnez la ligne puis Isoler. L’original est retiré après sauvegarde chiffrée. Restaurez le fichier depuis Quarantaine. Aucune action automatique.
-4. Consultez Historique puis Afficher. JSON contient les empreintes complètes, le PDF leurs 32 premiers caractères. Les chemins sont omis. Les empreintes restent potentiellement identifiantes.
-5. Les paramètres acceptent un fichier de SHA-256 de confiance séparés par des espaces ou retours à la ligne. Les exclusions et la surveillance durent une session. Désactiver efface les exclusions et arrête les répétitions.
+## Parcours de vérification
 
-## Confidentialité et limites
+1. Créez un fichier texte contenant exactement `CyberShield harmless test`, sans retour à la ligne ni BOM. Dans **Analyses**, ouvrez le fichier individuel. Le score attendu est 100. Le texte `CYBERSHIELD-YARA-DEMO-2026` permet de tester YARA avec un score de 85.
+2. Sélectionnez une alerte puis **Détails**. Les tests intégrés et les empreintes locales obtiennent 100, les correspondances YARA au moins 85. Une double extension ou un en-tête MZ inattendu ajoute 60. Une forte entropie sur un fichier MZ ajoute 20. Le score final est plafonné à 100. Il ne représente pas une probabilité.
+3. **Mettre en quarantaine** chiffre le contenu avant de retirer l’original sur confirmation. **Restaurer** vérifie l’intégrité et refuse de remplacer un fichier existant. Les résultats d’analyse restent historiques.
+4. **Historique** permet de rouvrir une analyse et de créer un nouveau rapport PDF ou JSON. Les chemins sont omis mais les empreintes peuvent être identifiantes. Les tableaux affichent au maximum 2 000 lignes. Les rapports reprennent tout le résultat.
+5. **Surveillance** observe le dossier choisi tant que la fenêtre reste ouverte. La surveillance est désactivée au démarrage. La file accepte 4 096 chemins en attente, traités après une seconde de stabilité. Quarante chemins modifiés en cinq secondes déclenchent un signal d’activité. Des installations ou synchronisations légitimes peuvent le déclencher. Les nouveaux processus et supports amovibles détectés sont journalisés par sondage toutes les trois secondes. Aucun programme n’est arrêté.
+6. **Paramètres** permet d’exclure des dossiers durablement et d’importer des listes SHA-256 de confiance, une empreinte par ligne.
 
-Le dossier ~/.cybershield contient les chemins et historiques SQLite en clair et la clé Fernet à côté de la base. Aucune transmission réseau par l’application. La clé doit être conservée avec la base. L’isolation ne protège pas contre un attaquant ayant accès au compte. La suppression est logique. Les permissions, flux secondaires et attributs de l’original ne sont pas restaurés. Utilisez uniquement des copies de test dans des dossiers maîtrisés, sans privilèges élevés. Les changements concurrents de chemins restent un risque.
+## Limites et confidentialité
 
-Limite de 64 Mio par fichier. Les liens rencontrés pendant la descente sont ignorés. Pas de décompression. Chaque passage conserve ses résultats sans purge automatique. La surveillance périodique peut augmenter rapidement la taille de la base. Les erreurs et exclusions apparaissent avec le score -1.
+L’analyse rapide cible les téléchargements et le dossier de démarrage utilisateur Windows s’il existe. L’analyse du volume vise le volume personnel. Les liens et les fichiers de plus de 64 Mio sont ignorés. Les archives restent compressées. YARA et l’entropie utilisent les 64 premiers Kio. Les empreintes portent sur le fichier entier. Un score de −1 signale un élément ignoré ou inaccessible.
 
-## Écart avec le cahier des charges
+Les fichiers ne sont pas envoyés à un service externe. Le dossier personnel `.cybershield` contient la base SQLite avec chemins, horodatages et journaux en clair ainsi qu’une clé Fernet locale séparée. Conservez la clé avec la base. La quarantaine ne résiste pas à un attaquant qui contrôle le compte. La suppression est logique. Les permissions, flux secondaires et attributs de l’original ne sont pas restaurés. Des changements concurrents de chemins restent un risque. Utilisez des copies de test dans des dossiers maîtrisés, sans droits élevés. Les données s’accumulent sans purge automatique.
 
-| Domaine | État |
-|---|---|
-| Interface et stockage | Bureau Tk en français, SQLite, historique, journal, exports. API locale, rôles, thèmes et traductions à réaliser. |
-| Détection | SHA-256, extensions et entropie sur les 64 premiers Kio. YARA, flux de réputation, IA ONNX et évaluation sur corpus à réaliser. |
-| Quarantaine | Chiffrement, vérification, restauration sans écrasement et suppression confirmée. Durcissement OS et reprise après incident à réaliser. |
-| Surveillance | Réanalyse facultative toutes les cinq minutes si disponible. Surveillance native des processus, anti-rançongiciel et détection automatique USB à réaliser. |
-| Distribution | Tests CI configurés. Restent les essais multiplateformes, mesures de performance, mises à jour signées avec retour arrière, installateurs et audit de sécurité. |
+## Paquets hors ligne
 
-Signalez les problèmes au propriétaire du dépôt en privé sans joindre de données personnelles ni de fichiers suspects.
+L’outil `python pack.py chemin/cle.pem 1 paquet.json --hashes signatures.txt --rules regles.yar --model modele.onnx` crée un paquet et vérifie sa signature. Les trois options sont indépendantes. La clé privée Ed25519 chiffrée doit être conservée hors du dépôt et hors du poste d’analyse.
+
+Le premier import exige une clé publique Ed25519 brute de 32 octets vérifiée indépendamment. Cette clé reste associée aux paquets suivants. Un paquet JSON de 16 Mio maximum contient deux champs base64, `payload` et `signature`. La signature porte sur les octets décodés de payload. Le contenu signé est un JSON de schéma 1, avec une version entière croissante. Les champs optionnels hashes, rules et model contiennent respectivement une chaîne de SHA-256 séparés par des espaces, du texte YARA sans inclusion et un modèle ONNX en base64. Les paquets précédents sont conservés pour le retour arrière. N’installez que des paquets de confiance. Aucun flux officiel de signatures n’est fourni.
+
+## Évaluation IA
+
+Installez la dépendance facultative `onnx`, puis utilisez `python train.py donnees.csv modele.onnx`. Le CSV doit contenir les colonnes `id,split,size,entropy,mz,suffixes,label`, un identifiant unique, des lignes réparties entre train, validation et test, avec les deux classes 0 et 1 dans chaque groupe. Les entrées sont la taille en octets, l’entropie, l’indicateur MZ et le nombre de suffixes. Séparez les familles de fichiers avant entraînement pour limiter les biais. Le script évalue une régression logistique, vérifie les sorties ONNX et affiche précision, rappel, F1 et taux de faux positifs au seuil 0,8. Le test automatisé n’emploie que des données synthétiques. Aucun modèle qualifié n’est livré.
+
+## Vérification et périmètre restant
+
+Lancez `python -m unittest -v` dans l’environnement virtuel. Pour la compilation locale, installez PyInstaller puis utilisez `pyinstaller --windowed --name CyberShield --exclude-module tkinter app.py`. Conservez tout le dossier dist/CyberShield.
+
+La version 1.0 exige encore un corpus représentatif et une évaluation indépendante, une protection native avant ouverture, une analyse comportementale corrélée, la réputation externe sur consentement, le durcissement de la quarantaine et la rétention, une gestion des rôles et de l’API, les traductions, les thèmes, les mises à jour du programme, la validation multiplateforme et les installateurs signés. Signalez les problèmes au propriétaire en privé, sans joindre de données personnelles ni de fichiers suspects.

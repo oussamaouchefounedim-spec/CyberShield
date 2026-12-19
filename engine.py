@@ -9,6 +9,8 @@ from collections import Counter
 from pathlib import Path
 
 from cryptography.fernet import Fernet
+import protection
+import yara
 
 LIMIT = 64 * 1024**2
 TEST = hashlib.sha256(b"CyberShield harmless test").hexdigest()
@@ -22,7 +24,7 @@ def regular(path):
     return s
 
 
-def inspect(path, signatures):
+def inspect(path, signatures, pack=None):
     s = regular(path)
     if not stat.S_ISREG(s.st_mode) or s.st_size > LIMIT:
         raise ValueError("Type spécial ou taille > 64 Mio")
@@ -37,10 +39,16 @@ def inspect(path, signatures):
     if s != regular(path) or s.st_mtime_ns != path.stat().st_mtime_ns:
         # Ignore access-time changes caused by reading the file.
         after = regular(path)
-        if (s.st_ino, s.st_size, s.st_mtime_ns) != (after.st_ino, after.st_size, after.st_mtime_ns):
+        if (s.st_ino, s.st_size, s.st_mtime_ns) != (
+            after.st_ino,
+            after.st_size,
+            after.st_mtime_ns,
+        ):
             raise ValueError("Fichier modifié")
     sha = digest.hexdigest()
-    entropy = -sum((n/len(sample))*math.log2(n/len(sample)) for n in Counter(sample).values())
+    entropy = -sum(
+        (n / len(sample)) * math.log2(n / len(sample)) for n in Counter(sample).values()
+    )
     reasons = []
     score = 0
     if sha in signatures:
@@ -56,7 +64,23 @@ def inspect(path, signatures):
         if entropy > 7.7:
             reasons.append("Entropie élevée")
             score += 20
-    return sha, min(score, 100), ", ".join(reasons) or "Aucun indicateur", round(entropy, 2)
+    if pack:
+        for rule in pack.rules.match(data=sample, timeout=1):
+            reasons.append("YARA · " + rule.rule)
+            score = max(score, 85)
+        if pack.session:
+            risk = pack.predict(
+                [s.st_size, entropy, int(sample.startswith(b"MZ")), len(path.suffixes)]
+            )
+            if risk >= 0.8:
+                reasons.append(f"ONNX v{pack.version} · {risk:.0%}")
+                score = max(score, round(risk * 100))
+    return (
+        sha,
+        min(score, 100),
+        ", ".join(reasons) or "Aucun indicateur",
+        round(entropy, 2),
+    )
 
 
 class Store:
@@ -72,39 +96,70 @@ class Store:
         CREATE TABLE IF NOT EXISTS vault(id TEXT PRIMARY KEY, path, sha, reason, payload);
         CREATE TABLE IF NOT EXISTS audit(at DEFAULT CURRENT_TIMESTAMP, action, sha);
         CREATE TABLE IF NOT EXISTS signatures(sha TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS packs(version INTEGER PRIMARY KEY,payload BLOB,key BLOB,active INTEGER);
+        CREATE TABLE IF NOT EXISTS exclusions(path TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS metadata(scan INTEGER PRIMARY KEY,version,source);
         """)
         key = self.base / "key"
         if not key.exists():
             if self.db.execute("SELECT count(*) FROM vault").fetchone()[0]:
                 raise ValueError("Clé de quarantaine manquante")
-            with os.fdopen(os.open(key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as f:
+            with os.fdopen(
+                os.open(key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb"
+            ) as f:
                 f.write(Fernet.generate_key())
         self.cipher = Fernet(key.read_bytes())
 
-    def scan(self, root, stop, progress=lambda n: None, excluded=()):
+    def scan(
+        self,
+        root,
+        stop,
+        progress=lambda n: None,
+        excluded=(),
+        targets=None,
+        source="Manuelle",
+    ):
         root = Path(root).absolute()
         db = self.db
-        sig = {r[0]: "Signature locale" for r in db.execute("SELECT sha FROM signatures")}
+        pack = protection.current(db)
+        excluded = (
+            *excluded,
+            *(Path(r[0]) for r in db.execute("SELECT path FROM exclusions")),
+        )
+        sig = {
+            r[0]: "Signature locale" for r in db.execute("SELECT sha FROM signatures")
+        }
+        sig.update({h: f"Paquet v{pack.version}" for h in pack.signatures})
         sig.update({TEST: "Test CyberShield", EICAR: "Test EICAR"})
-        sid = db.execute("INSERT INTO scans(root,state) VALUES (?, 'En cours')", (str(root),)).lastrowid
+        sid = db.execute(
+            "INSERT INTO scans(root,state) VALUES (?, 'En cours')", (str(root),)
+        ).lastrowid
+        db.execute("INSERT INTO metadata VALUES(?,?,?)", (sid, pack.version, source))
         db.commit()
-        pending = [root]
+        pending = list(targets) if targets is not None else [root]
         n = 0
         try:
             while pending and not stop.is_set():
                 path = pending.pop()
                 try:
-                    if any(path == p or p in path.parents for p in (self.base, *excluded)):
+                    if any(
+                        path == p or p in path.parents for p in (self.base, *excluded)
+                    ):
                         raise ValueError("Exclu")
+                    for parent in path.parents:
+                        regular(parent)
                     if stat.S_ISDIR(regular(path).st_mode):
                         pending.extend(path.iterdir())
                         continue
-                    result = inspect(path, sig)
-                except (OSError, ValueError) as err:
+                    result = inspect(path, sig, pack)
+                except (OSError, ValueError, yara.TimeoutError) as err:
                     result = ("", -1, str(err), None)
-                db.execute("INSERT INTO results VALUES (?,?,?,?,?,?)", (sid, str(path), *result))
+                db.execute(
+                    "INSERT INTO results VALUES (?,?,?,?,?,?)",
+                    (sid, str(path), *result),
+                )
                 n += 1
-                if n % 100 == 0:
+                if n % 50 == 0:
                     db.commit()
                     progress(n)
             state = "Annulée" if stop.is_set() else "Terminée"
@@ -118,27 +173,43 @@ class Store:
 
     def isolate(self, path, sha, reason):
         p = Path(path)
+        if self.base in p.parents or not p.is_absolute():
+            raise ValueError("Chemin protégé")
+        for parent in p.parents:
+            regular(parent)
         s = regular(p)
         if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or s.st_size > LIMIT:
             raise ValueError("Isolation refusée")
         with p.open("rb") as f:
-            data = f.read(LIMIT+1)
+            data = f.read(LIMIT + 1)
         if hashlib.sha256(data).hexdigest() != sha:
             raise ValueError("Contenu modifié")
         uid = uuid.uuid4().hex
         with self.db:
-            self.db.execute("INSERT INTO vault VALUES (?,?,?,?,?)",
-                            (uid, str(p), sha, reason, self.cipher.encrypt(data)))
-            self.db.execute("INSERT INTO audit(action,sha) VALUES ('Copie chiffrée',?)", (sha,))
+            self.db.execute(
+                "INSERT INTO vault VALUES (?,?,?,?,?)",
+                (uid, str(p), sha, reason, self.cipher.encrypt(data)),
+            )
+            self.db.execute(
+                "INSERT INTO audit(action,sha) VALUES ('Copie chiffrée',?)", (sha,)
+            )
         now = regular(p)
-        if (s.st_ino, s.st_mtime_ns, s.st_size) != (now.st_ino, now.st_mtime_ns, now.st_size):
+        if (s.st_ino, s.st_mtime_ns, s.st_size) != (
+            now.st_ino,
+            now.st_mtime_ns,
+            now.st_size,
+        ):
             raise ValueError("Original modifié, copie conservée")
         p.unlink()
         with self.db:
-            self.db.execute("INSERT INTO audit(action,sha) VALUES ('Isolation',?)", (sha,))
+            self.db.execute(
+                "INSERT INTO audit(action,sha) VALUES ('Isolation',?)", (sha,)
+            )
 
     def release(self, uid, restore):
-        path, sha, blob = self.db.execute("SELECT path,sha,payload FROM vault WHERE id=?", (uid,)).fetchone()
+        path, sha, blob = self.db.execute(
+            "SELECT path,sha,payload FROM vault WHERE id=?", (uid,)
+        ).fetchone()
         if restore:
             data = self.cipher.decrypt(blob)
             if hashlib.sha256(data).hexdigest() != sha:
@@ -152,6 +223,7 @@ class Store:
                 os.fsync(f.fileno())
         with self.db:
             self.db.execute("DELETE FROM vault WHERE id=?", (uid,))
-            self.db.execute("INSERT INTO audit(action,sha) VALUES (?,?)",
-                            ("Restauration" if restore else "Suppression", sha))
-
+            self.db.execute(
+                "INSERT INTO audit(action,sha) VALUES (?,?)",
+                ("Restauration" if restore else "Suppression", sha),
+            )

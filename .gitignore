@@ -5,3 +5,8 @@ __pycache__/
 dist/
 build/
 *.spec
+*.pem
+*.key
+*.onnx
+*.tmp
+.ruff_cache/

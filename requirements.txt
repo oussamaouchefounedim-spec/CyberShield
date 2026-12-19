@@ -1,2 +1,8 @@
 cryptography>=43
 reportlab>=4
+PySide6-Essentials>=6.8
+watchdog>=6
+psutil>=6
+yara-python>=4.5
+onnxruntime>=1.20
+numpy>=2
