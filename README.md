@@ -31,6 +31,10 @@ Par défaut, la clé reste en mémoire pendant la session. Sous Windows, **Mémo
 
 ### Diagnostic de connexion
 
+**Conseils locaux** affiche des recommandations issues de règles sur le bilan de l’analyse sélectionnée ou, par défaut, de la dernière analyse disponible. Cette fonction ne nécessite ni clé ni connexion. Elle ne traite pas la question personnalisée. Si une demande de conseils à OpenAI échoue, le motif et ces recommandations locales apparaissent dans le panneau de réponse. Le code HTTP 429 est détaillé lorsque le serveur précise la cause. Aucun nouvel envoi automatique n’est effectué.
+
+Pour ouvrir directement les conseils hors ligne, lancez `python app.py --local-advice` lorsque l’application est fermée.
+
 Dans **Assistant IA**, cliquez sur **Tester la connexion**. Le test envoie un objet JSON vide à la même adresse HTTPS que l’assistant, sans clé ni texte de la fenêtre. Un refus HTTP 401 est attendu pour ce test et confirme que le service répond. Il ne valide ni la clé, ni le quota, ni l’accès au modèle. Pour tester depuis le terminal, utilisez `python app.py --check-openai` et vérifiez le code de sortie (0 si le test réussit).
 
 Lors d’une demande réelle, un refus 401 concerne la clé transmise. Un code 429 indique une limite de débit ou de quota. En cas de délai dépassé, la demande peut déjà avoir été traitée. CyberShield ne la renvoie pas automatiquement.

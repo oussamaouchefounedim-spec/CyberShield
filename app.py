@@ -912,4 +912,7 @@ if __name__ == "__main__":
         sys.exit(0)
     win = App(base)
     win.show()
+    if sys.argv[1:] == ["--local-advice"]:
+        win.assistant.open_mode(2)
+        win.assistant.show_local()
     sys.exit(qt.exec())

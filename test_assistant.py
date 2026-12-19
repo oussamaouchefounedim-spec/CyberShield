@@ -16,6 +16,51 @@ FAKE = "sk-" + "x" * 30
 
 class AssistantTests(unittest.TestCase):
     @patch("assistant_ai.http.client.HTTPSConnection")
+    def test_limit_reasons(self, connect):
+        response = connect.return_value.getresponse.return_value
+        response.status = 429
+        response.getheader.return_value = "15"
+        for code, expected in [
+            ("rate_limit_exceeded", "15 s"),
+            ("credit_balance_exhausted", "Crédits"),
+            ("insufficient_quota", "Quota API"),
+            ("other", "pas précisé"),
+        ]:
+            response.read.return_value = json.dumps(
+                {"error": {"code": code, "message": FAKE}}
+            ).encode()
+            with self.assertRaisesRegex(ValueError, expected) as exc:
+                request(FAKE, "Question")
+            self.assertNotIn(FAKE, str(exc.exception))
+
+    @patch("assistant_ai.request", side_effect=ValueError("HTTP 429"))
+    def test_local_and_fallback(self, api):
+        qt = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d:
+            w = App(Path(d) / "store")
+            try:
+                stop = threading.Event()
+                stop.set()
+                sid = w.store.scan(Path(d), stop)
+                a = w.assistant
+                a.open_mode(2, sid)
+                a.local.click()
+                api.assert_not_called()
+                self.assertIn("Relancez", a.answer.toPlainText())
+                a.secret.setText(FAKE)
+                a.submit.click()
+                deadline = time.monotonic() + 3
+                while a.pending and time.monotonic() < deadline:
+                    qt.processEvents()
+                    time.sleep(0.01)
+                self.assertIn("HTTP 429", a.answer.toPlainText())
+                self.assertIn("Conseils locaux", a.answer.toPlainText())
+                api.assert_called_once()
+            finally:
+                w.close()
+                qt.processEvents()
+
+    @patch("assistant_ai.http.client.HTTPSConnection")
     def test_connection_without_credentials(self, connect):
         conn = connect.return_value
         conn.getresponse.return_value.status = 401

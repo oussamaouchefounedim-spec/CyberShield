@@ -137,6 +137,73 @@ def check_connection():
         conn.close()
 
 
+def limit_message(response):
+    try:
+        detail = json.loads(response.read(32768))["error"]
+        kinds = (detail.get("code"), detail.get("type"))
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        OSError,
+        http.client.HTTPException,
+    ):
+        kinds = ()
+    if "credit_balance_exhausted" in kinds:
+        return "HTTP 429 • Crédits API épuisés. Vérifiez le solde de votre organisation OpenAI."
+    if "insufficient_quota" in kinds:
+        return "HTTP 429 • Quota API insuffisant. Vérifiez le solde et les limites du projet OpenAI."
+    if any(
+        k in kinds for k in ("rate_limit_exceeded", "rate_limit_error", "slow_down")
+    ):
+        wait = response.getheader("Retry-After")
+        delay = (
+            f" {wait} s"
+            if isinstance(wait, str) and re.fullmatch(r"[0-9]{1,6}", wait)
+            else " un moment"
+        )
+        return f"HTTP 429 • Limite temporaire. Attendez{delay} avant de réessayer."
+    return "HTTP 429 • Quota ou débit limité. Le service n’a pas précisé la cause."
+
+
+def local_advice(db, sid):
+    summary = context(db, 2, sid, None)
+    steps = []
+    if sid is not None:
+        state, skipped, alerts = db.execute(
+            """SELECT s.state, count(CASE WHEN r.score<0 THEN 1 END),
+               count(CASE WHEN r.score>0 THEN 1 END)
+               FROM scans s LEFT JOIN results r ON r.scan=s.id WHERE s.id=? GROUP BY s.id""",
+            (sid,),
+        ).fetchone()
+        if alerts:
+            steps.append(
+                "Ouvrez Alertes et vérifiez les motifs avant toute action. Un score seul ne confirme pas une infection."
+            )
+        if state != "Terminée":
+            steps.append(
+                "Relancez l’analyse jusqu’à la fin. Les résultats actuels ne couvrent qu’une partie de la cible."
+            )
+        if skipped:
+            steps.append(
+                "Dans Historique, ouvrez cette analyse et cherchez le score −1. Consultez Détails pour comprendre les exclusions."
+            )
+    steps.extend(
+        [
+            "Gardez votre antivirus système actif et à jour. Une absence d’alerte ne garantit pas l’absence de menace.",
+            "Installez les mises à jour de sécurité du système et des applications.",
+            "Vérifiez qu’une sauvegarde récente de vos documents peut être restaurée.",
+        ]
+    )
+    return (
+        "Conseils locaux • Règles CyberShield, sans IA\n\n"
+        + summary
+        + "\n\n"
+        + "\n\n".join(f"{i}. {step}" for i, step in enumerate(steps[:3], 1))
+    )
+
+
 def request(key, prompt):
     if not re.fullmatch(r"sk-[A-Za-z0-9_-]{20,}", key):
         raise ValueError("Saisissez une nouvelle clé API valide.")
@@ -160,6 +227,8 @@ def request(key, prompt):
             {"Authorization": "Bearer " + key, "Content-Type": "application/json"},
         )
         response = conn.getresponse()
+        if response.status == 429:
+            raise ValueError(limit_message(response))
         if response.status != 200:
             raise ValueError(
                 {
@@ -167,7 +236,6 @@ def request(key, prompt):
                     401: "Clé refusée (HTTP 401). Vérifiez la nouvelle clé.",
                     403: "Accès refusé pour ce projet.",
                     404: "Modèle indisponible pour ce projet.",
-                    429: "Quota ou limite de débit atteint. Vérifiez votre compte.",
                 }.get(
                     response.status, f"Service indisponible (HTTP {response.status})."
                 )
@@ -242,6 +310,8 @@ class Assistant(QDialog):
         row = box(None, True)
         self.submit = button("Envoyer à OpenAI", self.send, "arrow", "primary")
         row.addWidget(self.submit)
+        self.local = button("Conseils locaux", self.show_local)
+        row.addWidget(self.local)
         self.check = button("Tester la connexion", self.test_connection)
         self.check.setToolTip("Vérifier l’accès à OpenAI sans clé ni données d’analyse")
         row.addWidget(self.check)
@@ -310,6 +380,21 @@ class Assistant(QDialog):
         self.info.setText(
             "Vérifiez le texte avant l’envoi. Chaque demande peut être facturée. Aucun fichier joint."
         )
+
+    def show_local(self):
+        if self.pending:
+            return
+        self.mode.setCurrentIndex(2)
+        try:
+            advice = local_advice(self.db, self.sid)
+        except ValueError as exc:
+            self.info.setText(str(exc))
+            return
+        self.info.setText("Mode local • Aucune clé requise. Aucune donnée envoyée.")
+        self.answer_title.setText(
+            "Conseils locaux" + (f" • Analyse nº {self.sid}" if self.sid else "")
+        )
+        self.answer.setPlainText(advice)
 
     def forget(self):
         self.key = ""
@@ -391,6 +476,8 @@ class Assistant(QDialog):
 
     def run_task(self, task, testing=False):
         self.pending = True
+        self.testing = testing
+        self.local.setEnabled(False)
         self.was_enabled = self.submit.isEnabled()
         self.submit.setEnabled(False)
         self.check.setEnabled(False)
@@ -413,6 +500,7 @@ class Assistant(QDialog):
 
     def done_request(self, ok, text):
         self.pending = False
+        self.local.setEnabled(True)
         self.check.setEnabled(True)
         self.submit.setEnabled(self.was_enabled)
         self.mode.setEnabled(True)
@@ -424,3 +512,12 @@ class Assistant(QDialog):
         )
         if ok:
             self.answer.setPlainText(text)
+        elif not self.testing:
+            self.answer_title.setText("Aucune réponse d’OpenAI")
+            message = text
+            if self.mode.currentIndex() == 2:
+                try:
+                    message += "\n\n" + local_advice(self.db, self.sid)
+                except ValueError:
+                    pass
+            self.answer.setPlainText(message)
