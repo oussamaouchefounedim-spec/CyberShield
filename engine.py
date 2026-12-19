@@ -66,6 +66,12 @@ def inspect(path, signatures, pack=None):
             reasons.append("Entropie élevée")
             score += 20
     if pack:
+        try:
+            if offline.temporal_alert(sample):
+                reasons.append("LightGBM EMBER 2024 · indice expérimental")
+                score = max(score, 40)
+        except Exception:
+            reasons.append("Modèle EMBER indisponible")
         values = offline.features(sample)
         if values is not None:
             try:

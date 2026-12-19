@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "CyberShield • Analyse de liens",
+  "description": "Examine localement le domaine et la structure d’une adresse HTTP ou HTTPS.",
+  "version": "1.0.0",
+  "permissions": ["activeTab"],
+  "optional_permissions": ["tabs"],
+  "action": {"default_title": "CyberShield", "default_popup": "popup.html"},
+  "background": {"service_worker": "worker.js"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self'"}
+}

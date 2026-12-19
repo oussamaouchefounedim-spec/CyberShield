@@ -55,7 +55,7 @@ TOPICS = {
     ),
     "modele": (
         "intelligence artificielle|comment fonctionne le modèle de détection|que fait lightgbm|limites de l’ia|Quel modèle analyse mes exécutables ?",
-        "Le détecteur expérimental LightGBM examine des en-têtes PE Windows x86 32 bits. Il ignore les autres formats. L’assistant utilise MiniLM pour rapprocher une question des thèmes connus. Ses réponses sont rédigées à l’avance.",
+        "Les détecteurs LightGBM examinent les en-têtes Windows x86 et x64. Le mode URL examine le nom de domaine et la structure du lien, sans ouvrir la page. Ces indices ne prouvent pas qu’un fichier ou un site est sûr. MiniLM oriente les questions vers les fiches de l’assistant.",
     ),
     "aide": (
         "bonjour|salut|qui es tu|que peux tu faire|Comment peux tu m’aider ?",

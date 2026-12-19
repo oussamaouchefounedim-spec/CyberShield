@@ -9,3 +9,7 @@ and MalwareData.csv.gz metadata from O'Reilly Japan, ml-security-jp, chapter 3.
 https://github.com/oreilly-japan/ml-security-jp/tree/master/ch03
 https://github.com/urwithajit9/ClaMP
 Experimental. No executable samples included.
+Additional temporal classifier trained from sampled numerical fields of EMBER2024.
+https://huggingface.co/datasets/joyce8/EMBER2024 (Apache-2.0)
+Domain classifier trained from PhiUSIIL Phishing URL Dataset, Prasad and Chandra,
+UCI Machine Learning Repository, https://archive.ics.uci.edu/dataset/967 (CC BY 4.0).

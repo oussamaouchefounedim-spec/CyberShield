@@ -13,6 +13,7 @@ build/
 .env.*
 *.onnx
 !models/pe.onnx
+!models/temporal.onnx
 !baseline/pe.onnx
 models/tokenizer.json
 *.tmp

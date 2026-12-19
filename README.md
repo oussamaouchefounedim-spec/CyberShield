@@ -1,10 +1,28 @@
-# CyberShield · 0.2
+# CyberShield · 0.3
 
 Application de bureau expérimentale en français, développée avec Python, Qt et SQLite. Gardez votre antivirus actif. Les règles incluses couvrent des tests inoffensifs et quelques heuristiques. Une absence d’alerte ne garantit pas l’innocuité d’un fichier.
 
 ![Vue d’ensemble de CyberShield](preview.png)
 
 ## Démarrer
+
+### Analyse d’adresses et extension
+
+Dans **Analyser une URL**, collez une adresse HTTP ou HTTPS puis choisissez **Analyser**. CyberShield examine le domaine et quelques indices structurels localement, sans résoudre le domaine, télécharger de page ni enregistrer les liens. Un résultat neutre ne garantit ni la sécurité du site ni celle d’un téléchargement. Les URL internationalisées ou ambiguës peuvent être interprétées différemment par chaque navigateur.
+
+1. Utilisez **Ouvrir le dossier de l’extension** ou extrayez CyberShield-Extension.zip dans un emplacement permanent.
+2. Ouvrez la gestion des extensions sur Opera (`opera://extensions`), Chrome (`chrome://extensions`) ou Edge (`edge://extensions`). Activez le mode développeur puis chargez le dossier non empaqueté contenant manifest.json. Cette version locale n’est pas distribuée par les boutiques.
+3. Cliquez sur l’icône pour examiner l’onglet ou collez une adresse sans l’ouvrir. Le mode par défaut utilise activeTab. Le mode facultatif sur les onglets requiert l’autorisation tabs, qui donne accès aux adresses de navigation. Un point d’exclamation indique un élément à vérifier après navigation. Décochez cette option pour retirer l’autorisation. L’extension ne bloque pas la navigation.
+
+Le modèle de domaine est entraîné sur [PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset) (Prasad et Chandra, CC BY 4.0). Onze mesures lexicales sont calculées sur le domaine sans préfixe www. Les domaines identiques sont dédupliqués, les labels contradictoires écartés. Le regroupement approximatif par les deux derniers composants répartit les domaines entre apprentissage (153 061), validation (32 729) et test (33 089). Le modèle seul signale 6 834 des 14 339 domaines de phishing et 205 des 18 750 domaines légitimes. Les avertissements supplémentaires du logiciel ne sont pas inclus dans ces métriques. Les pages compromises sur un domaine habituel peuvent passer inaperçues.
+
+### Test chronologique des exécutables
+
+Un second détecteur LightGBM apprend sur des champs numériques d’en-tête PE x86 et x64 de [EMBER2024](https://huggingface.co/datasets/joyce8/EMBER2024). Les 64 extraits partiels proviennent du début de fichiers hebdomadaires, une semaine sur deux entre septembre 2023 et décembre 2024. Cet échantillon de convenance n’est pas le benchmark officiel. Les doublons sont affectés à la première période où ils apparaissent. Les vecteurs contradictoires dans cette période sont exclus.
+
+Sur 55 806 lignes extraites, le modèle utilise 28 564 exemples d’apprentissage (10 059 malveillants), 4 934 de validation et 7 626 de test. L’apprentissage utilise les semaines 0–43, la validation les semaines 44–51 et le test les semaines 52–63. La chronologie correspond aux observations du corpus et ne garantit pas des familles inédites. Le détecteur seul repère 1 326 des 2 578 positifs et signale 56 des 5 048 négatifs. Ces résultats ne mesurent pas la combinaison avec le modèle PE32 historique, YARA et les signatures. Aucune isolation automatique. Les performances futures sont inconnues.
+
+Pour reproduire les essais, installez les dépendances d’entraînement ci-dessous, lancez ember_extract.py puis train_temporal.py et, pour les domaines, placez le ZIP UCI original dans build/urls.zip puis lancez train_domains.py avant de régénérer le manifeste via train_temporal.py. Les données brutes restent hors du dépôt. Le script browser_test.cjs utilise Playwright et Chromium dans un profil de test temporaire.
 
 Avec l’archive portable Windows x64, extrayez le dossier complet puis ouvrez CyberShield.exe. Le dossier _internal contient les bibliothèques et modèles. Aucune clé, installation de Python ou connexion n’est requise pour le mode local. Version de test non signée.
 

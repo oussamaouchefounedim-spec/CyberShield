@@ -67,7 +67,7 @@ def verified(name):
     return path
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def session(name):
     import onnxruntime as ort
 
@@ -87,6 +87,48 @@ def predict_pe(values):
         None, {"features": np.array([values], dtype=np.float32)}
     )
     return float(out[1][0][1])
+
+
+def temporal_features(data):
+    if len(data) < 64 or data[:2] != b"MZ":
+        return None
+    p = struct.unpack_from("<I", data, 60)[0]
+    if p < 64 or p + 26 > len(data) or data[p : p + 4] != b"PE\0\0":
+        return None
+    machine, sections = struct.unpack_from("<HH", data, p + 4)
+    magic = struct.unpack_from("<H", data, p + 24)[0]
+    if (machine, magic) not in ((332, 267), (34404, 523)):
+        return None
+    wide = magic == 523
+    needed = 112 if wide else 96
+    if (
+        p + 24 + needed > len(data)
+        or struct.unpack_from("<H", data, p + 20)[0] < needed
+    ):
+        return None
+    linker = list(struct.unpack_from("<BB5I", data, p + 26))
+    alignment = struct.unpack_from("<I", data, p + 56)[0]
+    versions = list(struct.unpack_from("<6H2I", data, p + 64))
+    sizes = list(struct.unpack_from("<4Q" if wide else "<4I", data, p + 96))
+    count = struct.unpack_from("<I", data, p + (132 if wide else 116))[0]
+    return [magic, sections, *linker, alignment, *versions, *sizes, count]
+
+
+@lru_cache(maxsize=1)
+def temporal_threshold():
+    return json.loads(verified("temporal_metrics.json").read_text())["threshold"]
+
+
+def temporal_alert(data):
+    values = temporal_features(data)
+    if values is None:
+        return False
+    import numpy as np
+
+    result = session("temporal.onnx").run(
+        None, {"features": np.asarray([values], dtype=np.float32)}
+    )
+    return float(result[1][0][1]) >= temporal_threshold()
 
 
 @lru_cache(maxsize=1)

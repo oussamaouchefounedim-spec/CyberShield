@@ -39,6 +39,7 @@ from design import (
 from engine import Store, regular
 import protection
 import offline
+from url_dialog import URLDialog
 from assistant_ai import Assistant
 
 MUTED = "#98aac7"
@@ -141,7 +142,7 @@ class App(QWidget):
         rail.setObjectName("rail")
         rail.setFixedWidth(220)
         outer.addWidget(rail)
-        nav = box(rail, False, 16, 6)
+        nav = box(rail, False, 14, 4)
         logo = box(None, True, 5, 8)
         logo.addWidget(glyph("shield", MINT, 31))
         logo.addWidget(label("CyberShield", 20, "white", 700))
@@ -150,7 +151,7 @@ class App(QWidget):
         self.links = []
         for i, (sym, name) in enumerate(PAGES):
             if i in (0, 5):
-                nav.addSpacing(22)
+                nav.addSpacing(12)
                 nav.addWidget(
                     label("   PROTECTION" if not i else "   GESTION", 11, MUTED, 700)
                 )
@@ -160,12 +161,14 @@ class App(QWidget):
             nav.addWidget(b)
             self.links.append(b)
         nav.addStretch()
+        self.urls = URLDialog(self)
+        nav.addWidget(button("  Analyser une URL", self.urls.open, "scan"))
         self.assistant = Assistant(self)
         nav.addWidget(
             button("  Assistant IA", self.assistant.open_mode, "pulse", "primary")
         )
         nav.addWidget(label("  ●   Moteur local", 13, MINT, 600))
-        nav.addWidget(label("  v0.2   /   Expérimental", 12, MUTED))
+        nav.addWidget(label("  v0.3   /   Expérimental", 12, MUTED))
         self.main = box(None, False, 25, 15)
         outer.addLayout(self.main, 1)
         top = box(None, True)
@@ -356,8 +359,8 @@ class App(QWidget):
             ),
             (
                 "Détecteur local",
-                "PE32 · expérimental"
-                if (offline.ROOT / "pe.onnx").is_file()
+                "PE 32 et 64 bits"
+                if (offline.ROOT / "temporal.onnx").is_file()
                 else "Non installé",
                 (offline.ROOT / "pe.onnx").is_file(),
             ),
@@ -900,6 +903,10 @@ if __name__ == "__main__":
         check_connection()
         sys.exit(0)
     if sys.argv[1:] == ["--test-local-models"]:
+        offline.session("temporal.onnx")
+        from webguard import analyse
+
+        analyse("https://example.org")
         offline.predict_pe([0] * len(offline.FIELDS))
         if offline.classify("que signifie entropie élevée") != "entropie":
             sys.exit(2)
@@ -920,6 +927,8 @@ if __name__ == "__main__":
         sys.exit(0)
     win = App(base)
     win.show()
+    if sys.argv[1:] == ["--url-guard"]:
+        win.urls.open()
     if sys.argv[1:] == ["--local-advice"]:
         win.assistant.open_mode(2)
         win.assistant.show_local()

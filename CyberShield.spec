@@ -11,7 +11,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=tls_files + [("models", "models")],
+    datas=tls_files + [("models", "models"),("extension","extension")],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

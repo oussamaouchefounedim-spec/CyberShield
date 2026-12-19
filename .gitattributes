@@ -2,4 +2,5 @@ models/*.json -text
 models/*.onnx binary
 baseline/*.onnx binary
 baseline/*.json -text
+extension/domain.json -text
 models/*.json whitespace=cr-at-eol
