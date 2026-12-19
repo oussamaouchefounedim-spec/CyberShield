@@ -79,15 +79,21 @@ chrome.tabs.onRemoved.addListener(id=>revoke(id));
 chrome.webRequest.onSendHeaders.addListener(e=>revoke(e.tabId),{urls:origins,types:["main_frame"]});
 chrome.permissions.onRemoved.addListener(p=>{if(p.origins?.length) toggle(false);});
 chrome.runtime.onStartup.addListener(status);
-chrome.runtime.onInstalled.addListener(status);
+chrome.runtime.onInstalled.addListener(({reason})=>{
+  status();
+  if(reason==="install")chrome.runtime.openOptionsPage().catch(()=>{});
+});
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   if(sender.id!==chrome.runtime.id)return;
   (async()=>{
-    if(sender.url===popup) {
+    if(sender.url===popup || sender.url===chrome.runtime.getURL("setup.html")) {
       if(msg.cmd==="state") {
         const active=await status();
-        return {active,app:await notify(active?"enabled":"disabled")};
+        return {active};
       }
+      if(msg.cmd==="bridge") return {app:await Promise.race([
+        notify("status"),new Promise(resolve=>setTimeout(()=>resolve(null),3000))
+      ])};
       if(msg.cmd==="set") return {active:await toggle(msg.on===true)};
       if(msg.cmd==="mail") { await notify("mail");return {}; }
     }

@@ -30,7 +30,7 @@ function analyse(value, model) {
   const url = new URL(text);
   const host = url.hostname.replace(/\.$/, "");
   const ip = /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith("[");
-  if (url.port === "0" || (!ip && (host.length > 253 || !host.includes(".") ||
+  if (url.port === "0" || (!ip && (host.length > 253 ||
       !host.split(".").every(p => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(p)))))
     throw new Error("Domaine invalide.");
   const flags = [];
@@ -40,7 +40,8 @@ function analyse(value, model) {
   if (url.protocol === "http:") flags.push("Connexion HTTP non chiffrée");
   if (url.pathname.length + url.search.slice(1).length > 200) flags.push("Chemin ou paramètres très longs");
   if (/https?%3a|https?:\/\//i.test(url.search)) flags.push("Autre adresse dans les paramètres");
-  if (!ip && estimate(host,model) >= model.threshold) flags.push("Profil de domaine atypique selon le modèle");
+  if (!ip && !host.includes(".")) flags.push("Nom local sans domaine complet");
+  else if (!ip && estimate(host,model) >= model.threshold) flags.push("Profil de domaine atypique selon le modèle");
   return {host,flags};
 }
 

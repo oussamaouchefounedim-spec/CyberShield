@@ -1,8 +1,5 @@
 "use strict";
 const find = s => document.querySelector(s);
-const toggle = find("#auto");
-const permission = {origins:["http://*/*","https://*/*"]};
-const send = data => chrome.runtime.sendMessage(data);
 let seq=0;
 async function display(text){
   const n=++seq;
@@ -21,25 +18,6 @@ async function display(text){
   }
 }
 find("form").onsubmit=e=>{e.preventDefault();display(find("input[type=text]").value);};
-async function refresh(){
-  const state=await send({cmd:"state"});
-  toggle.checked=!!state.active;
-  toggle.disabled=false;
-  find("#app").textContent=state.app?.ok?"● Application liée · compteurs synchronisés":"Mode autonome · liaison disponible dans l’application";
-}
-toggle.onchange=async()=>{
-  const on=toggle.checked;
-  toggle.disabled=true;
-  try{
-    if(on && !await chrome.permissions.request(permission))throw Error();
-    const r=await send({cmd:"set",on});
-    if(r?.active!==on)throw Error();
-    if(!on)await chrome.permissions.remove(permission);
-    find("#notice").textContent=on?"Protection activée":"Protection arrêtée";
-  }catch{find("#notice").textContent="Modification refusée ou indisponible.";}
-  await refresh();
-};
-refresh();
 chrome.tabs.query({active:true,currentWindow:true}).then(([tab])=>{if(!seq)display(tab?.url||"");});
 find("#mail").onclick=async()=>{
   const out=find("#message");
@@ -51,6 +29,6 @@ find("#mail").onclick=async()=>{
     const [r]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readMessage});
     if(!r.result)throw Error();
     out.textContent=mailReport(r.result,await getModel());
-    await send({cmd:"mail"});
+    await chrome.runtime.sendMessage({cmd:"mail"});
   }catch{out.textContent="Ouvrez un seul message dans Gmail ou Outlook Web. Si la vue est incompatible, utilisez un fichier .eml dans CyberShield.";}
 };

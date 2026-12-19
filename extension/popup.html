@@ -2,6 +2,7 @@
 <title>CyberShield</title><link rel="stylesheet" href="style.css">
 <body><main><header><span>◈</span> CyberShield<small>LOCAL</small></header>
 <p id="app">Vérification de la liaison…</p>
+<button id="setup" class="secondary">Configuration et diagnostic</button>
 <section><label><input id="auto" type="checkbox" disabled> Protection web</label>
 <p class="muted">Avant une navigation HTTP(S) principale de type GET, CyberShield examine l’adresse. En cas d’indice, vous choisissez de quitter ou de continuer. Ce contrôle ne filtre pas toutes les connexions réseau.</p>
 <div id="notice" role="status"></div></section>
@@ -10,4 +11,4 @@
 <button class="secondary" id="mail">Analyser l’e-mail ouvert</button>
 <div id="message" aria-live="polite"></div>
 <p class="muted">Gmail et Outlook Web uniquement, sur demande. Aucun message transmis. Les pièces jointes ne sont pas ouvertes. Épinglez CyberShield dans le menu Extensions pour garder son icône visible.</p></main>
-<script src="guard.js"></script><script src="mail.js"></script><script src="popup.js"></script></body></html>
+<script src="guard.js"></script><script src="mail.js"></script><script src="controls.js"></script><script src="popup.js"></script></body></html>

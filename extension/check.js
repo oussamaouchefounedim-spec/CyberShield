@@ -25,6 +25,12 @@ async function proceed(){
     el("host").textContent=url.hostname;
     const {host,flags}=analyse(raw,await getModel());
     el("host").textContent=host;
+    if(raw==="http://test.invalid/"){
+      el("state").textContent="Test local réussi";
+      el("info").textContent="Exemple d’alerte HTTP. Aucune connexion au site. Cliquez sur Quitter le site.";
+      el("flags").textContent=flags.join(" · ");
+      return;
+    }
     eventLog("checked");
     if(!flags.length) return proceed();
     eventLog("alert");
