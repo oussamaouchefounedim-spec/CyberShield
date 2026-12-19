@@ -38,6 +38,7 @@ from design import (
 )
 from engine import Store, regular
 import protection
+from assistant_ai import Assistant
 
 MUTED = "#98aac7"
 PAGES = [
@@ -158,6 +159,10 @@ class App(QWidget):
             nav.addWidget(b)
             self.links.append(b)
         nav.addStretch()
+        self.assistant = Assistant(self)
+        nav.addWidget(
+            button("  Assistant IA", self.assistant.open_mode, "pulse", "primary")
+        )
         nav.addWidget(label("  ●   Moteur local", 13, MINT, 600))
         nav.addWidget(label("  v0.2   /   Expérimental", 12, MUTED))
         self.main = box(None, False, 25, 15)
@@ -672,12 +677,17 @@ class App(QWidget):
 
     def results(self):
         sql = "SELECT rowid,score,path,reason,sha FROM results "
-        acts = [("Détails", self.detail), ("Mettre en quarantaine", self.isolate)]
+        acts = [
+            ("Détails", self.detail),
+            ("Isoler", self.isolate),
+            ("Expliquer", self.explain),
+        ]
         if self.page == 8:
             acts.extend(
                 [
                     ("PDF", lambda: self.export("pdf")),
                     ("JSON", lambda: self.export("json")),
+                    ("Rapport IA", lambda: self.assistant.open_mode(3, self.sid)),
                 ]
             )
             rows = self.db.execute(
@@ -696,6 +706,14 @@ class App(QWidget):
         )
         self.table(["Score", "Fichier", "Motif", "SHA-256"], rows)
         self.table_view.doubleClicked.connect(self.detail)
+
+    def explain(self):
+        rowid = self.selected()
+        if rowid is not None:
+            sid = self.db.execute(
+                "SELECT scan FROM results WHERE rowid=?", (rowid,)
+            ).fetchone()[0]
+            self.assistant.open_mode(1, sid, rowid)
 
     def detail(self):
         row = self.db.execute(

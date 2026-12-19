@@ -16,6 +16,19 @@ py -3.12 -m venv .venv
 
 Sous Linux et macOS, utilisez python3 et .venv/bin/python. Les dépendances natives de Qt doivent être présentes.
 
+## Assistant IA facultatif
+
+Ouvrez **Assistant IA** et saisissez une nouvelle clé personnelle dans le champ masqué. Révoquez toute clé exposée depuis la [console OpenAI](https://platform.openai.com/api-keys). Ne placez aucune clé dans le code ou le dépôt.
+
+- **Question libre** transmet uniquement la question et les consignes fixes de l’assistant. Chaque demande est indépendante.
+- **Alertes → Expliquer** prépare l’indice et les catégories de détection de la ligne choisie.
+- **Conseils de sécurité** propose des priorités à partir du bilan disponible, ou des conseils généraux si aucune analyse n’existe.
+- **Historique → Voir les résultats → Rapport IA** prépare une synthèse chiffrée de l’analyse sélectionnée. La réponse peut être enregistrée en texte. Les exports PDF et JSON classiques restent locaux.
+
+Vérifiez le texte modifiable avant de cliquer sur **Envoyer à OpenAI**. L’assistant utilise l’API Responses avec GPT-5.4 mini et `store=false`. Chaque requête peut être facturée. Aucun fichier, chemin, nom de règle personnalisée ou condensat SHA-256 n’est ajouté automatiquement. Le texte que vous saisissez est transmis. Évitez les informations sensibles. Consultez les [conditions de traitement des données API](https://developers.openai.com/api/docs/guides/your-data). Les réponses sont indicatives et ne déclenchent aucune action sur la machine.
+
+Par défaut, la clé reste en mémoire pendant la session. Sous Windows, **Mémoriser sur Windows** chiffre la clé avec DPAPI dans le profil utilisateur au moment de l’envoi. Les programmes exécutés sous le même compte peuvent avoir accès à cette clé. **Oublier** retire la copie locale sans révoquer la clé chez OpenAI. Le scanner fonctionne sans clé et sans connexion.
+
 ## Parcours de vérification
 
 1. Créez un fichier texte contenant exactement `CyberShield harmless test`, sans retour à la ligne ni BOM. Dans **Analyses**, ouvrez le fichier individuel. Le score attendu est 100. Le texte `CYBERSHIELD-YARA-DEMO-2026` permet de tester YARA avec un score de 85.

@@ -1,0 +1,96 @@
+import json
+import os
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+from app import App, QApplication
+from assistant_ai import request, context
+
+FAKE = "sk-" + "x" * 30
+
+
+class AssistantTests(unittest.TestCase):
+    @patch("assistant_ai.http.client.HTTPSConnection")
+    def test_api(self, connect):
+        conn = connect.return_value
+        response = conn.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps(
+            {
+                "status": "completed",
+                "output": [
+                    {"type": "reasoning"},
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": "Réponse simulée"}],
+                    },
+                ],
+            }
+        ).encode()
+        self.assertEqual(request(FAKE, "Question"), "Réponse simulée")
+        connect.assert_called_once_with("api.openai.com", timeout=45)
+        method, path, body, headers = conn.request.call_args.args
+        self.assertEqual((method, path), ("POST", "/v1/responses"))
+        self.assertFalse(json.loads(body)["store"])
+        self.assertNotIn(FAKE, body.decode())
+        self.assertEqual(headers["Authorization"], "Bearer " + FAKE)
+        for status in (401, 403, 429, 500, 302):
+            response.status = status
+            with self.assertRaises(ValueError) as err:
+                request(FAKE, "Question")
+            self.assertNotIn(FAKE, str(err.exception))
+        with self.assertRaises(ValueError):
+            request(FAKE, "Question " + FAKE)
+        self.assertEqual(connect.call_count, 6)
+
+    @patch("assistant_ai.request", return_value="Conseil simulé")
+    def test_four_modes(self, api):
+        qt = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            f = root / "confidentiel.txt"
+            f.write_bytes(b"CyberShield harmless test")
+            w = App(root / "store")
+            try:
+                sid = w.store.scan(f, threading.Event())
+                rowid, sha = w.db.execute("SELECT rowid,sha FROM results").fetchone()
+                w.db.execute(
+                    "UPDATE results SET reason='YARA · confidentiel' WHERE rowid=?",
+                    (rowid,),
+                )
+                a = w.assistant
+                a.secret.setText(FAKE)
+                a.remember.setChecked(os.name == "nt")
+                for mode in range(4):
+                    a.open_mode(mode, sid, rowid)
+                    if mode == 0:
+                        a.question.setPlainText("Comment comprendre une alerte ?")
+                    prompt = a.question.toPlainText()
+                    self.assertTrue(prompt)
+                    for data in (sha, str(root), "confidentiel", FAKE):
+                        self.assertNotIn(data, prompt)
+                    self.assertEqual(api.call_count, mode)
+                    a.submit.click()
+                    deadline = time.monotonic() + 3
+                    while a.pending and time.monotonic() < deadline:
+                        qt.processEvents()
+                        time.sleep(0.01)
+                    api.assert_called_with(FAKE, prompt)
+                    self.assertEqual(a.answer.toPlainText(), "Conseil simulé")
+                    a.reject()
+                    if os.name == "nt":
+                        self.assertNotIn(FAKE.encode(), a.secret_path.read_bytes())
+                        a.key = ""
+                a.forget()
+                self.assertFalse(a.secret_path.exists())
+                self.assertFalse(a.key)
+                with self.assertRaises(ValueError):
+                    context(w.db, 1, sid, None)
+                with self.assertRaises(ValueError):
+                    context(w.db, 3, None, None)
+            finally:
+                w.close()
+                qt.processEvents()
