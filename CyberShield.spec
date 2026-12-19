@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
+import sys
 import ssl
 
 # Some Python distributions require this companion file beside frozen ssl.py.
@@ -11,7 +12,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=tls_files + [("models", "models"),("extension","extension"), ("build/native/CyberShieldLink","bridge")],
+    datas=tls_files + [("models", "models"),("extension","extension")] + ([("build/native/CyberShieldLink","bridge")] if sys.platform == "win32" else []),
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -48,3 +49,4 @@ coll = COLLECT(
     upx_exclude=[],
     name='CyberShield',
 )
+

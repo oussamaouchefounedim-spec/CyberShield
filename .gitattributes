@@ -4,3 +4,4 @@ baseline/*.onnx binary
 baseline/*.json -text
 extension/domain.json -text
 models/*.json whitespace=cr-at-eol
+linux/*.sh text eol=lf
