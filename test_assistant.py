@@ -125,7 +125,7 @@ class AssistantTests(unittest.TestCase):
     def test_four_modes(self, api):
         qt = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
+            root = Path(d).resolve()
             f = root / "confidentiel.txt"
             f.write_bytes(b"CyberShield harmless test")
             w = App(root / "store")

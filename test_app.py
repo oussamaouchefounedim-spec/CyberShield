@@ -11,7 +11,8 @@ class Tests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        # macOS temp paths may start with /var, a symlink the scanner rejects.
+        self.root = Path(tmp.name).resolve()
         self.s = Store(self.root / "db")
         self.addCleanup(self.s.db.close)
         self.file = self.root / "example.txt"
