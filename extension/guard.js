@@ -39,6 +39,7 @@ function analyse(value, model) {
   if (host.includes("xn--")) flags.push("Nom internationalisé à vérifier");
   if (url.protocol === "http:") flags.push("Connexion HTTP non chiffrée");
   if (url.pathname.length + url.search.slice(1).length > 200) flags.push("Chemin ou paramètres très longs");
+  if (/https?%3a|https?:\/\//i.test(url.hash)) flags.push("Autre adresse dans le fragment");
   if (/https?%3a|https?:\/\//i.test(url.search)) flags.push("Autre adresse dans les paramètres");
   if (!ip && !host.includes(".")) flags.push("Nom local sans domaine complet");
   else if (!ip && estimate(host,model) >= model.threshold) flags.push("Profil de domaine atypique selon le modèle");

@@ -3,10 +3,11 @@
 <body><main><header><span>◈</span> CyberShield<small>LOCAL</small></header>
 <p id="app">Vérification de la liaison…</p>
 <button id="setup" class="secondary">Configuration et diagnostic</button>
-<section><label><input id="auto" type="checkbox" disabled> Protection web</label>
-<p class="muted">Avant une navigation HTTP(S) principale de type GET, CyberShield examine l’adresse. En cas d’indice, vous choisissez de quitter ou de continuer. Ce contrôle ne filtre pas toutes les connexions réseau.</p>
+<section><label><input id="auto" type="checkbox" disabled> Analyse automatique</label>
+<p class="muted">Les navigations principales HTTP(S) GET sont contrôlées avant chargement. Si l’adresse change sans rechargement, un « ! » sur l’icône signale un indice après le changement.</p>
 <div id="notice" role="status"></div></section>
-<h1 id="state">Adresse de l’onglet</h1><div id="host"></div><ul id="flags"></ul>
+<button id="current">Analyser le site ouvert</button>
+<div aria-live="polite"><small id="source"></small><h1 id="state">Adresse de l’onglet</h1><div id="host"></div><ul id="flags"></ul></div>
 <form><input aria-label="Adresse à examiner" type="text" maxlength="8192" autocomplete="off" spellcheck="false" placeholder="Coller un lien sans l’ouvrir"><button>Analyser le lien</button></form>
 <button class="secondary" id="mail">Analyser l’e-mail ouvert</button>
 <div id="message" aria-live="polite"></div>

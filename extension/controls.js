@@ -11,9 +11,9 @@
       if(typeof state?.active !== "boolean") throw Error();
       control.checked = state.active;
       control.disabled = false;
-      notice.textContent = state.active ? "Protection activée" : "Protection désactivée";
+      notice.textContent = state.active ? "Analyse automatique activée" : "Mode manuel · analyse automatique désactivée";
       if(byId("rights")) byId("rights").textContent =
-        await chrome.permissions.contains(permission) ? "Accès HTTP et HTTPS autorisé" : "Accès aux sites non accordé. Cochez Protection web pour le demander.";
+        await chrome.permissions.contains(permission) ? "Accès HTTP et HTTPS autorisé" : "Accès aux sites non accordé. Cochez Analyse automatique pour le demander.";
     } catch {
       control.disabled = true;
       notice.textContent = "Service indisponible. Rechargez CyberShield dans le gestionnaire des extensions.";

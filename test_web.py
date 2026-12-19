@@ -44,6 +44,7 @@ class WebTests(unittest.TestCase):
         )
         self.assertIn("activeTab", manifest["permissions"])
         self.assertNotIn("tabs", manifest["permissions"])
+        self.assertNotIn("webRequest", manifest["permissions"])
         self.assertEqual(
             manifest["optional_host_permissions"], ["http://*/*", "https://*/*"]
         )

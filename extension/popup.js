@@ -1,8 +1,9 @@
 "use strict";
 const find = s => document.querySelector(s);
 let seq=0;
-async function display(text){
+async function display(text,source="Lien saisi"){
   const n=++seq;
+  find("#source").textContent=source;
   try{
     const {host,flags}=analyse(text,await getModel());
     if(n!==seq)return;
@@ -18,7 +19,16 @@ async function display(text){
   }
 }
 find("form").onsubmit=e=>{e.preventDefault();display(find("input[type=text]").value);};
-chrome.tabs.query({active:true,currentWindow:true}).then(([tab])=>{if(!seq)display(tab?.url||"");});
+async function currentSite(){
+  const request=++seq;
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true}).catch(()=>[]);
+  if(request!==seq)return;
+  const gate=chrome.runtime.getURL("check.html#");
+  const url=tab?.url||"";
+  return display(url.startsWith(gate)?url.slice(gate.length):/^https?:/i.test(url)?url:"","Onglet actif");
+}
+find("#current").onclick=currentSite;
+currentSite();
 const result = find("#message");
 const paste = find("#paste");
 const mailButton = find("#mail");

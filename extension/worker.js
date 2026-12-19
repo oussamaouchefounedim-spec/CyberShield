@@ -1,4 +1,5 @@
 "use strict";
+importScripts("guard.js");
 const dnr = chrome.declarativeNetRequest;
 const origins = ["http://*/*","https://*/*"];
 const gate = chrome.runtime.getURL("check.html");
@@ -36,9 +37,12 @@ function notify(event) {
     }catch{resolve(null);}
   });
 }
-async function status() {
-  const active = (await dnr.getDynamicRules()).some(r=>r.id===1)
+async function isActive() {
+  return (await dnr.getDynamicRules()).some(r=>r.id===1)
     && await chrome.permissions.contains({origins});
+}
+async function status() {
+  const active=await isActive();
   await chrome.action.setBadgeBackgroundColor({color:active?"#137362":"#475569"});
   await chrome.action.setBadgeText({text:active?"ON":""});
   return active;
@@ -51,6 +55,10 @@ async function toggle(on) {
     await dnr.updateSessionRules({removeRuleIds:rules.map(r=>r.id)});
   }
   const enabled=await status();
+  for(const tab of await chrome.tabs.query({})) {
+    if(enabled && /^https?:/i.test(tab.url || "")) inspectTab(tab.id,tab.url).catch(()=>{});
+    else resetBadge(tab.id).catch(()=>{});
+  }
   notify(enabled?"enabled":"disabled");
   return enabled;
 }
@@ -76,7 +84,33 @@ chrome.alarms.onAlarm.addListener(a=>{
   if(a.name.startsWith("revoke-")) revoke(Number(a.name.slice(7)));
 });
 chrome.tabs.onRemoved.addListener(id=>revoke(id));
-chrome.webRequest.onSendHeaders.addListener(e=>revoke(e.tabId),{urls:origins,types:["main_frame"]});
+// Tab updates also cover History API and fragment changes with no network request.
+// No URLs are persisted or sent to the desktop connector.
+async function resetBadge(tabId) {
+  await chrome.action.setBadgeText({tabId,text:null});
+  await chrome.action.setTitle({tabId,title:"CyberShield"});
+}
+async function inspectTab(tabId,url) {
+  if(!await isActive())return;
+  let warning=true, title="Adresse non vérifiée";
+  try {
+    const report=analyse(url,await getModel());
+    warning=report.flags.length>0;
+    title=warning?"Adresse à vérifier · "+report.flags[0]:"Aucun indice détecté";
+  } catch {}
+  if((await chrome.tabs.get(tabId)).url!==url || !await isActive())return;
+  await chrome.action.setBadgeBackgroundColor({tabId,color:warning?"#b54514":"#137362"});
+  await chrome.action.setBadgeText({tabId,text:warning?"!":"ON"});
+  await chrome.action.setTitle({tabId,title:"CyberShield · "+title});
+}
+chrome.tabs.onUpdated.addListener((tabId,change,tab)=>{
+  if(change.url && /^https?:/i.test(change.url)){
+    revoke(tabId).catch(()=>{});
+    inspectTab(tabId,change.url).catch(()=>{});
+  } else if(change.status==="complete" && /^https?:/i.test(tab.url||"")){
+    revoke(tabId).catch(()=>{});
+  }
+});
 chrome.permissions.onRemoved.addListener(p=>{if(p.origins?.length) toggle(false);});
 chrome.runtime.onStartup.addListener(status);
 chrome.runtime.onInstalled.addListener(({reason})=>{
