@@ -62,8 +62,10 @@ def private(path, directory=False):
         sec.SetNamedSecurityInfo(
             str(path),
             sec.SE_FILE_OBJECT,
-            sec.DACL_SECURITY_INFORMATION | sec.PROTECTED_DACL_SECURITY_INFORMATION,
-            None,
+            sec.DACL_SECURITY_INFORMATION
+            | sec.PROTECTED_DACL_SECURITY_INFORMATION
+            | sec.OWNER_SECURITY_INFORMATION,
+            sid,
             None,
             acl,
             None,
@@ -196,11 +198,15 @@ class Core:
                     raise OSError("Événement trop long")
                 try:
                     private(path)
+                    create = path.stat().st_size + len(line) > self.LIMIT
                 except FileNotFoundError:
-                    pass
+                    create = True
                 else:
-                    if path.stat().st_size + len(line) > self.LIMIT:
+                    if create:
                         os.replace(path, path.with_suffix(".jsonl.1"))
+                if create:
+                    os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+                    private(path)
                 with path.open("ab") as out:
                     out.write(line)
                     out.flush()
