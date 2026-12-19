@@ -9,3 +9,5 @@ docs/*.css text eol=lf
 docs/*.js text eol=lf
 docs/training/*.json text eol=lf
 docs/training/fixtures/*.json text eol=lf
+models/NOTICE.txt text eol=lf
+extension/*.txt text eol=lf

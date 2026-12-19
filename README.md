@@ -129,37 +129,9 @@ L’outil `python pack.py chemin/cle.pem 1 paquet.json --hashes signatures.txt -
 
 Le premier import exige une clé publique Ed25519 brute de 32 octets vérifiée indépendamment. Cette clé reste associée aux paquets suivants. Un paquet JSON de 16 Mio maximum contient deux champs base64, `payload` et `signature`. La signature porte sur les octets décodés de payload. Le contenu signé est un JSON de schéma 1, avec une version entière croissante. Les champs optionnels hashes, rules et model contiennent respectivement une chaîne de SHA-256 séparés par des espaces, du texte YARA sans inclusion et un modèle ONNX en base64. Les paquets précédents sont conservés pour le retour arrière. N’installez que des paquets de confiance. Aucun flux officiel de signatures n’est fourni.
 
-## Détecteur PE32 intégré
+## Détecteur EMBER intégré
 
-LightGBM analyse 28 champs d’en-tête des fichiers PE x86 32 bits lisibles dans les 64 premiers Kio. Le modèle ONNX expérimental ajoute un indice de 40 points minimum au seuil enregistré dans models/pe_metrics.json (environ 0,881). Il ne déclenche jamais une isolation automatique. Les autres formats, notamment les exécutables 64 bits, restent analysés par les signatures et règles classiques.
-
-Les sources numériques sont [ClaMP](https://github.com/urwithajit9/ClaMP) et [MalwareData](https://github.com/oreilly-japan/ml-security-jp/tree/master/ch03). Sur 143 231 lignes initiales, 127 302 correspondent au format retenu. Après retrait de 98 340 répétitions et de 48 vecteurs aux étiquettes contradictoires, il reste 28 914 vecteurs distincts.
-
-Les fichiers sont regroupés par 22 champs structurels. Les groupes contenant des exemples de ClaMP, utilisés par l’ancien modèle, restent dans l’apprentissage. On utilise 22 800 exemples pour entraîner trois variantes LightGBM, 3 008 pour sélectionner le seuil et la variante selon le rappel avec une cible de 0,8 % de faux positifs, et 3 106 pour le test commun.
-
-| Mesure sur le même test | Ancien modèle | Nouveau modèle |
-|---|---:|---:|
-| Vrais positifs | 388 | 873 |
-| Faux négatifs | 683 | 198 |
-| Vrais négatifs | 2 028 | 2 015 |
-| Faux positifs | 7 | 20 |
-| Précision | 98,2 % | 97,8 % |
-| Rappel | 36,2 % | 81,5 % |
-| F1 | 52,9 % | 88,9 % |
-| Taux de faux positifs | 0,34 % | 0,98 % |
-
-Le taux de fausses alertes dépasse la cible de validation sur le test. Le regroupement limite les similarités sans garantir une séparation par familles. Ces données historiques ne mesurent pas la protection contre les menaces actuelles. Gardez votre antivirus système actif.
-
-### Reproduire les essais
-
-Pour les expériences PE23, consulter le [guide du laboratoire](docs/AI_TRAINING_GUIDE.md). Les candidats restent séparés de la production. Les instructions ci-dessous concernent le modèle PE32 historique. Les conditions de redistribution des deux sources historiques restent à confirmer.
-
-Exécutez prepare_models.py puis installez lightgbm, scikit-learn, onnx et onnxmltools. Créez build et copiez [le CSV ClaMP](https://raw.githubusercontent.com/urwithajit9/ClaMP/master/dataset/ClaMP_Raw-5184.csv) dans build/headers.csv et [le tableau compressé](https://raw.githubusercontent.com/oreilly-japan/ml-security-jp/master/ch03/MalwareData.csv.gz) dans build/large.csv.gz sans décompression. Les empreintes des deux sources sont contrôlées avant lecture.
-
-1. Lancez python train_large.py puis python fit_french.py pour entraîner les candidats dans build.
-2. Lancez python evaluate_fr.py puis python audit_fr.py pour les mesures comparatives. Les modèles précédents se trouvent dans baseline.
-3. Examinez les rapports avant de lancer python install_models.py qui remplace les modèles locaux et recalcule les empreintes. Vérifiez avec python -m unittest et python app.py --test-local-models avant compilation.
-4. Les scripts historiques train_pe.py et train_topics.py sont réservés à l’ancienne méthode.
+Seul le modèle EMBER à 23 champs analyse les exécutables PE32 x86 et PE32+ x64. Le modèle additionnel des paquets signés ne s’applique pas aux fichiers MZ. Les règles YARA et les empreintes restent indépendantes. Le seuil de 0,8630112145283793 produit un indice expérimental. Aucune isolation automatique. Les expériences historiques sont conservées hors distribution.
 
 ## Modèle optionnel des paquets signés
 

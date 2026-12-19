@@ -355,9 +355,8 @@ class App(QWidget):
             STATS + "WHERE s.id=(SELECT max(id) FROM scans) GROUP BY s.id"
         ).fetchone()
         try:
-            for name in ("pe.onnx", "temporal.onnx"):
-                offline.verified(name)
-                offline.session(name)
+            offline.session("temporal.onnx")
+            offline.temporal_threshold()
             self.model_state = State.ON
         except Exception:  # noqa: BLE001 - les moteurs natifs lèvent aussi des erreurs spécifiques
             self.model_state = State.ERROR
@@ -450,7 +449,7 @@ class App(QWidget):
         for k, key in [
             ("SHA-256 et YARA", None),
             ("Fichiers", "files"),
-            ("Détecteur local", "models"),
+            ("EMBER · PE32 / PE64", "models"),
             ("Installations", "install"),
         ]:
             r = box(None, True)
@@ -1306,7 +1305,7 @@ if __name__ == "__main__":
         from webguard import analyse
 
         analyse("https://example.org")
-        offline.predict_pe([0] * len(offline.FIELDS))
+        offline.check_ember()
         if offline.classify("que signifie entropie élevée") != "entropie":
             sys.exit(2)
         sys.exit(0)

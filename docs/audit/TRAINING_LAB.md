@@ -1,3 +1,5 @@
+> Rapport historique. La décision ultérieure de conserver le PE32 expérimental en recherche locale et de distribuer uniquement EMBER pour les exécutables est documentée dans [la revue courante](ember-release/REVIEW.md).
+
 # 1. Étape traitée
 
 03 — laboratoire local, exigences 305 à 349 et 735 à 750. Les rapports des étapes 00, 01 et 02 sont dans ce dossier.

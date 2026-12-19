@@ -20,3 +20,6 @@ build/
 models/tokenizer.json
 *.tmp
 .ruff_cache/
+/models/pe.onnx
+/models/pe_metrics.json
+/baseline/pe.onnx

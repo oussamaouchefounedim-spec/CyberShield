@@ -12,6 +12,10 @@ if (
     or Path("payload").exists()
 ):
     raise SystemExit("Run via tools/windows.py build in a fresh directory")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from release_assets import verify_bundle
+
+verify_bundle("../../dist/CyberShield")
 d = Path("payload/CyberShield")
 if not __debug__:
     raise RuntimeError("Checks require Python without -O")

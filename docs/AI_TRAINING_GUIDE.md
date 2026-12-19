@@ -44,3 +44,7 @@ Les versions sont identifiées par SHA-256 dans training/inventory.json et les r
 ## Promotion et retour arrière
 
 Les seuils techniques choisis pour ce laboratoire sont un rappel minimal de 50 %, un F1 minimal de 0,65, un taux de faux positifs maximal de 1,5 % et un écart ONNX maximal de 0,00002. Ils servent au tri des expériences. La validation opérationnelle demande des preuves supplémentaires. Un échec produit rejected. Le statut review-only exige encore la revue de provenance, une comparaison favorable à la production, la validation humaine, une livraison de confiance et un essai en préproduction. Aucun remplacement automatique. Conserver la version signée antérieure et son manifeste pour le retour arrière. Ne pas utiliser l’ancien utilitaire install_models.py pour promouvoir les candidats PE23. Aucun des essais de cette série ne justifie de changer le modèle distribué.
+
+## Séparation des distributions
+
+Pour les exécutables, seule la version EMBER intégrée, identifiée dans [la revue](audit/ember-release/REVIEW.md), est admise. Les modèles historiques PE32 et les données de recherche demeurent locaux. L’outil de promotion historique reste suspendu. Pour un nouvel export sans historique, lancer depuis la racine `python stage_distribution.py build/nouvelle-source` avec une destination vierge. Compiler dans la copie créée, jamais dans le laboratoire. Vérifier les modèles avec `python verify_ember_release.py` dans le laboratoire. Consulter le rapport pour les commandes de contrôle des paquets de cette série.

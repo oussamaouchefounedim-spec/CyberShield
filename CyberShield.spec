@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 import ssl
+sys.path.insert(0,SPECPATH)
+from release_assets import assets,verify_bundle
 
 # Some Python distributions require this companion file beside frozen ssl.py.
 policy = Path(ssl.__file__).with_name("codex-rejected-cas.pem")
@@ -12,7 +14,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=tls_files + [("models", "models"),("extension","extension")] + ([("build/native/CyberShieldLink","bridge")] if sys.platform == "win32" else []),
+    datas=tls_files + list(assets(SPECPATH)) + ([("build/native/CyberShieldLink","bridge")] if sys.platform == "win32" else []),
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -50,3 +52,5 @@ coll = COLLECT(
     name='CyberShield',
 )
 
+
+verify_bundle(Path(DISTPATH)/"CyberShield")

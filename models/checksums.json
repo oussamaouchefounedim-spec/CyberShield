@@ -2,8 +2,6 @@
   "language.onnx": "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f",
   "tokenizer.json": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
   "topics.json": "13678b826d4c58198f2c6fe83a173ab17711ac7e3b385bdc16d24bed0f63fb4c",
-  "pe.onnx": "6e1578a57e4c1b99cec9d50bed74e073b13fc09a8b2d84bcbcc1f67dc7ab5f65",
-  "pe_metrics.json": "6362a40c1b909fa78e360a8bde73c1552b82686ee5d0814df1c229ff1ecf7fd9",
   "audit_fr.json": "302a44a8525a9d7f064fed9087b1f801bca4a4b682ea6061f0987a65c1fbfd7d",
   "fr_metrics.json": "fa62dc8ac16a47a768e14f0955c51a89ab3db1b9f85b4587be29c526e89031dd",
   "temporal.onnx": "a5befd58deeeeacd1e78cb880a1d04b632571fb172fc6df171315a2a6f46fa3c",

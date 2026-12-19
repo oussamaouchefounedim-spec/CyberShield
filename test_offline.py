@@ -20,12 +20,13 @@ class LocalModels(unittest.TestCase):
         data[152:154] = b"\x0b\x01"
         values = offline.features(data)
         self.assertEqual(len(values), 28)
-        self.assertTrue(0 <= offline.predict_pe(values) <= 1)
+        offline.check_ember()
+        self.assertEqual(len(offline.temporal_features(data)), 23)
         self.assertIsNone(offline.features(data[:155]))
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "test.bin"
             f.write_bytes(data)
-            with patch("offline.predict_pe", return_value=0.91):
+            with patch("offline.temporal_alert", return_value=True):
                 row = inspect(f, {}, Pack())
                 self.assertEqual(row[1], 40)
                 self.assertIn("LightGBM", row[2])

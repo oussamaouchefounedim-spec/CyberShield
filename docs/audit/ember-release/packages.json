@@ -1,0 +1,29 @@
+{
+  "packages": {
+    "CyberShield-Windows-x64.zip": {
+      "sha256": "456294e604af0203750e80673b660df82eec1b4098d8e32709068562135e4a8c",
+      "bytes": 174246446
+    },
+    "CyberShield-Setup-x64.msi": {
+      "sha256": "50cbbf062033a7d4034fc1da8bc6f7ede940ce9e2404a5e87336f4a44de6bac7",
+      "bytes": 159181623
+    },
+    "CyberShield-Linux-amd64.deb": {
+      "sha256": "025c7f249eb12c33ab1a4f7f68e4bc9ba7d6e89d7c23cdaa095f5c98811b30a4",
+      "bytes": 182659884
+    },
+    "CyberShield-Extension-2.2.1.zip": {
+      "sha256": "9c9548a3c6b32273c93d1cd34c5809e6b83d98f8484550da01930eed41dbd957",
+      "bytes": 45061
+    },
+    "CyberShield-Source-EMBER.zip": {
+      "sha256": "2f78c858abc78ffd04d518dd76f16f47e4a62c2240ad16d303dba2d1909034b3",
+      "bytes": 79985363
+    }
+  },
+  "msi_zip_files": 404,
+  "deb_files": 446,
+  "windows_assets": 28,
+  "linux_assets": 28,
+  "preserved": 93
+}
