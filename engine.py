@@ -105,6 +105,7 @@ class Store:
         self.base.mkdir(mode=0o700, parents=True, exist_ok=True)
         regular(self.base)
         self.db = sqlite3.connect(self.base / "local.db", timeout=15)
+        self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS scans(id INTEGER PRIMARY KEY, started DEFAULT CURRENT_TIMESTAMP, root, state);
         CREATE TABLE IF NOT EXISTS results(scan, path, sha, score, reason, entropy);
@@ -153,6 +154,12 @@ class Store:
         db.execute("INSERT INTO metadata VALUES(?,?,?)", (sid, pack.version, source))
         db.commit()
         pending = list(targets) if targets is not None else [root]
+        # A file-only event must never expand into a directory traversal.
+        file_events = source in (
+            "Installation",
+            "Programmes réseau",
+            "Programme réseau",
+        )
         n = 0
         try:
             while pending and not stop.is_set():
@@ -165,6 +172,8 @@ class Store:
                     for parent in path.parents:
                         regular(parent)
                     if stat.S_ISDIR(regular(path).st_mode):
+                        if file_events:
+                            raise ValueError("Le fichier a été remplacé par un dossier")
                         pending.extend(path.iterdir())
                         continue
                     result = inspect(path, sig, pack)
@@ -175,6 +184,8 @@ class Store:
                     (sid, str(path), *result),
                 )
                 n += 1
+                if file_events or n % 8 == 0:
+                    db.commit()
                 if n % 50 == 0:
                     db.commit()
                     progress(n)

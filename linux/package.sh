@@ -5,7 +5,7 @@ cp extension/shield128.png pkg/usr/share/pixmaps/cybershield.png
 ln -s /opt/CyberShield/CyberShield pkg/usr/bin/cybershield
 cat >pkg/DEBIAN/control <<'EOF'
 Package: cybershield
-Version: 0.4.0-1
+Version: 0.5.0-1
 Architecture: amd64
 Maintainer: CyberShield <367302748+oussamaouchefounedim-spec@users.noreply.github.com>
 Depends: libc6 (>= 2.36), libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libxcb-xinerama0, libxcb-randr0, libxcb-render-util0, libdbus-1-3, libfontconfig1, libglib2.0-0 | libglib2.0-0t64, libgomp1, libx11-xcb1

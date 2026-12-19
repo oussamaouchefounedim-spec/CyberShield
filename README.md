@@ -1,4 +1,14 @@
-# CyberShield · 0.4
+# CyberShield · 0.5 expérimental
+
+## Activité locale
+
+Depuis la vue d’ensemble, **Réseau** affiche les sockets TCP et UDP accessibles pendant que cette page est ouverte. Filtrez par programme, PID, adresse ou état. Sélectionnez une ligne pour analyser son exécutable ou utilisez **Tout analyser** pour contrôler les programmes accessibles de la dernière liste. Les adresses sont affichées en mémoire, sans résolution DNS, capture de paquets ni envoi externe. Un port en écoute ne prouve pas une intrusion.
+
+Dans **Installations**, cliquez sur **Activer** pour la session en cours. Les répertoires surveillés sont indiqués à l’écran. Les nouveaux exécutables de processus visibles, les paquets MSI locaux identifiables et les fichiers de programme créés ou modifiés dans les dossiers suivis sont analysés en arrière-plan. **Logiciels installés** parcourt les répertoires standards sur demande. Les programmes installés ailleurs peuvent être vérifiés via **Analyses**.
+
+Les résultats et chemins restent dans l’historique local. Un lot suspect déclenche une notification pour son score le plus élevé si le bureau les prend en charge. **Alertes** affiche les autres résultats. L’option de notification vaut pour la session en cours.
+
+Le contrôle est réactif. Il ne suspend pas les installations, ne filtre pas le trafic et ne remplace pas l’antivirus du système. Les processus brefs, paquets compressés, fichiers inaccessibles ou de plus de 64 Mio peuvent échapper au contrôle. Fermer CyberShield arrête les surveillances.
 
 [Site officiel](https://oussamaouchefounedim-spec.github.io/CyberShield/) · [Téléchargements et empreintes SHA-256](https://github.com/oussamaouchefounedim-spec/CyberShield/releases) · [Site multilingue](docs/) · [Extension](extension/) · [Compilation Linux](linux/)
 

@@ -6,9 +6,11 @@ import queue
 import os
 from pathlib import Path
 import psutil
+import activity
 from PySide6.QtCore import QTimer, QStandardPaths, QLockFile
 from PySide6.QtWidgets import (
     QApplication,
+    QSystemTrayIcon,
     QWidget,
     QTableWidget,
     QTableWidgetItem,
@@ -137,6 +139,25 @@ class App(QWidget):
         self.table_view = None
         self.processes = set()
         self.volumes = set()
+        self.security_events = queue.Queue()
+        self.installer = None
+        self.tracked = []
+        self.processed = self.skipped = self.detected = 0
+        self.install_state = "Arrêtée"
+        self.net_worker = None
+        self.socket_rows = []
+        self.net_state = "Lecture des connexions…"
+        self.notifications = True
+        self.tray = QSystemTrayIcon(self.windowIcon(), self)
+        self.tray.setToolTip("CyberShield")
+        self.tray.messageClicked.connect(self.open_alerts)
+        self.tray.activated.connect(
+            lambda reason: (
+                self.open_alerts() if reason == QSystemTrayIcon.Trigger else None
+            )
+        )
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray.show()
         outer = box(self, True, 0, 0)
         rail = QFrame()
         rail.setObjectName("rail")
@@ -168,7 +189,7 @@ class App(QWidget):
             button("  Assistant IA", self.assistant.open_mode, "pulse", "primary")
         )
         nav.addWidget(label("  ●   Moteur local", 13, MINT, 600))
-        nav.addWidget(label("  v0.4   /   Expérimental", 12, MUTED))
+        nav.addWidget(label("  v0.5   /   Expérimental", 12, MUTED))
         self.main = box(None, False, 25, 15)
         outer.addLayout(self.main, 1)
         top = box(None, True)
@@ -238,11 +259,15 @@ class App(QWidget):
         for i, b in enumerate(self.links):
             b.setChecked(i == n or (n == 8 and i == 1))
         self.title.setText(PAGES[n][1] if n < 8 else f"Analyse nº {self.sid}")
+        if n in (9, 10):
+            self.title.setText("Réseau TCP / UDP" if n == 9 else "Installations")
+            self.links[3].setChecked(True)
+        monitoring = self.watch or self.installer
         self.badge.setText(
-            "●  Surveillance active" if self.watch else "○  Surveillance inactive"
+            "●  Surveillance active" if monitoring else "○  Surveillance inactive"
         )
         self.badge.setStyleSheet(
-            f"color:{MINT if self.watch else AMBER};font-size:13px;font-weight:600"
+            f"color:{MINT if monitoring else AMBER};font-size:13px;font-weight:600"
         )
         if self.body:
             self.main.removeWidget(self.body)
@@ -261,6 +286,8 @@ class App(QWidget):
             self.audit,
             self.settings,
             self.results,
+            self.network,
+            self.installations,
         ][n]()
 
     def dashboard(self):
@@ -301,6 +328,8 @@ class App(QWidget):
         actions = box(None, True)
         actions.addWidget(button("  Analyse rapide", self.quick, "scan", "primary"))
         actions.addWidget(button("  Choisir un dossier", self.folder, "folder"))
+        actions.addWidget(button("Réseau", lambda: self.show_page(9)))
+        actions.addWidget(button("Installations", lambda: self.show_page(10)))
         actions.addStretch()
         content.addLayout(actions)
         content.addStretch()
@@ -364,7 +393,11 @@ class App(QWidget):
                 else "Non installé",
                 (offline.ROOT / "pe.onnx").is_file(),
             ),
-            ("Blocage natif", "Indisponible", False),
+            (
+                "Installations",
+                "Surveillées" if self.installer else "À activer",
+                bool(self.installer),
+            ),
         ]:
             r = box(None, True)
             r.addWidget(label(k, 13, MUTED))
@@ -480,6 +513,7 @@ class App(QWidget):
         threading.Thread(target=run).start()
 
     def poll(self):
+        self.poll_security()
         while not self.events.empty():
             kind, val = self.events.get()
             if kind == "progress":
@@ -502,7 +536,13 @@ class App(QWidget):
             elif self.page == 0:
                 self.show_page(0)
             if row[5]:
-                QApplication.alert(self)
+                self.notify_result(
+                    self.db.execute(
+                        "SELECT score,path,reason FROM results WHERE scan=? AND score>0 ORDER BY score DESC LIMIT 1",
+                        (val,),
+                    ).fetchall(),
+                    kind,
+                )
         if self.watch and not self.busy:
             paths, flags = self.watch.drain()
             for flag, reason in zip(
@@ -524,6 +564,8 @@ class App(QWidget):
         QApplication.alert(self)
 
     def sample(self):
+        if self.page == 9:
+            self.refresh_network()
         if not self.watch:
             return
         if not self.watch.observer.is_alive() or not self.watch.folder.is_dir():
@@ -552,7 +594,253 @@ class App(QWidget):
                 )
         self.processes = set(processes)
 
+    def open_alerts(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        self.show_page(2)
+
+    def notify_result(self, rows, origin):
+        if not rows:
+            return
+        score, path, reason = rows[0]
+        if score <= 0:
+            return
+        name = Path(path).name
+        level = "Alerte" if score >= 60 else "Indice à vérifier"
+        message = f"{origin} · {name[:64]} · {score}/100 · {reason[:100]}"
+        self.status.setText(f"{level} · {origin} · voir Alertes")
+        self.status.setToolTip(message)
+        QApplication.alert(self)
+        if (
+            self.notifications
+            and self.tray.isVisible()
+            and QSystemTrayIcon.supportsMessages()
+        ):
+            self.tray.showMessage(
+                "CyberShield · " + level, message, QSystemTrayIcon.Warning, 9000
+            )
+
+    def scan_apps(self):
+        roots = activity.app_dirs()
+        if not roots:
+            self.notice("Aucun dossier logiciel accessible")
+            return
+        self.start(roots[0], roots, "Logiciels installés")
+
+    def refresh_network(self):
+        if self.net_worker and self.net_worker.is_alive():
+            return
+
+        def snapshot():
+            try:
+                rows = activity.sockets()
+                result = (
+                    rows,
+                    f"{len(rows)} sockets visibles · actualisation toutes les 3 s",
+                )
+            except (OSError, psutil.Error, ValueError):
+                result = ([], "Inventaire réseau indisponible · accès système limité")
+            self.security_events.put(("network", result))
+
+        self.net_worker = threading.Thread(target=snapshot, daemon=True)
+        self.net_worker.start()
+
+    def network(self):
+        self.actions(
+            ("Actualiser", self.refresh_network),
+            ("Analyser le programme", self.scan_socket),
+            ("Tout analyser", self.scan_connected),
+            ("Installations", lambda: self.show_page(10)),
+        )
+        self.net_label = label(self.net_state, 14, MINT)
+        self.layout_body.addWidget(self.net_label)
+        hint = label(
+            "Adresses et processus locaux uniquement. Une IP publique ou un port en écoute ne prouve pas une menace. Aucun paquet intercepté.",
+            13,
+            MUTED,
+        )
+        hint.setWordWrap(True)
+        self.layout_body.addWidget(hint)
+        self.table(
+            ["Programme", "PID", "Type", "Locale", "Distante", "État", "Portée"], [], 0
+        )
+        self.render_sockets()
+        self.refresh_network()
+
+    def render_sockets(self):
+        t = self.table_view
+        selected = t.selectedItems()
+        old = selected[0].data(Qt.UserRole) if selected else None
+        scroll = t.verticalScrollBar().value()
+        t.setUpdatesEnabled(False)
+        t.clearSelection()
+        rows = self.socket_rows[:2000]
+        t.setRowCount(len(rows))
+        for i, row in enumerate(rows):
+            for j, value in enumerate(row[1:]):
+                item = QTableWidgetItem(str(value))
+                item.setData(Qt.UserRole, row)
+                item.setToolTip(str(value))
+                if j == 6 and value == "IP publique":
+                    item.setForeground(QColor(MINT))
+                t.setItem(i, j, item)
+            t.setRowHidden(
+                i,
+                self.search.text().casefold()
+                not in " ".join(map(str, row[1:])).casefold(),
+            )
+            if old and row == old:
+                t.selectRow(i)
+        for j, width in enumerate([0, 64, 56, 145, 160, 108, 136]):
+            if j:
+                t.setColumnWidth(j, width)
+        t.verticalScrollBar().setValue(scroll)
+        t.setUpdatesEnabled(True)
+        self.net_label.setText(
+            self.net_state
+            + (" · 2 000 affichées" if len(self.socket_rows) > 2000 else "")
+        )
+
+    def scan_connected(self):
+        paths = sorted(
+            {Path(r[0]) for r in self.socket_rows if activity.local_path(r[0])}
+        )
+        if not paths:
+            self.status.setText("Aucun programme réseau accessible.")
+            return
+        self.start(paths[0], paths, "Programmes réseau")
+
+    def scan_socket(self):
+        row = self.selected()
+        if not row:
+            return
+        exe = row[0]
+        if not activity.local_path(exe):
+            self.status.setText("Chemin du programme inaccessible.")
+            return
+        try:
+            if psutil.Process(row[2]).exe() != exe:
+                raise ValueError
+        except (psutil.Error, OSError, ValueError, TypeError):
+            self.status.setText("Processus terminé ou remplacé. Actualisez la liste.")
+            return
+        self.start(exe, source="Programme réseau")
+
+    def installations(self):
+        active = self.installer is not None
+        self.tile(
+            "Surveillance des installations",
+            "Nouveaux processus toutes les 2 s et fichiers exécutables créés ou modifiés. Protection limitée à cette session.",
+            "pulse",
+            "Arrêter" if active else "Activer",
+            self.toggle_install,
+        )
+        self.tile(
+            "Logiciels installés",
+            "Analyse des répertoires standards, y compris les bibliothèques. Limite de 64 Mio par fichier, sans décompression.",
+            "scan",
+            "Analyser",
+            self.scan_apps,
+        )
+        self.actions(
+            (
+                "Couper les notifications"
+                if self.notifications
+                else "Activer les notifications",
+                self.toggle_notifications,
+            ),
+            ("Alertes", lambda: self.show_page(2)),
+            ("Historique", lambda: self.show_page(5)),
+        )
+        self.install_label = label("", 14, MINT, 600)
+        self.layout_body.addWidget(self.install_label)
+        self.roots_label = label("", 13, MUTED)
+        self.roots_label.setWordWrap(True)
+        self.layout_body.addWidget(self.roots_label)
+        info = label(
+            "Les indices ne bloquent pas les installations. Les processus brefs et fichiers inaccessibles peuvent échapper au contrôle. Les notifications système dépendent des réglages du bureau.",
+            13,
+            AMBER,
+        )
+        info.setWordWrap(True)
+        self.layout_body.addWidget(info)
+        self.layout_body.addStretch()
+        self.install_stats()
+
+    def install_stats(self):
+        self.install_label.setText(
+            f"{self.install_state}   ·   {self.processed} analysés   ·   {self.detected} alertes   ·   {self.skipped} ignorés"
+        )
+        self.roots_label.setText(
+            ("Surveillés · " + "  /  ".join(self.tracked))
+            if self.tracked
+            else "Dossiers logiciels · " + "  /  ".join(map(str, activity.app_dirs()))
+        )
+
+    def toggle_notifications(self):
+        self.notifications = not self.notifications
+        self.show_page(10)
+
+    def toggle_install(self):
+        if self.installer:
+            self.installer.stop_event.set()
+            self.install_state = "Arrêt en cours"
+        else:
+            folder = (
+                QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
+                or Path.home() / "Downloads"
+            )
+            self.tracked = []
+            self.processed = self.skipped = self.detected = 0
+            self.install_state = "Démarrage"
+            self.installer = activity.InstallationMonitor(
+                self.store.base, folder, self.security_events
+            )
+            self.installer.start()
+        self.show_page(10)
+
+    def poll_security(self):
+        while not self.security_events.empty():
+            kind, val = self.security_events.get()
+            if kind == "network":
+                self.socket_rows, self.net_state = val
+                if self.page == 9:
+                    self.render_sockets()
+                continue
+            if kind == "root":
+                self.tracked.append(val)
+            elif kind == "ready":
+                self.install_state = f"Active · {val} dossiers"
+            elif kind == "warning":
+                self.status.setText(val)
+                QApplication.alert(self)
+            elif kind == "batch":
+                sid, rows = val
+                self.processed += sum(r[0] >= 0 for r in rows)
+                self.detected += sum(r[0] > 0 for r in rows)
+                self.skipped += sum(r[0] < 0 for r in rows)
+                self.notify_result(rows, "Installation / processus")
+            elif kind == "end":
+                self.installer = None
+                self.install_state = "Arrêtée"
+                self.tracked = []
+                if self.page == 10:
+                    self.show_page(10)
+                if not self.watch:
+                    self.badge.setText("○  Surveillance inactive")
+                    self.badge.setStyleSheet(
+                        f"color:{AMBER};font-size:13px;font-weight:600"
+                    )
+            if self.page == 10:
+                self.install_stats()
+
     def guard(self):
+        self.actions(
+            ("Réseau TCP / UDP", lambda: self.show_page(9)),
+            ("Installations", lambda: self.show_page(10)),
+            ("Analyser les logiciels", self.scan_apps),
+        )
         folder = (
             str(self.watch.folder)
             if self.watch
@@ -653,7 +941,7 @@ class App(QWidget):
 
         search.textChanged.connect(filter_rows)
         c.addWidget(t)
-        if not t.rowCount():
+        if not t.rowCount() and self.page != 9:
             c.addWidget(label("Aucun élément à afficher.", 13, MUTED))
         elif t.rowCount() == 2000:
             c.addWidget(label("Affichage limité à 2 000 lignes.", 13, AMBER))
@@ -882,6 +1170,12 @@ class App(QWidget):
             self.status.setText("Rapport enregistré sans les chemins privés.")
 
     def closeEvent(self, event):
+        if self.installer:
+            self.installer.stop_event.set()
+            if self.installer.is_alive():
+                event.ignore()
+                QTimer.singleShot(300, self.close)
+                return
         if self.watch:
             self.watch.close()
             self.watch = None
@@ -892,6 +1186,7 @@ class App(QWidget):
             return
         self.timer.stop()
         self.monitor.stop()
+        self.tray.hide()
         self.db.close()
         event.accept()
 
