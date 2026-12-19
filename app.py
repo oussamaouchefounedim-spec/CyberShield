@@ -1,4 +1,5 @@
 import sys
+from collections import deque
 import json
 import threading
 import queue
@@ -129,6 +130,8 @@ class App(QWidget):
         self.events = queue.Queue()
         self.sid = None
         self.page = 0
+        self.trail = deque(maxlen=80)
+        self.table_view = None
         self.processes = set()
         self.volumes = set()
         outer = box(self, True, 0, 0)
@@ -160,6 +163,10 @@ class App(QWidget):
         self.main = box(None, False, 25, 15)
         outer.addLayout(self.main, 1)
         top = box(None, True)
+        self.back = button("←  Retour", self.go_back)
+        self.back.setShortcut("Alt+Left")
+        self.back.setToolTip("Revenir à l’écran précédent (Alt + ←)")
+        top.addWidget(self.back)
         self.title = label("", 26, "white", 700)
         top.addWidget(self.title)
         top.addStretch()
@@ -190,7 +197,34 @@ class App(QWidget):
         self.monitor.timeout.connect(self.sample)
         self.monitor.start(3000)
 
-    def show_page(self, n):
+    def go_back(self):
+        if not self.trail:
+            return
+        page, sid, query, selected = self.trail.pop()
+        self.show_page(page, sid=sid, returning=True)
+        if self.table_view is not None:
+            self.search.setText(query)
+            if selected is not None:
+                for i in range(self.table_view.rowCount()):
+                    if self.table_view.item(i, 0).data(Qt.UserRole) == selected:
+                        self.table_view.selectRow(i)
+                        self.table_view.scrollToItem(self.table_view.item(i, 0))
+                        break
+
+    def show_page(self, n, *, sid=None, returning=False):
+        if n == 8 and sid is None:
+            sid = self.sid
+        if not returning and (n, sid) != (self.page, self.sid):
+            query, selected = "", None
+            if self.table_view is not None:
+                query = self.search.text()
+                items = self.table_view.selectedItems()
+                if items:
+                    selected = items[0].data(Qt.UserRole)
+            self.trail.append((self.page, self.sid, query, selected))
+        self.back.setVisible(bool(self.trail))
+        self.table_view = None
+        self.sid = sid
         self.page = n
         for i, b in enumerate(self.links):
             b.setChecked(i == n or (n == 8 and i == 1))
@@ -453,8 +487,7 @@ class App(QWidget):
                 f"{row[3]}   /   {row[4]} analysés   •   {row[5]} alertes   •   {row[6]} ignorés"
             )
             if kind != "Surveillance":
-                self.sid = val
-                self.show_page(8)
+                self.show_page(8, sid=val)
             elif self.page == 0:
                 self.show_page(0)
             if row[5]:
@@ -566,6 +599,7 @@ class App(QWidget):
     def table(self, columns, rows, stretch=1):
         f, c = card(False, 12)
         search = QLineEdit()
+        self.search = search
         search.setPlaceholderText("Rechercher dans les lignes affichées…")
         c.addWidget(search)
         t = QTableWidget(0, len(columns))
@@ -634,8 +668,7 @@ class App(QWidget):
     def open_scan(self):
         sid = self.selected()
         if sid:
-            self.sid = sid
-            self.show_page(8)
+            self.show_page(8, sid=sid)
 
     def results(self):
         sql = "SELECT rowid,score,path,reason,sha FROM results "

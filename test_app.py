@@ -95,6 +95,32 @@ class Tests(unittest.TestCase):
             a.release(True)
             self.assertEqual(self.file.read_bytes(), self.data)
 
+    def test_back_navigation(self):
+        from app import App, QApplication
+
+        qt = QApplication.instance() or QApplication([])
+        a = App(self.root / "navigation")
+        self.addCleanup(lambda: (a.close(), qt.processEvents()))
+        first = a.store.scan(self.file, threading.Event())
+        second = a.store.scan(self.file, threading.Event())
+        self.assertTrue(a.back.isHidden())
+        a.links[5].click()
+        a.show_page(5)
+        a.search.setText(self.file.name)
+        a.table_view.selectRow(1)
+        a.open_scan()
+        self.assertEqual(a.sid, first)
+        a.show_page(8, sid=second)
+        a.back.click()
+        self.assertEqual(a.sid, first)
+        a.back.click()
+        self.assertEqual(a.page, 5)
+        self.assertEqual(a.search.text(), self.file.name)
+        self.assertEqual(a.selected(), first)
+        a.back.click()
+        self.assertEqual(a.page, 0)
+        self.assertTrue(a.back.isHidden())
+
     def test_yara(self):
         import protection
 
