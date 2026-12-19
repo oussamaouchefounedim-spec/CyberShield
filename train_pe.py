@@ -1,15 +1,19 @@
 """Train only on the numerical ClaMP raw CSV, never on executable samples."""
 
+import csv
+import hashlib
+import json
 from collections import defaultdict
-import csv, json, hashlib
 from pathlib import Path
+
 import numpy as np
-from offline import FIELDS, ROOT
+import onnxruntime as ort
 from lightgbm import LGBMClassifier
-from sklearn.model_selection import train_test_split
 from onnxmltools import convert_lightgbm
 from onnxmltools.convert.common.data_types import FloatTensorType
-import onnxruntime as ort
+from sklearn.model_selection import train_test_split
+
+from offline import FIELDS
 
 
 def train(path):
@@ -54,6 +58,7 @@ def train(path):
         target_opset=15,
         zipmap=False,
     )
+    onnx.graph.output[0].type.tensor_type.shape.dim[0].dim_param = "N"
     raw = onnx.SerializeToString()
     out = ort.InferenceSession(raw, providers=["CPUExecutionProvider"]).run(
         None, {"features": tx}
@@ -79,6 +84,8 @@ def train(path):
         f1=2 * tp / (2 * tp + fp + fn),
         false_positive_rate=fp / (fp + tn),
     )
+    ROOT = Path("build/candidates/clamp")
+    ROOT.mkdir(parents=True, exist_ok=True)
     (ROOT / "pe.onnx").write_bytes(raw)
     (ROOT / "pe_metrics.json").write_text(json.dumps(metrics, indent=2))
     print(metrics)

@@ -1,41 +1,33 @@
 """Evaluate strictly later observations, deduplicating by the numerical input."""
 
-import json, hashlib
+import json
+import platform
+import tempfile
+import time
 from pathlib import Path
+
+import lightgbm
 import numpy as np
+import onnxmltools
+import onnxruntime
+import psutil
 from lightgbm import LGBMClassifier
-from train_large import metrics, predict
-from offline import ROOT
 from onnxmltools import convert_lightgbm
 from onnxmltools.convert.common.data_types import FloatTensorType
 
+from offline import temporal_threshold, verified
+from train_large import metrics, predict
+from training_lab import LAB, MANIFEST, assess, digest, prepare, review, thresholds
+
 
 def dataset():
-    paths = sorted(Path("build/ember").glob("*.json"))
-    assert len(paths) == 64
-    seen = {}
-    partitions = [[], [], []]
-    count = 0
-    for p in paths:
-        for week, label, *x in json.loads(p.read_text()):
-            count += 1
-            key = np.array(x, dtype="<f4").tobytes()
-            part = 0 if week < 44 else 1 if week < 52 else 2
-            assert (part == 2) == ("test" in p.name)
-            if key not in seen:
-                seen[key] = (part, set())
-            if seen[key][0] == part:
-                seen[key][1].add(label)
-    for k, (i, labels) in seen.items():
-        if len(labels) == 1:
-            partitions[i].append((np.frombuffer(k, dtype="<f4"), next(iter(labels))))
-    return count, [
-        (np.stack([a for a, b in rows]), np.array([b for a, b in rows]))
-        for rows in partitions
-    ]
+    return prepare(Path("build/ember"), json.loads(MANIFEST.read_bytes()))
 
 
 def train():
+    start = time.perf_counter()
+    LAB.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="trees-", dir=LAB))
     total, ((x, y), (vx, vy), (tx, ty)) = dataset()
     best = None
     for leaves in (16, 32, 48):
@@ -59,14 +51,26 @@ def train():
     _, clf, threshold = best
     model = convert_lightgbm(
         clf,
+        name="cybershield_pe23_v1",
         initial_types=[("features", FloatTensorType([None, 23]))],
         target_opset=15,
         zipmap=False,
     )
     model.graph.output[0].type.tensor_type.shape.dim[0].dim_param = "N"
-    raw = model.SerializeToString()
+    model.graph.name = "cybershield_pe23_v1"
+    model.opset_import.sort(key=lambda op: (op.domain, op.version))
+    raw = model.SerializeToString(deterministic=True)
+    clf.booster_.save_model(str(folder / "checkpoint.txt"))
+    tick = time.perf_counter()
     scores = predict(raw, tx)
-    np.testing.assert_allclose(scores, clf.booster_.predict(tx), atol=2e-5)
+    latency = (time.perf_counter() - tick) * 1000
+    expected = clf.booster_.predict(tx)
+    np.testing.assert_allclose(scores, expected, atol=2e-5, rtol=0)
+    np.testing.assert_array_equal(scores >= threshold, expected >= threshold)
+    edges = np.array([[0] * 23, [4294967295] * 23], dtype="float32")
+    np.testing.assert_allclose(
+        predict(raw, edges), clf.booster_.predict(edges), atol=2e-5, rtol=0
+    )
     results = dict(
         total=total,
         train=len(y),
@@ -79,13 +83,45 @@ def train():
     for magic, name in [(267, "PE32"), (523, "PE64")]:
         mask = tx[:, 0] == magic
         results[name] = metrics(ty[mask], scores[mask], threshold)
-    (ROOT / "temporal.onnx").write_bytes(raw)
-    (ROOT / "temporal_metrics.json").write_text(json.dumps(results, indent=2))
-    manifest = json.loads((ROOT / "checksums.json").read_text())
-    for name in ("temporal.onnx", "temporal_metrics.json", "domain_metrics.json"):
-        manifest[name] = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-    (ROOT / "checksums.json").write_text(json.dumps(manifest, indent=2))
-    print(results)
+    results["test_count"] = results.pop("test")
+    deployed = verified("temporal.onnx").read_bytes()
+    reference = predict(deployed, tx)
+    results.update(
+        deployed={
+            "sha256": digest(deployed),
+            "metrics": assess(ty, reference, temporal_threshold()),
+            "differences": int(
+                np.sum((reference >= temporal_threshold()) != (scores >= threshold))
+            ),
+        },
+        validation_grid=thresholds(vy, clf.booster_.predict(vx)),
+        validation_metrics=assess(vy, clf.booster_.predict(vx), threshold),
+        test=assess(ty, scores, threshold),
+        parity=float(np.max(abs(scores - expected))),
+        manifest=digest(MANIFEST.read_bytes()),
+        version="pe23-trees-v1",
+        onnx=digest(raw),
+        params=clf.get_params(),
+        python=platform.python_version(),
+        numpy=np.__version__,
+        ort=onnxruntime.__version__,
+        lightgbm=lightgbm.__version__,
+        onnxmltools=onnxmltools.__version__,
+        elapsed_s=time.perf_counter() - start,
+        batch_ms=latency,
+        rss_end=psutil.Process().memory_info().rss,
+        ram=psutil.virtual_memory().total,
+        cpu=platform.machine(),
+        cores=psutil.cpu_count(),
+    )
+    try:
+        results["decision"] = review(results)
+    except ValueError:
+        results["decision"] = "rejected"
+    (folder / "candidate.onnx").write_bytes(raw)
+    (folder / "report.json").write_text(json.dumps(results, indent=2))
+    print(folder, results["decision"], results["test"])
+    return results
 
 
 if __name__ == "__main__":

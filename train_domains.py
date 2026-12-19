@@ -1,11 +1,17 @@
 """Fit a domain-only model. Do not fetch any address from the CSV."""
 
-import csv, zipfile, io, hashlib, json
+import csv
+import hashlib
+import io
+import json
+import zipfile
 from pathlib import Path
+
 import numpy as np
-from webguard import EXT, parse, vector, score
-from train_large import metrics
 from lightgbm import LGBMClassifier
+
+from train_large import metrics
+from webguard import parse, score_trees, vector
 
 
 def compact(node):
@@ -77,14 +83,16 @@ def train():
         threshold=threshold,
         **metrics(ty, pred, threshold),
     )
-    EXT.mkdir(exist_ok=True)
+    EXT = Path("build/candidates/domains")
+    EXT.mkdir(exist_ok=True, parents=True)
     (EXT / "domain.json").write_text(
         json.dumps(dict(threshold=threshold, trees=trees), separators=(",", ":"))
     )
+    saved = json.loads((EXT / "domain.json").read_text())["trees"]
     np.testing.assert_allclose(
-        [score(h) for h, _ in groups[2][:1000]], pred[:1000], atol=1e-7
+        [score_trees(h, saved) for h, _ in groups[2][:1000]], pred[:1000], atol=1e-7
     )
-    Path("models/domain_metrics.json").write_text(json.dumps(result, indent=2))
+    (EXT / "domain_metrics.json").write_text(json.dumps(result, indent=2))
     print(result)
 
 

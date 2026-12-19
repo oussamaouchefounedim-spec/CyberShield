@@ -152,6 +152,8 @@ Le taux de fausses alertes dépasse la cible de validation sur le test. Le regro
 
 ### Reproduire les essais
 
+Pour les expériences PE23, consulter le [guide du laboratoire](docs/AI_TRAINING_GUIDE.md). Les candidats restent séparés de la production. Les instructions ci-dessous concernent le modèle PE32 historique. Les conditions de redistribution des deux sources historiques restent à confirmer.
+
 Exécutez prepare_models.py puis installez lightgbm, scikit-learn, onnx et onnxmltools. Créez build et copiez [le CSV ClaMP](https://raw.githubusercontent.com/urwithajit9/ClaMP/master/dataset/ClaMP_Raw-5184.csv) dans build/headers.csv et [le tableau compressé](https://raw.githubusercontent.com/oreilly-japan/ml-security-jp/master/ch03/MalwareData.csv.gz) dans build/large.csv.gz sans décompression. Les empreintes des deux sources sont contrôlées avant lecture.
 
 1. Lancez python train_large.py puis python fit_french.py pour entraîner les candidats dans build.

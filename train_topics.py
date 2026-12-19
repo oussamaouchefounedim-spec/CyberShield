@@ -1,8 +1,10 @@
-import hashlib
 import json
+from pathlib import Path
+
 import numpy as np
+
+from offline import classify_vector, embedding
 from topics import TOPICS
-from offline import ROOT, embedding, classify
 
 
 def train():
@@ -13,21 +15,13 @@ def train():
         centre = np.mean([embedding(line) for line in examples], axis=0)
         centres.append((centre / np.linalg.norm(centre)).round(6).tolist())
         tests.append((topic, holdout))
-    (ROOT / "topics.json").write_text(
-        json.dumps(dict(labels=list(TOPICS), centres=centres, minimum=0.44))
-    )
-    names = [
-        "language.onnx",
-        "tokenizer.json",
-        "topics.json",
-        "pe.onnx",
-        "pe_metrics.json",
+    folder = Path("build/candidates/topics")
+    folder.mkdir(exist_ok=True, parents=True)
+    data = {"labels": list(TOPICS), "centres": centres, "minimum": 0.44}
+    (folder / "topics.json").write_text(json.dumps(data))
+    predictions = [
+        (topic, classify_vector(q, embedding(q), data)) for topic, q in tests
     ]
-    manifest = {
-        name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in names
-    }
-    (ROOT / "checksums.json").write_text(json.dumps(manifest, indent=2))
-    predictions = [(topic, classify(question)) for topic, question in tests]
     print(predictions)
     print("Correct", sum(a == b for a, b in predictions), len(tests))
 

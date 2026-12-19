@@ -72,9 +72,13 @@ def model():
 
 
 def score(host):
+    return score_trees(host, model()["trees"])
+
+
+def score_trees(host, trees):
     values = vector(host)
     total = 0
-    for node in model()["trees"]:
+    for node in trees:
         while isinstance(node, list):
             node = node[2] if values[node[0]] <= node[1] else node[3]
         total += node

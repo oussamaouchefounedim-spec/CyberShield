@@ -27,14 +27,14 @@ Métadonnées de la version installée et avis par version du registre public Py
 
 ## Affectation
 
-PySide6 Essentials et shiboken pour Qt, watchdog pour les ?v?nements, psutil pour les processus et sockets, pywin32 pour Windows, cryptography pour la quarantaine, reportlab pour les rapports, yara-python pour les r?gles, numpy, tokenizers et onnxruntime pour les inf?rences. Les autres composants du tableau sont des d?pendances indirectes ou des outils de construction. Tokenizers d?clare aussi huggingface-hub, absent de l?environnement initial m?me si les tests locaux passent. Conserver les outils d?entra?nement s?par?s du paquet utilisateur. La pr?sence d?une licence dans les m?tadonn?es ne vaut pas validation juridique des redistributions.
+PySide6 Essentials et shiboken pour Qt, watchdog pour les événements, psutil pour les processus et sockets, pywin32 pour Windows, cryptography pour la quarantaine, reportlab pour les rapports, yara-python pour les règles, numpy, tokenizers et onnxruntime pour les inférences. Les autres composants du tableau sont des dépendances indirectes ou des outils de construction. Tokenizers déclare aussi huggingface-hub, absent de l’environnement initial même si les tests locaux passent. Conserver les outils d’entraînement séparés du paquet utilisateur. La présence d’une licence dans les métadonnées ne vaut pas validation juridique des redistributions.
 
-## Mod?les et r?gles
+## Modèles et règles
 
-Chiffres historiques des fichiers de m?triques et notices, sans nouvel entra?nement ni reproduction ind?pendante des jeux de test.
+Chiffres historiques des fichiers de métriques et notices, sans nouvel entraînement ni reproduction indépendante des jeux de test.
 
-- MiniLM pr?entra?n?, Apache 2.0, vecteurs de 384 dimensions. Classification locale des th?mes en fran?ais, 33 r?ponses correctes sur 45, 2 erreurs, 10 abstentions. Hors p?rim?tre, 10 rejets sur 15.
-- ClaMP et O?Reilly JP, LightGBM sur 28 attributs, 3 106 tests, rappel 81,51 %, F1 0,889.
-- EMBER2024 PE23, 7 626 tests, rappel 51,44 %, F1 0,6697. Le d?coupage temporel mesure une classification statique.
-- PhishIIL, CC BY 4.0, 33 089 tests, rappel 47,66 %, F1 0,6393. Un domaine atypique ? lui seul ne prouve aucune infection.
-- Marqueurs de d?monstration et EICAR pour les contr?les de d?tection. Aucune couverture g?n?rale des menaces d?duite de ces tests.
+- MiniLM préentraîné, Apache 2.0, vecteurs de 384 dimensions. Classification locale des thèmes en français, 33 réponses correctes sur 45, 2 erreurs, 10 abstentions. Hors périmètre, 10 rejets sur 15.
+- ClaMP et O’Reilly JP, LightGBM sur 28 attributs, 3 106 tests, rappel 81,51 %, F1 0,889.
+- EMBER2024 PE23, 7 626 tests, rappel 51,44 %, F1 0,6697. Le découpage temporel mesure une classification statique.
+- PhiUSIIL, CC BY 4.0, 33 089 tests, rappel 47,66 %, F1 0,6393. Un domaine atypique à lui seul ne prouve aucune infection.
+- Marqueurs de démonstration et EICAR pour les contrôles de détection. Aucune couverture générale des menaces déduite de ces tests.

@@ -7,3 +7,5 @@ models/*.json whitespace=cr-at-eol
 linux/*.sh text eol=lf
 docs/*.css text eol=lf
 docs/*.js text eol=lf
+docs/training/*.json text eol=lf
+docs/training/fixtures/*.json text eol=lf
