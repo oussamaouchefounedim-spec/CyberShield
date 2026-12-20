@@ -1,0 +1,18 @@
+{
+  "baseline": {
+    "test": 56,
+    "correct": 33,
+    "wrong": 13,
+    "abstained": 10,
+    "outside": 12,
+    "outside_rejected": 9
+  },
+  "build": {
+    "test": 56,
+    "correct": 37,
+    "wrong": 9,
+    "abstained": 10,
+    "outside": 12,
+    "outside_rejected": 11
+  }
+}

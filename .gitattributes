@@ -13,3 +13,5 @@ models/NOTICE.txt text eol=lf
 extension/*.txt text eol=lf
 
 advanced2/** -text
+
+suite3/** -text
