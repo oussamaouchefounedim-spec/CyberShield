@@ -11,7 +11,7 @@ Application locale expérimentale sous GPL-3.0-only. Cette version ne reprend pa
 |EMBER|PASS test PE32 et PE64 synthétique|PASS identique sur PE, aucun modèle ELF|Absent|
 |URL et phishing|PASS HTTP local sans visite|PASS identique|PASS HTTP. Arbres communs, analyse syntaxique Java distincte|
 |Historique, incidents|PASS SQLite, lecture après réouverture|PASS identique|PASS après arrêt forcé, 3 contrôles et 1 incident|
-|Export JSON|Présent, NOT RUN|Présent, NOT RUN|Présent, NOT RUN, 1 000 derniers|
+|Export JSON|PASS sur sources, 4 langues|PASS sur sources, 4 langues|Présent, NOT RUN, 1 000 derniers|
 |Quarantaine|PASS déplacement et restauration SHA-256|PASS identique|PARTIAL une copie AES-GCM avec clé Android Keystore. SHA-256 restauré identique. Original accessible, aucune isolation effective|
 |USB|PARTIAL liste des volumes montés|PARTIAL volumes du conteneur|BLOCKED aucun OTG exposé|
 |Réseau|PASS comptage de sockets|PASS relevé du conteneur|PASS état Wi-Fi|

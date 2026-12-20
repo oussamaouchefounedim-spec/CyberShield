@@ -1,3 +1,9 @@
+# CyberShield 3.0 • Preview 1
+
+[Site et téléchargements](https://oussamaouchefounedim-spec.github.io/CyberShield/) · [Sources, essais et limites](suite3/) · [Empreintes SHA-256](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v3.0.0-preview.1/SHA256SUMS.txt)
+
+Préversion de laboratoire pour Windows x64, Debian 12 amd64 et émulateur Android 15. Le MSI est non signé et l’APK est signé pour les tests. Conserver les protections du système.
+
 # CyberShield Advanced 2.0
 
 [Console Windows](advanced2/) · [Fonctions et limites](advanced2/FONCTIONNALITES_IMPLEMENTEES.md) · [Architecture](advanced2/ARCHITECTURE_V2.md)

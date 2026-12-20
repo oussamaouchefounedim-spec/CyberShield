@@ -1,6 +1,5 @@
-# CyberShield for Windows x64 and Linux amd64
+# CyberShield 3.0 Preview 1
 
-[Download CyberShield](https://oussamaouchefounedim-spec.github.io/CyberShield/) | [Releases and SHA-256 checksums](https://github.com/oussamaouchefounedim-spec/CyberShield/releases)
+[Site](https://oussamaouchefounedim-spec.github.io/CyberShield/) | [Releases](https://github.com/oussamaouchefounedim-spec/CyberShield/releases)
 
-Experimental, unsigned software with a French interface. Keep your antivirus enabled.
-
+Static pages only. Use python site_integrity.py from the repository root to verify assets and links.

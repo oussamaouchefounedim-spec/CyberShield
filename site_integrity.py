@@ -8,13 +8,11 @@ from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent / "docs"
 REPO = "https://github.com/oussamaouchefounedim-spec/CyberShield"
-FILES = ("language.js", "tour.js", "style.css", "tour.css")
-PACKAGES = {
-    "v0.4.0/CyberShield-Setup-x64.msi",
-    "v0.4.0/CyberShield-Windows-x64.zip",
-    "v0.4.0-linux/CyberShield-Linux-amd64.deb",
-    "extension-v2.2.1/CyberShield-Extension-2.2.1.zip",
-}
+FILES = ("language.js", "style.css")
+PACKAGES = {"v3.0.0-preview.1/" + n for n in (
+    "CyberShield3-Setup-x64.msi", "CyberShield3-amd64.deb",
+    "CyberShield-3-test.apk", "SHA256SUMS.txt",
+)}
 DOWNLOADS = {REPO + "/releases/download/" + name for name in PACKAGES}
 
 
@@ -45,9 +43,9 @@ class Audit(HTMLParser):
             href = values["href"]
             if href in DOWNLOADS:
                 self.packages.add(href)
-            elif href not in {REPO, REPO + "/releases", REPO + "/releases/download/v0.4.0/SHA256SUMS.txt",
-                              REPO + "/releases/download/v0.4.0-linux/SHA256SUMS-linux.txt"} and not re.fullmatch(
-                r"#[a-z]+|\.\.?/(?:en/|ar/|es/|(?:app|page1)\.png)?", href
+            elif href not in {REPO, REPO + "/releases", REPO + "/tree/main/suite3",
+                               REPO + "/blob/main/LICENSE", REPO.rsplit("/", 1)[0]} and not re.fullmatch(
+                r"#[a-z]+|\.\.?/(?:en/|ar/|es/|desk[0-3]\.png)?", href
             ):
                 raise ValueError(f"Unexpected link {href}")
 
@@ -64,7 +62,7 @@ def secure(page):
     meta = ('<meta charset="utf-8">\n'
             f'<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
             '<meta name="referrer" content="no-referrer">\n'
-            '<meta name="color-scheme" content="light">')
+            '<meta name="color-scheme" content="dark light">')
     html = re.sub(r'<meta charset="utf-8">.*?(?=<meta name="viewport")', meta, html, count=1, flags=re.S)
     expected = []
     for name, digest in hashes.items():
