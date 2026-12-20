@@ -1,13 +1,13 @@
 """Local detection packs and file events. No files are uploaded."""
 
-import json
+import base64
 import hashlib
+import json
+import re
 import threading
 import time
 from collections import deque
 from pathlib import Path
-import re
-import base64
 
 import yara
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -41,8 +41,8 @@ class Pack:
         )
         self.session = None
         if data.get("model"):
-            import onnxruntime as ort
             import numpy as np
+            import onnxruntime as ort
 
             self.np = np
             opts = ort.SessionOptions()
@@ -119,6 +119,8 @@ class Watch(FileSystemEventHandler):
         self.lock = threading.Lock()
         self.pending = {}
         self.activity = deque(maxlen=200)
+        self.pattern = ""
+        self.cooldown = 0
         self.burst = self.overflow = False
         self.observer = Observer()
         self.observer.schedule(self, str(folder), recursive=True)
@@ -137,21 +139,36 @@ class Watch(FileSystemEventHandler):
             return
         with self.lock:
             now = time.monotonic()
-            self.activity.append((now, path))
-            if len({p for t, p in self.activity if now - t < 5}) >= 40:
+            while self.activity and now - self.activity[0][0] >= 5:
+                self.activity.popleft()
+            self.activity.append((now, path, event.event_type))
+            renamed = {p for _, p, kind in self.activity if kind == "moved"}
+            deleted = {p for _, p, kind in self.activity if kind == "deleted"}
+            pattern = ""
+            if len(renamed) >= 15:
+                pattern = "Renommages en série · 15 fichiers en 5 s"
+            elif len(deleted) >= 20:
+                pattern = "Suppressions en série · 20 fichiers en 5 s"
+            elif len({p for _, p, _ in self.activity}) >= 40:
+                pattern = "Activité intense · 40 fichiers en 5 s"
+            if pattern and now >= self.cooldown:
+                self.pattern = pattern
+                self.cooldown = now + 15
                 self.burst = True
                 self.activity.clear()
             if event.event_type != "deleted":
-                if len(self.pending) < 4096:
+                if path in self.pending or len(self.pending) < 4096:
                     self.pending[path] = now
                 else:
                     self.overflow = True
 
-    def drain(self):
+    def drain(self, take_files=True):
         with self.lock:
-            ready = [p for p, t in self.pending.items() if time.monotonic() - t >= 1][
-                :256
-            ]
+            ready = (
+                [p for p, t in self.pending.items() if time.monotonic() - t >= 1][:256]
+                if take_files
+                else []
+            )
             for p in ready:
                 del self.pending[p]
             flags = self.burst, self.overflow

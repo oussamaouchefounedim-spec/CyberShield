@@ -8,10 +8,11 @@ import uuid
 from collections import Counter
 from pathlib import Path
 
-from cryptography.fernet import Fernet
-import protection
-import offline
 import yara
+from cryptography.fernet import Fernet
+
+import offline
+import protection
 
 LIMIT = 64 * 1024**2
 TEST = hashlib.sha256(b"CyberShield harmless test").hexdigest()
@@ -29,14 +30,13 @@ def inspect(path, signatures, pack=None):
     s = regular(path)
     if not stat.S_ISREG(s.st_mode) or s.st_size > LIMIT:
         raise ValueError("Type spécial ou taille > 64 Mio")
-    digest = hashlib.sha256()
     with path.open("rb") as f:
-        sample = f.read(65536)
-        digest.update(sample)
-        while chunk := f.read(262144):
-            digest.update(chunk)
-            if f.tell() > LIMIT:
-                raise ValueError("Taille dépassée")
+        if not os.path.samestat(s, os.fstat(f.fileno())):
+            raise ValueError("Fichier remplacé")
+        data = f.read(min(s.st_size, LIMIT) + 1)
+        if len(data) != s.st_size:
+            raise ValueError("Taille modifiée")
+    sample = data[:65536]
     if s != regular(path) or s.st_mtime_ns != path.stat().st_mtime_ns:
         # Ignore access-time changes caused by reading the file.
         after = regular(path)
@@ -46,7 +46,7 @@ def inspect(path, signatures, pack=None):
             after.st_mtime_ns,
         ):
             raise ValueError("Fichier modifié")
-    sha = digest.hexdigest()
+    sha = hashlib.sha256(data).hexdigest()
     entropy = -sum(
         (n / len(sample)) * math.log2(n / len(sample)) for n in Counter(sample).values()
     )
@@ -55,7 +55,9 @@ def inspect(path, signatures, pack=None):
     if sha in signatures:
         score = 100
         reasons.append(signatures[sha])
-    if re.search(r"\.(pdf|jpg|docx?|png|txt)\.(exe|scr|cmd|js|vbs)$", path.name, re.I):
+    if re.search(
+        r"\.(pdf|jpg|docx?|png|txt)\.(exe|scr|cmd|js|vbs)$", path.name, re.IGNORECASE
+    ):
         score += 60
         reasons.append("Double extension")
     if sample.startswith(b"MZ"):
@@ -65,23 +67,37 @@ def inspect(path, signatures, pack=None):
         if entropy > 7.7:
             reasons.append("Entropie élevée")
             score += 20
+    incomplete = False
     if pack:
         try:
             if offline.temporal_alert(sample):
                 reasons.append("LightGBM EMBER 2024 · indice expérimental")
                 score = max(score, 40)
-        except Exception:
+        except Exception:  # noqa: BLE001 - native inference errors must not suppress YARA
+            incomplete = True
             reasons.append("Modèle EMBER indisponible")
-        for rule in pack.rules.match(data=sample, timeout=1):
-            reasons.append("YARA · " + rule.rule)
-            score = max(score, 85)
+        try:
+            for rule in pack.rules.match(data=data, timeout=2):
+                reasons.append("YARA · " + rule.rule)
+                score = max(score, 85)
+        except (yara.Error, yara.TimeoutError):
+            incomplete = True
+            reasons.append("Contrôle YARA interrompu")
         if pack.session and not sample.startswith(b"MZ"):
-            risk = pack.predict(
-                [s.st_size, entropy, int(sample.startswith(b"MZ")), len(path.suffixes)]
-            )
-            if risk >= 0.8:
-                reasons.append(f"ONNX v{pack.version} · {risk:.0%}")
-                score = max(score, round(risk * 100))
+            try:
+                risk = pack.predict([s.st_size, entropy, 0, len(path.suffixes)])
+                if not 0 <= risk <= 1:
+                    raise ValueError("Score invalide")
+                if risk >= 0.8:
+                    reasons.append(f"ONNX v{pack.version} · {risk:.0%}")
+                    score = max(score, round(risk * 100))
+            except Exception:  # noqa: BLE001 - preserve other detectors on backend failure
+                incomplete = True
+                reasons.append("Modèle du paquet indisponible")
+    if incomplete:
+        reasons.insert(0, "Contrôle incomplet")
+        if not score:
+            score = -1
     return (
         sha,
         min(score, 100),
@@ -109,6 +125,8 @@ class Store:
         CREATE TABLE IF NOT EXISTS metadata(scan INTEGER PRIMARY KEY,version,source);
         """)
         key = self.base / "key"
+        if key.is_symlink():
+            raise ValueError("Lien de clé refusé")
         if not key.exists():
             if self.db.execute("SELECT count(*) FROM vault").fetchone()[0]:
                 raise ValueError("Clé de quarantaine manquante")
@@ -116,7 +134,17 @@ class Store:
                 os.open(key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb"
             ) as f:
                 f.write(Fernet.generate_key())
-        self.cipher = Fernet(key.read_bytes())
+        self.cipher = self._vault_cipher()
+
+    def _vault_cipher(self):
+        key = self.base / "key"
+        key_info = regular(key)
+        if not stat.S_ISREG(key_info.st_mode) or key_info.st_nlink != 1:
+            raise ValueError("Clé de quarantaine non isolée")
+        with key.open("rb") as stream:
+            if not os.path.samestat(key_info, os.fstat(stream.fileno())):
+                raise ValueError("Clé remplacée")
+            return Fernet(stream.read(45))
 
     def scan(
         self,
@@ -147,11 +175,13 @@ class Store:
         pending = list(targets) if targets is not None else [root]
         # A file-only event must never expand into a directory traversal.
         file_events = source in (
+            "Surveillance",
             "Installation",
             "Programmes réseau",
             "Programme réseau",
         )
         n = 0
+        incomplete = 0
         try:
             while pending and not stop.is_set():
                 path = pending.pop()
@@ -168,6 +198,8 @@ class Store:
                         pending.extend(path.iterdir())
                         continue
                     result = inspect(path, sig, pack)
+                    if result[2].startswith("Contrôle incomplet"):
+                        incomplete += 1
                 except (OSError, ValueError, yara.TimeoutError) as err:
                     result = ("", -1, str(err), None)
                 db.execute(
@@ -181,6 +213,8 @@ class Store:
                     db.commit()
                     progress(n)
             state = "Annulée" if stop.is_set() else "Terminée"
+            if incomplete:
+                state = f"{state} · {incomplete} contrôles incomplets"
         except Exception:
             state = "Erreur"
             raise
@@ -191,7 +225,7 @@ class Store:
 
     def isolate(self, path, sha, reason):
         p = Path(path)
-        if self.base in p.parents or not p.is_absolute():
+        if self.base in p.parents or not p.is_absolute() or ".." in p.parts:
             raise ValueError("Chemin protégé")
         for parent in p.parents:
             regular(parent)
@@ -199,8 +233,10 @@ class Store:
         if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or s.st_size > LIMIT:
             raise ValueError("Isolation refusée")
         with p.open("rb") as f:
+            if not os.path.samestat(s, os.fstat(f.fileno())):
+                raise ValueError("Original remplacé")
             data = f.read(LIMIT + 1)
-        if hashlib.sha256(data).hexdigest() != sha:
+        if len(data) != s.st_size or hashlib.sha256(data).hexdigest() != sha:
             raise ValueError("Contenu modifié")
         uid = uuid.uuid4().hex
         with self.db:
@@ -211,11 +247,23 @@ class Store:
             self.db.execute(
                 "INSERT INTO audit(action,sha) VALUES ('Copie chiffrée',?)", (sha,)
             )
+            saved = self.db.execute(
+                "SELECT payload FROM vault WHERE id=?", (uid,)
+            ).fetchone()
+            if (
+                not saved
+                or hashlib.sha256(self._vault_cipher().decrypt(saved[0])).hexdigest()
+                != sha
+            ):
+                raise ValueError("Copie non vérifiée, original conservé")
+        for parent in p.parents:
+            regular(parent)
         now = regular(p)
-        if (s.st_ino, s.st_mtime_ns, s.st_size) != (
-            now.st_ino,
-            now.st_mtime_ns,
-            now.st_size,
+        if (
+            not os.path.samestat(s, now)
+            or now.st_nlink != 1
+            or s.st_mtime_ns != now.st_mtime_ns
+            or s.st_size != now.st_size
         ):
             raise ValueError("Original modifié, copie conservée")
         p.unlink()
@@ -225,20 +273,41 @@ class Store:
             )
 
     def release(self, uid, restore):
-        path, sha, blob = self.db.execute(
+        row = self.db.execute(
             "SELECT path,sha,payload FROM vault WHERE id=?", (uid,)
         ).fetchone()
+        if not row:
+            raise ValueError("Élément de quarantaine absent")
+        path, sha, blob = row
         if restore:
             data = self.cipher.decrypt(blob)
             if hashlib.sha256(data).hexdigest() != sha:
                 raise ValueError("Intégrité invalide")
             p = Path(path)
+            if not p.is_absolute() or ".." in p.parts or self.base in p.parents:
+                raise ValueError("Destination de restauration refusée")
             for parent in p.parents:
                 regular(parent)
-            with p.open("xb") as f:
-                f.write(data)
-                f.flush()
-                os.fsync(f.fileno())
+            # Publish only a complete file, without replacing an existing target.
+            tmp = p.with_name(".cs-" + uuid.uuid4().hex + ".tmp")
+            with os.fdopen(
+                os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb"
+            ) as f:
+                try:
+                    f.write(data)
+                    f.flush()
+                    os.fsync(f.fileno())
+                except BaseException:
+                    f.close()
+                    tmp.unlink(missing_ok=True)
+                    raise
+            try:
+                if os.name == "nt":
+                    os.rename(tmp, p)
+                else:
+                    os.link(tmp, p)
+            finally:
+                tmp.unlink(missing_ok=True)
         with self.db:
             self.db.execute("DELETE FROM vault WHERE id=?", (uid,))
             self.db.execute(

@@ -1,12 +1,14 @@
 import json
 import os
 import queue
+import sqlite3
 import sys
 import threading
 from collections import deque
 from pathlib import Path
 
 import psutil
+from cryptography.fernet import InvalidToken
 from PySide6.QtCore import QLockFile, QStandardPaths, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -201,7 +203,7 @@ class App(QWidget):
             button("  Assistant IA", self.assistant.open_mode, "pulse", "primary")
         )
         nav.addWidget(label("  ●   Moteur local", 13, MINT, 600))
-        nav.addWidget(label("  v0.5   /   Expérimental", 12, MUTED))
+        nav.addWidget(label("  v0.5.1   /   Expérimental", 12, MUTED))
         self.main = box(None, False, 25, 15)
         outer.addLayout(self.main, 1)
         top = box(None, True)
@@ -272,8 +274,10 @@ class App(QWidget):
         self.sid = sid
         self.page = n
         for i, b in enumerate(self.links):
-            b.setChecked(i == n or (n == 8 and i == 1))
+            b.setChecked(i == n or (n == 8 and i == 1) or (n == 11 and i == 2))
         self.title.setText(PAGES[n][1] if n < 8 else f"Analyse nº {self.sid}")
+        if n == 11:
+            self.title.setText("Incidents de surveillance")
         if n in (9, 10):
             self.title.setText("Réseau TCP / UDP" if n == 9 else "Installations")
             self.links[3].setChecked(True)
@@ -298,6 +302,7 @@ class App(QWidget):
             self.results,
             self.network,
             self.installations,
+            self.incidents,
         ][n]()
 
     def refresh_health(self):
@@ -592,6 +597,8 @@ class App(QWidget):
             self.status.setText(
                 f"{row[3]}   /   {row[4]} analysés   •   {row[5]} alertes   •   {row[6]} ignorés"
             )
+            if "contrôles incomplets" in row[3]:
+                self.core.emit("scan", "warning")
             if kind != "Surveillance":
                 self.show_page(8, sid=val)
             elif self.page == 0:
@@ -604,16 +611,35 @@ class App(QWidget):
                     ).fetchall(),
                     kind,
                 )
-        if self.watch and not self.busy:
-            paths, flags = self.watch.drain()
+        if self.watch:
+            paths, flags = self.watch.drain(take_files=not self.busy)
             for flag, reason in zip(
                 flags,
                 [
-                    "Activité intense : 40 fichiers en 5 s",
+                    self.watch.pattern + " · vérifiez les modifications du dossier",
                     "File saturée : analyse manuelle conseillée",
                 ],
             ):
                 if flag:
+                    try:
+                        with self.db:
+                            self.db.execute(
+                                "INSERT INTO audit(action,sha) VALUES (?, '')",
+                                ("Surveillance · " + reason,),
+                            )
+                    except sqlite3.Error:
+                        reason += " · journal indisponible"
+                    if (
+                        self.notifications
+                        and self.tray.isVisible()
+                        and QSystemTrayIcon.supportsMessages()
+                    ):
+                        self.tray.showMessage(
+                            "CyberShield · Surveillance",
+                            reason,
+                            QSystemTrayIcon.Warning,
+                            9000,
+                        )
                     self.notice(
                         reason, "overflow" if reason.startswith("File") else "burst"
                     )
@@ -1055,6 +1081,19 @@ class App(QWidget):
         if sid:
             self.show_page(8, sid=sid)
 
+    def incidents(self):
+        self.actions(
+            ("Retour aux alertes", self.go_back),
+            ("Actualiser", lambda: self.show_page(11)),
+        )
+        self.table(
+            ["Date UTC", "Événement de surveillance"],
+            self.db.execute(
+                "SELECT rowid,at,action FROM audit WHERE action LIKE 'Surveillance · %' "
+                "ORDER BY rowid DESC LIMIT 500"
+            ),
+        )
+
     def results(self):
         sql = "SELECT rowid,score,path,reason,sha FROM results "
         acts = [
@@ -1071,15 +1110,18 @@ class App(QWidget):
                 ]
             )
             rows = self.db.execute(
-                sql + "WHERE scan=? ORDER BY score DESC LIMIT 2000", (self.sid,)
+                sql + "WHERE scan=? ORDER BY CASE WHEN score>0 THEN score "
+                "WHEN reason LIKE 'Contrôle incomplet%' THEN 0.5 ELSE score END DESC LIMIT 2000",
+                (self.sid,),
             )
         else:
             acts.append(("Actualiser", lambda: self.show_page(2)))
+            acts.append(("Incidents", lambda: self.show_page(11)))
             rows = self.db.execute(sql + "WHERE score>0 ORDER BY rowid DESC LIMIT 2000")
         self.actions(*acts)
         self.layout_body.addWidget(
             label(
-                "Résultats historiques • −1 signifie ignoré. Un score nul ne garantit pas l’innocuité.",
+                "−1 signifie ignoré ou incomplet. Un score nul ne garantit pas l’innocuité.",
                 13,
                 MUTED,
             )
@@ -1122,7 +1164,13 @@ class App(QWidget):
         if self.confirm(
             f"Retirer l’original après copie chiffrée ?\n{row[0]}\n{row[2]}"
         ):
-            self.store.isolate(*row[:3])
+            try:
+                self.store.isolate(*row[:3])
+            except (ValueError, OSError, InvalidToken, sqlite3.Error):
+                self.status.setText(
+                    "Isolation non confirmée · vérifiez l’original et la quarantaine"
+                )
+                return
             self.show_page(4)
 
     def confirm(self, text):
@@ -1158,7 +1206,13 @@ class App(QWidget):
                 else "Supprimer définitivement la copie ?"
             )
         ):
-            self.store.release(uid, restore)
+            try:
+                self.store.release(uid, restore)
+            except (ValueError, OSError, InvalidToken, sqlite3.Error):
+                self.status.setText(
+                    "Opération non confirmée · vérifiez la destination et la quarantaine"
+                )
+                return
             self.show_page(4)
 
     def core_events(self):

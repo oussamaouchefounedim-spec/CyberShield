@@ -88,7 +88,7 @@ p = sub(
     Id="*",
     Name="CyberShield",
     Language="1033",
-    Version=os.environ.get("CS_RELEASE_VERSION", "0.5.0"),
+    Version=os.environ.get("CS_RELEASE_VERSION", "0.5.1"),
     Manufacturer=os.environ.get("CS_RELEASE_PUBLISHER", "CyberShield"),
     UpgradeCode="79DDE1D6-6E74-4934-B03E-8D438A953AA7",
 )
