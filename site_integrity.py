@@ -44,8 +44,9 @@ class Audit(HTMLParser):
             if href in DOWNLOADS:
                 self.packages.add(href)
             elif href not in {REPO, REPO + "/releases", REPO + "/tree/main/suite3",
-                               REPO + "/blob/main/LICENSE", REPO.rsplit("/", 1)[0]} and not re.fullmatch(
-                r"#[a-z]+|\.\.?/(?:en/|ar/|es/|desk[0-3]\.png)?", href
+                               REPO + "/blob/main/LICENSE", REPO.rsplit("/", 1)[0], REPO + "/issues",
+                               "https://www.linkedin.com/in/oussama-ouchefoune-703275280/"} and not re.fullmatch(
+                r"(?:\./)?#[a-z]+|guide\.html(?:#read)?|\.\.?/(?:en/|ar/|es/|desk[0-3]\.png)?", href
             ):
                 raise ValueError(f"Unexpected link {href}")
 
@@ -72,7 +73,7 @@ def secure(page):
         html = re.sub(pattern, lambda m: m[1]+url+'" integrity="'+digest+'"', html)
     audit = Audit()
     audit.feed(html)
-    if audit.packages != DOWNLOADS or sorted(audit.assets) != sorted(expected) or meta not in html:
+    if audit.packages != (set() if page.name=="guide.html" else DOWNLOADS) or sorted(audit.assets) != sorted(expected) or meta not in html:
         raise ValueError(f"Missing package, security policy or asset in {page}")
     return html
 
@@ -82,7 +83,8 @@ if __name__ == "__main__":
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     for locale in ("", "ar", "en", "es"):
-        path = DOCS / locale / "index.html"
+      for name in ("index.html","guide.html"):
+        path = DOCS / locale / name
         content = secure(path)
         if args.write:
             path.write_text(content, encoding="utf8")
