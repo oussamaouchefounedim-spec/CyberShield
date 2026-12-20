@@ -119,7 +119,7 @@ def temporal_threshold():
 def temporal_alert(data):
     values = temporal_features(data)
     if values is None:
-        return False
+        return None  # No inference. Only an evaluated model may return False.
     import numpy as np
 
     result = session("temporal.onnx").run(

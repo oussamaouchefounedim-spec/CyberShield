@@ -14,7 +14,6 @@ FINAL = {
     "empreinte": "c'est quoi l'identifiant sha256 dans les détails|l'empreinte numérique a quel intérêt|hash du document à comparer",
     "surveillance": "comment activer le mode de surveillance automatique|protection d'un dossier en direct|comment fonctionne le suivi en arrière plan",
     "export": "avoir le bilan sous forme de pdf|export au format json possible|je voudrais télécharger mon rapport de sécurité",
-    "api": "problème de facturation api|openai dit crédits insuffisants|mon assistant affiche une erreur réseau",
     "confidentialité": "la connexion internet est elle indispensable|ma vie privée est elle respectée|mon fichier est il envoyé sur un serveur",
     "modele": "expliques le fonctionnement de minilm|ton modèle de classification il fait quoi|quel type de programme peut être analysé par lightgbm",
     "aide": "coucou tu sers à quoi|donne moi quelques exemples de demandes|décris tes capacités",

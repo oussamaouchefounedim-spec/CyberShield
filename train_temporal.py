@@ -17,7 +17,7 @@ from onnxmltools import convert_lightgbm
 from onnxmltools.convert.common.data_types import FloatTensorType
 
 from offline import temporal_threshold, verified
-from training_metrics import metrics, predict
+from train_large import metrics, predict
 from training_lab import LAB, MANIFEST, assess, digest, prepare, review, thresholds
 
 

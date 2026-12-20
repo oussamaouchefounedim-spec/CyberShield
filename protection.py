@@ -1,13 +1,12 @@
 """Local detection packs and file events. No files are uploaded."""
 
-import json
+import base64
 import hashlib
+import json
+import re
 import threading
 import time
-from collections import deque
 from pathlib import Path
-import re
-import base64
 
 import yara
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -41,8 +40,8 @@ class Pack:
         )
         self.session = None
         if data.get("model"):
-            import onnxruntime as ort
             import numpy as np
+            import onnxruntime as ort
 
             self.np = np
             opts = ort.SessionOptions()
@@ -118,7 +117,10 @@ class Watch(FileSystemEventHandler):
         self.folder = Path(folder)
         self.lock = threading.Lock()
         self.pending = {}
-        self.activity = deque(maxlen=200)
+        self.activity = {kind: {} for kind in ("moved", "deleted", "writes")}
+        self.signals = {}
+        self.dropped = 0
+        self.pattern = ""
         self.burst = self.overflow = False
         self.observer = Observer()
         self.observer.schedule(self, str(folder), recursive=True)
@@ -137,23 +139,53 @@ class Watch(FileSystemEventHandler):
             return
         with self.lock:
             now = time.monotonic()
-            self.activity.append((now, path))
-            if len({p for t, p in self.activity if now - t < 5}) >= 40:
+            kind = (
+                event.event_type
+                if event.event_type in ("moved", "deleted")
+                else "writes"
+            )
+            limit, description = {
+                "moved": (15, "Renommages en série"),
+                "deleted": (20, "Suppressions en série"),
+                "writes": (40, "Écritures en série"),
+            }[kind]
+            window = self.activity[kind]
+            for old in [old for old, seen in window.items() if now - seen >= 5]:
+                del window[old]
+            window[path] = now
+            if len(window) >= limit:
+                self.signals[description] = self.signals.get(description, 0) + limit
                 self.burst = True
-                self.activity.clear()
+                window.clear()
+            if event.event_type == "deleted":
+                self.pending.pop(path, None)
+            if event.event_type == "moved" and isinstance(
+                getattr(event, "src_path", None), str
+            ):
+                self.pending.pop(Path(event.src_path), None)
             if event.event_type != "deleted":
-                if len(self.pending) < 4096:
+                if path in self.pending or len(self.pending) < 4096:
                     self.pending[path] = now
                 else:
                     self.overflow = True
+                    self.dropped += 1
 
-    def drain(self):
+    def drain(self, take_files=True):
         with self.lock:
-            ready = [p for p, t in self.pending.items() if time.monotonic() - t >= 1][
-                :256
-            ]
+            ready = (
+                [p for p, t in self.pending.items() if time.monotonic() - t >= 1][:256]
+                if take_files
+                else []
+            )
             for p in ready:
                 del self.pending[p]
+            self.pattern = " · ".join(
+                f"{name} ({count} opérations par séries de 5 s)"
+                for name, count in self.signals.items()
+            )
+            self.signals.clear()
+            self.last_dropped = self.dropped
+            self.dropped = 0
             flags = self.burst, self.overflow
             self.burst = self.overflow = False
             return ready, flags

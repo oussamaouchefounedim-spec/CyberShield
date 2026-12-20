@@ -36,7 +36,7 @@ def test() -> None:
     run("-m", "unittest", "-v")
 
 
-def build() -> None:
+def compile_windows() -> None:
     if any(
         (ROOT / p).exists()
         for p in ("dist/CyberShield", "build/native/CyberShieldLink")
@@ -59,6 +59,9 @@ def build() -> None:
         check=True,
         timeout=120,
     )
+
+
+def prepare_wix() -> Path:
     work = Path(tempfile.mkdtemp(dir=ROOT / "build", prefix="msi-"))
     archive = ROOT / "build/wix.zip"
     if not archive.exists():
@@ -70,6 +73,12 @@ def build() -> None:
         raise RuntimeError("WiX archive checksum mismatch")
     with zipfile.ZipFile(archive) as z:
         z.extractall(work / "wix")
+    return work
+
+
+def build() -> None:
+    compile_windows()
+    work = prepare_wix()
     run(str(ROOT / "tools/package_windows.py"), cwd=work)
     print(work / "CyberShield-Setup-x64.msi")
 

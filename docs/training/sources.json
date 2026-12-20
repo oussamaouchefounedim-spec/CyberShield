@@ -1,0 +1,97 @@
+[
+  {
+    "file": "build/headers.csv",
+    "sha256": "3f63b88f9d9563394ece5c28bf90fffede46f241dac0d30e0228bb78febaff37",
+    "acquired_local": "2026-12-19",
+    "source": "https://github.com/urwithajit9/ClaMP/tree/master/dataset",
+    "license": "NOASSERTION",
+    "label": "class 1 = malveillant",
+    "version": "ClaMP_Raw-5184",
+    "models": [
+      "models/pe.onnx",
+      "baseline/pe.onnx"
+    ],
+    "status": "historical-only"
+  },
+  {
+    "file": "build/large.csv.gz",
+    "sha256": "09899fffc8cbc864e31bdf13c08c2e762de4a760053875a0ae39e7f1fd90e62e",
+    "acquired_local": "2026-12-19",
+    "source": "https://github.com/oreilly-japan/ml-security-jp/tree/master/ch03",
+    "license": "NOASSERTION",
+    "label": "legitimate 0 = malveillant",
+    "version": "MalwareData-138047",
+    "models": [
+      "models/pe.onnx"
+    ],
+    "status": "historical-only"
+  },
+  {
+    "file": "build/urls.zip",
+    "sha256": "0a639fd03aea6308c5b1c10c92aa23c2ce1505447a9137271865cd0badc9a59a",
+    "acquired_local": "2026-12-19",
+    "source": "https://archive.ics.uci.edu/dataset/967",
+    "license": "CC-BY-4.0",
+    "label": "label 0 = phishing",
+    "version": "PhiUSIIL-967",
+    "models": [
+      "extension/domain.json"
+    ],
+    "status": "documented"
+  },
+  {
+    "file": "topics.py",
+    "sha256": "6a24a95cc1b46cccd5760661a068dc8f6d19197828461fb6e80ea22185960bd9",
+    "acquired_local": "2026-12-19",
+    "source": "CyberShield/topics.py",
+    "license": "interne",
+    "label": "thème français",
+    "version": "topics-v1",
+    "models": [
+      "models/topics.json",
+      "baseline/topics.json"
+    ],
+    "status": "documented"
+  },
+  {
+    "file": "questions_fr.py",
+    "sha256": "53ed56d2667e999555771ad800e6d50a7029e8dba9f36d20e97548c2450c6425",
+    "acquired_local": "2026-12-19",
+    "source": "CyberShield/questions_fr.py",
+    "license": "interne",
+    "label": "thème ou hors périmètre",
+    "version": "questions-fr-v1",
+    "models": [
+      "models/topics.json"
+    ],
+    "status": "documented"
+  },
+  {
+    "file": "models/language.onnx",
+    "sha256": "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f",
+    "acquired_local": "2026-12-19",
+    "source": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "license": "Apache-2.0",
+    "label": "encodeur préentraîné, sans étiquetage local",
+    "version": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+    "models": [
+      "models/language.onnx",
+      "models/topics.json",
+      "models/tokenizer.json"
+    ],
+    "status": "documented"
+  },
+  {
+    "file": "docs/training/ember.json",
+    "sha256": "083c1de163fc2b3f9ddeedb170c5d0eacd1d9890da0d2b9b21e45f0fc6673b45",
+    "acquired_local": "2026-12-19",
+    "source": "https://huggingface.co/datasets/joyce8/EMBER2024",
+    "license": "Apache-2.0",
+    "label": "1 = malveillant",
+    "version": "EMBER2024-pe23-local-v1",
+    "models": [
+      "models/temporal.onnx"
+    ],
+    "status": "documented"
+  }
+]

@@ -1,11 +1,12 @@
 import struct
-import unittest
-from unittest.mock import patch
 import tempfile
 import time
+import unittest
 from pathlib import Path
-from app import App, QApplication
+from unittest.mock import patch
+
 import offline
+from app import App, QApplication
 from engine import inspect
 from protection import Pack
 
@@ -34,7 +35,7 @@ class LocalModels(unittest.TestCase):
         data[132:134] = b"\x64\x86"
         self.assertIsNone(offline.features(data))
 
-    @patch("assistant_ai.request", side_effect=AssertionError("Unwanted online call"))
+    @patch("socket.socket.connect", side_effect=AssertionError("Unwanted online call"))
     def test_private_question(self, remote):
         qt = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d:
@@ -42,7 +43,7 @@ class LocalModels(unittest.TestCase):
             try:
                 a = w.assistant
                 a.open_mode()
-                self.assertFalse(a.cloud.isChecked())
+                self.assertEqual(a.mode.count(), 4)
                 a.question.setPlainText("Que signifie entropie élevée ?")
                 a.local.click()
                 deadline = time.monotonic() + 30

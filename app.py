@@ -1,12 +1,17 @@
 import json
 import os
 import queue
+import sqlite3
 import sys
 import threading
+import time
 from collections import deque
 from pathlib import Path
 
+import desktop_toast
+import post_local
 import psutil
+from cryptography.fernet import InvalidToken
 from PySide6.QtCore import QLockFile, QStandardPaths, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -43,7 +48,7 @@ from design import (
     icon,
     label,
 )
-from engine import Store, regular
+from engine import IncidentWriter, Store, regular
 from security_core import Core, State, health
 from url_dialog import URLDialog
 
@@ -59,8 +64,10 @@ PAGES = [
     ("gear", "Paramètres"),
 ]
 STATS = """SELECT s.id,datetime(s.started,'localtime'),s.root,s.state,
- coalesce(sum(r.score>=0),0),coalesce(sum(r.score>0),0),coalesce(sum(r.score<0),0)
- FROM scans s LEFT JOIN results r ON r.scan=s.id """
+ coalesce(sum(r.score>=0 AND t.status IS NULL),0),coalesce(sum(r.score>0),0),
+ coalesce(sum(t.status='excluded'),0),coalesce(sum(t.status IN ('partial','error')),0),
+ coalesce(sum(r.score<0 AND t.status IS NULL),0)
+ FROM scans s LEFT JOIN results r ON r.scan=s.id LEFT JOIN result_status t ON t.scan=r.scan AND t.entry=r.rowid """
 
 
 def export_report(db, sid, path, ext):
@@ -69,9 +76,9 @@ def export_report(db, sid, path, ext):
     summary = (
         f"Analyse {sid} • {info[1]} • {info[3]} • Pack {version[0] if version else 0}"
     )
-    counts = f"{info[4]} analysés   /   {info[5]} alertes   /   {info[6]} ignorés"
+    counts = f"{info[4]} analysés   /   {info[5]} alertes   /   {info[6]} exclus / {info[7]} incomplets / {info[8]} anciens ignorés"
     rows = db.execute(
-        "SELECT score,sha,entropy,reason FROM results WHERE scan=? ORDER BY score DESC",
+        "SELECT r.score,r.sha,r.entropy,CASE WHEN r.score>=0 OR t.status='partial' THEN r.reason WHEN t.status='excluded' THEN 'Exclu' WHEN t.status='error' THEN 'Contrôle incomplet · lecture ou limite' ELSE 'Ignoré' END FROM results r LEFT JOIN result_status t ON t.entry=r.rowid AND t.scan=r.scan WHERE r.scan=? ORDER BY r.score DESC",
         (sid,),
     )
     with open(path, "xb") as f:
@@ -89,7 +96,7 @@ def export_report(db, sid, path, ext):
                     "score": s,
                     "sha256": h,
                     "entropie": e,
-                    "motif": r if s >= 0 else "Ignoré",
+                    "motif": r,
                 }
                 f.write(
                     (("," if i else "") + json.dumps(item, ensure_ascii=False)).encode()
@@ -113,16 +120,57 @@ def export_report(db, sid, path, ext):
                     header()
                     y = 706
                 c.setFont("Helvetica", 10)
-                c.drawString(32, y, f"{s}   {r[:84] if s >= 0 else 'Ignoré'}")
+                c.drawString(32, y, f"{s}   {r[:84]}")
                 c.setFont("Courier", 9)
                 c.drawString(32, y - 13, h)
                 y -= 34
             c.save()
 
 
+class IncidentTray(QSystemTrayIcon):
+    """Qt sends messageClicked without a payload. Give each incident its own sender."""
+
+    def __init__(self, icon, parent):
+        super().__init__(icon, parent)
+        self.senders = {}
+
+    def showMessage(self, title, body, icon, timeout, *, incident_id=None):
+        if incident_id is None:
+            return super().showMessage(title, body, icon, timeout)
+        # Qt has no activation payload. Never rebind an old sender to a new ID.
+        if incident_id in self.senders:
+            return False
+        if len(self.senders) >= 32:
+            self.retire(next(iter(self.senders)))
+        sender = QSystemTrayIcon(self.icon(), self)
+        sender.setToolTip("CyberShield · Incident")
+        self.senders[incident_id] = sender
+        sender.messageClicked.connect(lambda: self.parent().open_notification(incident_id))
+        try:
+            sender.show()
+            if not sender.isVisible():
+                self.retire(incident_id)
+                return False
+            response = sender.showMessage(title, body, icon, timeout)
+            if response is not None and response is not True:
+                self.retire(incident_id)
+                return False
+        except (RuntimeError, OSError):
+            self.retire(incident_id)
+            raise
+        return None
+
+    def retire(self, uid):
+        sender = self.senders.pop(uid, None)
+        if sender is not None:
+            sender.hide()
+            sender.deleteLater()
+
+
 class App(QWidget):
     def __init__(self, base):
         super().__init__()
+        self.toast_jobs = set()
         self.store = Store(base)
         self.db = self.store.db
         with self.db:
@@ -148,7 +196,7 @@ class App(QWidget):
         self.security_events = queue.Queue()
         self.installer = None
         self.tracked = []
-        self.processed = self.skipped = self.detected = 0
+        self.processed = self.skipped = self.detected = self.partial_count = 0
         self.install_state = "Arrêtée"
         self.net_worker = None
         self.socket_rows = []
@@ -160,9 +208,12 @@ class App(QWidget):
         self.model_state = State.LOADING
         self.state_labels = {}
         self.structured = False
-        self.tray = QSystemTrayIcon(self.windowIcon(), self)
+        self.tray = IncidentTray(self.windowIcon(), self)
+        self.incident_target = None
         self.tray.setToolTip("CyberShield")
-        self.tray.messageClicked.connect(self.open_alerts)
+        self.incident_notified = {}
+        self.notification_page = 2
+        self.tray.messageClicked.connect(self.open_notification)
         self.tray.activated.connect(
             lambda reason: (
                 self.open_alerts() if reason == QSystemTrayIcon.Trigger else None
@@ -201,7 +252,7 @@ class App(QWidget):
             button("  Assistant IA", self.assistant.open_mode, "pulse", "primary")
         )
         nav.addWidget(label("  ●   Moteur local", 13, MINT, 600))
-        nav.addWidget(label("  v0.5   /   Expérimental", 12, MUTED))
+        nav.addWidget(label("  Version D   /   Expérimental", 12, MUTED))
         self.main = box(None, False, 25, 15)
         outer.addLayout(self.main, 1)
         top = box(None, True)
@@ -234,13 +285,23 @@ class App(QWidget):
         self.core_warning = label("", 13, AMBER)
         self.core_warning.setWordWrap(True)
         self.main.addWidget(self.core_warning)
+        self.delivery_warning = label("", 13, AMBER)
+        self.delivery_warning.setWordWrap(True)
+        self.delivery_warning.hide()
+        self.main.addWidget(self.delivery_warning)
         self.show_page(0)
+        if self.store.recover_restores():
+            self.status.setText(
+                "Nettoyage de restauration incomplet · vérifiez le coffre"
+            )
+        self.incident_writer = IncidentWriter(self.store.base)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(300)
         self.monitor = QTimer(self)
         self.monitor.timeout.connect(self.sample)
         self.monitor.start(3000)
+        post_local.init(self)
 
     def go_back(self):
         if not self.trail:
@@ -271,9 +332,13 @@ class App(QWidget):
         self.table_view = None
         self.sid = sid
         self.page = n
+        if n != 11:
+            self.incident_target = None
         for i, b in enumerate(self.links):
-            b.setChecked(i == n or (n == 8 and i == 1))
+            b.setChecked(i == n or (n == 8 and i == 1) or (n == 11 and i == 2))
         self.title.setText(PAGES[n][1] if n < 8 else f"Analyse nº {self.sid}")
+        if n == 11:
+            self.title.setText("Incidents de surveillance")
         if n in (9, 10):
             self.title.setText("Réseau TCP / UDP" if n == 9 else "Installations")
             self.links[3].setChecked(True)
@@ -298,6 +363,7 @@ class App(QWidget):
             self.results,
             self.network,
             self.installations,
+            self.incidents,
         ][n]()
 
     def refresh_health(self):
@@ -405,7 +471,7 @@ class App(QWidget):
         for name, val, sym, color in [
             ("Fichiers analysés", row[4] if row else 0, "file", BLUE),
             ("Alertes détectées", row[5] if row else 0, "alert", AMBER),
-            ("En quarantaine", count, "lock", MINT),
+            ("Copies au coffre", count, "lock", MINT),
         ]:
             f, c = card(True, 16)
             c.addWidget(glyph(sym, color, 27))
@@ -590,8 +656,10 @@ class App(QWidget):
                 STATS + "WHERE s.id=? GROUP BY s.id", (val,)
             ).fetchone()
             self.status.setText(
-                f"{row[3]}   /   {row[4]} analysés   •   {row[5]} alertes   •   {row[6]} ignorés"
+                f"{row[3]}   /   {row[4]} analysés   •   {row[5]} alertes   •   {row[6]} exclus • {row[7]} incomplets • {row[8]} anciens ignorés"
             )
+            if row[7]:
+                self.core.emit("scan", "warning")
             if kind != "Surveillance":
                 self.show_page(8, sid=val)
             elif self.page == 0:
@@ -604,16 +672,72 @@ class App(QWidget):
                     ).fetchall(),
                     kind,
                 )
-        if self.watch and not self.busy:
-            paths, flags = self.watch.drain()
+        self.drain_watch(take_files=not self.busy)
+
+        if self.incident_writer.changed.is_set():
+            self.incident_writer.changed.clear()
+            if self.incident_writer.error:
+                self.status.setText(self.incident_writer.error)
+            if self.page == 11:
+                query = self.search.text()
+                selected = self.table_view.selectedItems()
+                uid = selected[0].data(Qt.UserRole) if selected else None
+                self.show_page(11)
+                self.search.setText(query)
+                if uid is not None:
+                    for i in range(self.table_view.rowCount()):
+                        if self.table_view.item(i, 0).data(
+                            Qt.UserRole
+                        ) == uid and not self.table_view.isRowHidden(i):
+                            self.table_view.selectRow(i)
+                            break
+
+    def drain_watch(self, take_files=False):
+        if self.watch:
+            paths, flags = self.watch.drain(take_files=take_files and not self.busy)
             for flag, reason in zip(
                 flags,
                 [
-                    "Activité intense : 40 fichiers en 5 s",
-                    "File saturée : analyse manuelle conseillée",
+                    self.watch.pattern + " · activité à vérifier, cause inconnue",
+                    f"File saturée · {self.watch.last_dropped} événements non analysés · analyse manuelle conseillée",
                 ],
             ):
                 if flag:
+                    now = time.monotonic()
+                    categories = [
+                        name for name in ("Renommages", "Suppressions", "Écritures", "File saturée")
+                        if name in reason
+                    ]
+                    notify = self.notifications and any(
+                        now >= self.incident_notified.get(k, 0) for k in categories
+                    )
+                    action = "Surveillance · " + reason
+                    # The UI is the sole producer here. D5 returns a boolean.
+                    # Exclude existing pending IDs even if a transfer commits during submit.
+                    marker = None
+                    if notify:
+                        try:
+                            known = {row[0] for row in self.incident_writer.snapshot()}
+                            marker = self.db.execute("SELECT coalesce(max(rowid),0) FROM audit").fetchone()[0]
+                        except sqlite3.Error:
+                            marker = None
+                    if not self.incident_writer.submit(action):
+                        reason += f" · {self.incident_writer.last_refusal} · refus nº {self.incident_writer.refused}"
+                    elif notify:
+                        uid = None
+                        if marker is not None:
+                            try:
+                                candidates = {i for i, _, text in self.incident_writer.snapshot() if text == action}
+                                candidates.update(row[0] for row in self.db.execute(
+                                    "SELECT i.id FROM incident_ids i JOIN audit a ON a.rowid=i.entry "
+                                    "WHERE a.rowid>? AND a.action=?", (marker, action)
+                                ))
+                                candidates.difference_update(known)
+                                if len(candidates) == 1:
+                                    uid = candidates.pop()
+                            except sqlite3.Error:
+                                uid = None
+                        self._notify_incident(uid, reason, categories, now)
                     self.notice(
                         reason, "overflow" if reason.startswith("File") else "burst"
                     )
@@ -652,6 +776,44 @@ class App(QWidget):
             self.core.emit("process")
         self.processes = set(processes)
 
+    def _notify_incident(self, uid, reason, categories, now):
+        queued = False
+        uncertain = False
+        if uid is not None:
+            try:
+                if getattr(sys, "frozen", False) and sys.platform == "win32":
+                    queued = desktop_toast.issue(self, uid) is None
+                elif self.tray.isVisible() and QSystemTrayIcon.supportsMessages():
+                    self.notification_page = 11
+                    result = self.tray.showMessage(
+                        "CyberShield · Surveillance", "Un incident est à consulter dans CyberShield.", QSystemTrayIcon.Warning,
+                        9000, incident_id=uid
+                    )
+                    queued = result is None or result is True
+                    uncertain = not queued and result is not False
+            except (RuntimeError, OSError):
+                queued = False
+        # An ambiguous submission might still display. Throttle without claiming delivery.
+        if queued or uncertain:
+            self.incident_notified.update({k: now + 15 for k in categories})
+        if queued:
+            self.delivery_warning.hide()
+        else:
+            text = (
+                "Notifications Windows indisponibles. "
+                "Incident enregistré dans CyberShield. Consultez le centre des incidents."
+            )
+            if self.delivery_warning.text() != text:
+                self.delivery_warning.setText(text)
+            self.delivery_warning.show()
+
+    def open_notification(self, uid=None):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        self.incident_target = uid
+        self.show_page(11 if uid is not None else self.notification_page)
+
     def open_alerts(self):
         self.showNormal()
         self.raise_()
@@ -661,7 +823,7 @@ class App(QWidget):
     def notify_result(self, rows, origin):
         if not rows:
             return
-        score, path, reason = rows[0]
+        score, path, reason = rows[0][:3]
         if score <= 0:
             return
         self.core.emit("alert", "warning")
@@ -676,6 +838,7 @@ class App(QWidget):
             and self.tray.isVisible()
             and QSystemTrayIcon.supportsMessages()
         ):
+            self.notification_page = 2
             self.tray.showMessage(
                 "CyberShield · " + level, message, QSystemTrayIcon.Warning, 9000
             )
@@ -829,7 +992,7 @@ class App(QWidget):
 
     def install_stats(self):
         self.install_label.setText(
-            f"{self.install_state}   ·   {self.processed} analysés   ·   {self.detected} alertes   ·   {self.skipped} ignorés"
+            f"{self.install_state}   ·   {self.processed} analysés   ·   {self.detected} alertes   ·   {self.skipped} exclus · {self.partial_count} incomplets"
         )
         self.roots_label.setText(
             ("Dossiers · " + "  /  ".join(self.tracked))
@@ -847,6 +1010,8 @@ class App(QWidget):
             self.core.emit("config", "error")
             return
         self.notifications = self.core.notifications
+        if not self.notifications:
+            self.delivery_warning.hide()
         self.core.emit("config")
         self.show_page(10)
 
@@ -860,7 +1025,7 @@ class App(QWidget):
                 or Path.home() / "Downloads"
             )
             self.tracked = []
-            self.processed = self.skipped = self.detected = 0
+            self.processed = self.skipped = self.detected = self.partial_count = 0
             self.install_failed = self.install_ready = False
             self.install_state = "Démarrage"
             self.installer = activity.InstallationMonitor(
@@ -897,9 +1062,28 @@ class App(QWidget):
                 QApplication.alert(self)
             elif kind == "batch":
                 _, rows = val
-                self.processed += sum(r[0] >= 0 for r in rows)
+                statuses = [
+                    r[3] if len(r) > 3 else ("error" if r[0] < 0 else None)
+                    for r in rows
+                ]
+                self.processed += statuses.count(None)
                 self.detected += sum(r[0] > 0 for r in rows)
-                self.skipped += sum(r[0] < 0 for r in rows)
+                self.skipped += statuses.count("excluded")
+                partial = statuses.count("partial") + statuses.count("error")
+                self.partial_count += partial
+                if partial:
+                    message = f"Installations · {partial} contrôles incomplets"
+                    self.core.emit("scan", "warning")
+                    self.status.setText(message)
+                    if (
+                        self.notifications
+                        and self.tray.isVisible()
+                        and QSystemTrayIcon.supportsMessages()
+                    ):
+                        self.notification_page = 10
+                        self.tray.showMessage(
+                            "CyberShield", message, QSystemTrayIcon.Warning, 9000
+                        )
                 self.notify_result(rows, "Installation / processus")
             elif kind == "end":
                 self.installer = None
@@ -917,7 +1101,7 @@ class App(QWidget):
             ("Analyser les logiciels", self.scan_apps),
         )
         folder = (
-            str(self.watch.folder)
+            f"{len(self.folder_list)} dossier(s) · {self.watch.folder}"
             if self.watch
             else "Choisissez un dossier à surveiller pendant cette session."
         )
@@ -925,8 +1109,8 @@ class App(QWidget):
             "Surveillance des fichiers",
             folder,
             "pulse",
-            "Arrêter" if self.watch else "Activer",
-            self.toggle,
+            "Gérer les dossiers",
+            lambda: post_local.manage(self),
         )
         self.tile(
             "Activité des processus",
@@ -943,7 +1127,7 @@ class App(QWidget):
             lambda: self.show_page(2),
         )
         self.layout_body.addWidget(
-            label("La surveillance s’arrête à la fermeture de CyberShield.", 13, AMBER)
+            label("Surveillance pendant la session · reprise automatique au lancement si activée.", 13, AMBER)
         )
         self.layout_body.addStretch()
 
@@ -951,27 +1135,6 @@ class App(QWidget):
         if self.watch:
             self.watch.close()
             self.watch = None
-            self.notice("Surveillance arrêtée")
-        else:
-            folder = QFileDialog.getExistingDirectory(self, "Dossier à surveiller")
-            if not folder:
-                return
-            try:
-                regular(Path(folder))
-                self.watch = protection.Watch(folder, self.store.base)
-            except (OSError, ValueError, RuntimeError):
-                self.watch_failed = True
-                self.refresh_health()
-                self.status.setText("Impossible de surveiller ce dossier")
-                return
-            self.watch_failed = False
-            self.processes = set()
-            self.volumes = None
-            self.notice(
-                "Surveillance activée"
-                if self.watch.observer.is_alive()
-                else "Surveillance indisponible"
-            )
         self.show_page(self.page)
 
     def actions(self, *items):
@@ -1041,6 +1204,7 @@ class App(QWidget):
 
     def history(self):
         self.actions(
+            ("Archives 0.5.1", lambda: post_local.archive(self)),
             ("Voir les résultats", self.open_scan),
             ("Actualiser", lambda: self.show_page(5)),
         )
@@ -1054,6 +1218,65 @@ class App(QWidget):
         sid = self.selected()
         if sid:
             self.show_page(8, sid=sid)
+
+    def incident_rows(self):
+        pending = self.incident_writer.snapshot()
+        saved = self.db.execute(
+            "SELECT coalesce(i.id,a.rowid),a.at,a.action FROM audit a "
+            "LEFT JOIN incident_ids i ON a.rowid=i.entry "
+            "WHERE a.action LIKE 'Surveillance · %' ORDER BY a.rowid DESC LIMIT 500"
+        ).fetchall()
+        known = {row[0] for row in saved}
+        waiting = [
+            (uid, at, action + " · en attente")
+            for uid, at, action in reversed(pending)
+            if uid not in known
+        ]
+        rows = (waiting + saved)[:500]
+        uid = self.incident_target
+        if uid is not None and not any(row[0] == uid for row in rows):
+            target = next((row for row in waiting if row[0] == uid), None)
+            if target is None:
+                target = self.db.execute(
+                    "SELECT i.id,a.at,a.action FROM incident_ids i JOIN audit a ON a.rowid=i.entry "
+                    "WHERE i.id=? AND a.action LIKE 'Surveillance · %'", (uid,)
+                ).fetchone()
+            if target is not None:
+                rows = [target, *rows[:499]]
+        return rows
+
+    def incidents(self):
+        self.actions(
+            ("Archives 0.5.1", lambda: post_local.archive(self)),
+            ("Retour aux alertes", self.go_back),
+            ("Actualiser", lambda: self.show_page(11)),
+        )
+        self.table(
+            ["Date UTC", "Événement de surveillance"],
+            self.incident_rows(),
+        )
+
+        if self.incident_target is not None:
+            view = self.table_view
+            uid = self.incident_target
+            from shiboken6 import isValid
+
+            def select_target(*_):
+                if not isValid(view) or self.table_view is not view or self.incident_target != uid:
+                    return
+                for index in range(view.rowCount()):
+                    item = view.item(index, 0)
+                    if item and item.data(Qt.UserRole) == uid:
+                        view.selectRow(index)
+                        view.scrollToItem(item)
+                        view.setFocus()
+                        self.status.setText("Incident de la notification sélectionné")
+                        return
+                view.clearSelection()
+                self.status.setText("Incident introuvable. Il a pu être supprimé ou reste à charger.")
+            view.model().dataChanged.connect(select_target)
+            view.model().modelReset.connect(select_target)
+            select_target()
 
     def results(self):
         sql = "SELECT rowid,score,path,reason,sha FROM results "
@@ -1071,15 +1294,18 @@ class App(QWidget):
                 ]
             )
             rows = self.db.execute(
-                sql + "WHERE scan=? ORDER BY score DESC LIMIT 2000", (self.sid,)
+                sql + "WHERE scan=? ORDER BY CASE WHEN score>0 THEN score "
+                "WHEN EXISTS(SELECT 1 FROM result_status t WHERE t.scan=results.scan AND t.entry=results.rowid AND t.status IN ('partial','error')) THEN 0.5 ELSE score END DESC LIMIT 2000",
+                (self.sid,),
             )
         else:
             acts.append(("Actualiser", lambda: self.show_page(2)))
+            acts.append(("Incidents", lambda: self.show_page(11)))
             rows = self.db.execute(sql + "WHERE score>0 ORDER BY rowid DESC LIMIT 2000")
         self.actions(*acts)
         self.layout_body.addWidget(
             label(
-                "Résultats historiques • −1 signifie ignoré. Un score nul ne garantit pas l’innocuité.",
+                "−1 signifie ignoré ou incomplet. Un score nul ne garantit pas l’innocuité.",
                 13,
                 MUTED,
             )
@@ -1122,7 +1348,13 @@ class App(QWidget):
         if self.confirm(
             f"Retirer l’original après copie chiffrée ?\n{row[0]}\n{row[2]}"
         ):
-            self.store.isolate(*row[:3])
+            try:
+                self.store.isolate(*row[:3])
+            except (ValueError, OSError, InvalidToken, sqlite3.Error):
+                self.status.setText(
+                    "Isolation non confirmée · vérifiez l’original et la quarantaine"
+                )
+                return
             self.show_page(4)
 
     def confirm(self, text):
@@ -1143,8 +1375,9 @@ class App(QWidget):
             ("Supprimer définitivement", lambda: self.release(False)),
         )
         self.table(
-            ["Motif", "Chemin d’origine", "SHA-256"],
-            self.db.execute("SELECT id,reason,path,sha FROM vault LIMIT 2000"),
+            ["État", "Motif", "Chemin d’origine", "SHA-256"],
+            self.store.vault_rows(),
+            stretch=2,
         )
 
     def release(self, restore):
@@ -1158,7 +1391,14 @@ class App(QWidget):
                 else "Supprimer définitivement la copie ?"
             )
         ):
-            self.store.release(uid, restore)
+            try:
+                self.store.release(uid, restore)
+            except (ValueError, OSError, InvalidToken, sqlite3.Error):
+                self.show_page(4)
+                self.status.setText(
+                    "Opération non confirmée · vérifiez la destination et la quarantaine"
+                )
+                return
             self.show_page(4)
 
     def core_events(self):
@@ -1273,6 +1513,10 @@ class App(QWidget):
             self.status.setText("Rapport enregistré sans les chemins privés.")
 
     def closeEvent(self, event):
+        if self.toast_jobs:
+            event.ignore()
+            QTimer.singleShot(300, self.close)
+            return
         if self.installer:
             self.installer.stop_event.set()
             if self.installer.is_alive():
@@ -1281,25 +1525,40 @@ class App(QWidget):
                 return
         if self.watch:
             self.watch.close()
+            self.drain_watch()
             self.watch = None
         if self.busy:
             self.stop.set()
             event.ignore()
             QTimer.singleShot(400, self.close)
             return
+        if not self.incident_writer.close():
+            self.status.setText("Fermeture différée · incidents en attente")
+            event.ignore()
+            return
         self.timer.stop()
         self.monitor.stop()
+        for uid in list(self.tray.senders):
+            self.tray.retire(uid)
         self.tray.hide()
         self.db.close()
         event.accept()
 
 
-if __name__ == "__main__":
-    if sys.argv[1:] == ["--check-openai"]:
-        from assistant_ai import check_connection
+def activate_incident(window, args):
+    """Cold-start boundary. Only accept one opaque incident identifier."""
+    import re
 
-        check_connection()
-        sys.exit(0)
+    if len(args) != 2 or args[0] != "--incident":
+        return False
+    if not re.fullmatch(r"[a-f0-9]{32}", args[1]):
+        window.status.setText("Référence de notification invalide.")
+        return False
+    window.open_notification(args[1])
+    return True
+
+
+if __name__ == "__main__":
     if sys.argv[1:] == ["--test-local-models"]:
         offline.session("temporal.onnx")
         from webguard import analyse
@@ -1316,19 +1575,28 @@ if __name__ == "__main__":
         QMessageBox.warning(None, "CyberShield", str(value) or kind.__name__)
 
     sys.excepthook = error
-    base = Path.home() / ".cybershield"
+    frozen_win = getattr(sys, "frozen", False) and sys.platform == "win32"
+    base, toast_id = desktop_toast.resolve(sys.argv[1:]) if frozen_win else (Path.home() / ".cybershield", None)
     base.mkdir(exist_ok=True, mode=0o700)
     lock = QLockFile(str(base / "application.lock"))
     lock.setStaleLockTime(0)
     if not lock.tryLock(0):
+        if toast_id:
+            desktop_toast.forward(base, toast_id)
+            sys.exit(0)
         QMessageBox.information(None, "CyberShield", "Une instance est déjà ouverte.")
         sys.exit(0)
     win = App(base)
     win.show()
+    if frozen_win:
+        desktop_toast.listen(win, toast_id, sys.argv[1:])
+    activate_incident(win, sys.argv[1:])
     if sys.argv[1:] == ["--url-guard"]:
         win.urls.tabs.setCurrentIndex(2)
         win.urls.open()
     if sys.argv[1:] == ["--local-advice"]:
         win.assistant.open_mode(2)
         win.assistant.show_local()
-    sys.exit(qt.exec())
+    result = qt.exec()
+    desktop_toast.lablog(base,"closed")
+    sys.exit(result)

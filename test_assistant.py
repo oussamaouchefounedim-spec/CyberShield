@@ -1,171 +1,118 @@
-import json
-import os
-import tempfile
-import threading
+"""Regression tests for the free, fully local CyberShield assistant."""
+
 import time
 import unittest
-from unittest.mock import patch
-from pathlib import Path
-from app import App, QApplication
-from assistant_ai import request, context, check_connection, network_error
-import socket
-import ssl
+from unittest.mock import Mock, patch
 
-FAKE = "sk-" + "x" * 30
+from PySide6.QtWidgets import QApplication, QWidget
+
+from assistant_ai import Assistant, context, local_advice
+from topics import TOPICS
 
 
 class AssistantTests(unittest.TestCase):
-    @patch("assistant_ai.http.client.HTTPSConnection")
-    def test_limit_reasons(self, connect):
-        response = connect.return_value.getresponse.return_value
-        response.status = 429
-        response.getheader.return_value = "15"
-        for code, expected in [
-            ("rate_limit_exceeded", "15 s"),
-            ("credit_balance_exhausted", "Crédits"),
-            ("insufficient_quota", "Quota API"),
-            ("other", "pas précisé"),
-        ]:
-            response.read.return_value = json.dumps(
-                {"error": {"code": code, "message": FAKE}}
-            ).encode()
-            with self.assertRaisesRegex(ValueError, expected) as exc:
-                request(FAKE, "Question")
-            self.assertNotIn(FAKE, str(exc.exception))
+    @classmethod
+    def setUpClass(cls):
+        cls.qt = QApplication.instance() or QApplication([])
 
-    @patch("assistant_ai.request", side_effect=ValueError("HTTP 429"))
-    def test_local_and_fallback(self, api):
-        qt = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as d:
-            w = App(Path(d) / "store")
-            try:
-                stop = threading.Event()
-                stop.set()
-                sid = w.store.scan(Path(d), stop)
-                a = w.assistant
-                a.open_mode(2, sid)
-                a.local.click()
-                api.assert_not_called()
-                self.assertIn("Relancez", a.answer.toPlainText())
-                a.secret.setText(FAKE)
-                a.submit.click()
-                deadline = time.monotonic() + 3
-                while a.pending and time.monotonic() < deadline:
-                    qt.processEvents()
-                    time.sleep(0.01)
-                self.assertIn("HTTP 429", a.answer.toPlainText())
-                self.assertIn("Conseils locaux", a.answer.toPlainText())
-                api.assert_called_once()
-            finally:
-                w.close()
-                qt.processEvents()
+    def setUp(self):
+        # Deterministic read-only fixture. Never open a profile or create a database.
+        self.db = Mock()
 
-    @patch("assistant_ai.http.client.HTTPSConnection")
-    def test_connection_without_credentials(self, connect):
-        conn = connect.return_value
-        conn.getresponse.return_value.status = 401
-        self.assertIn("joignable", check_connection())
-        conn.request.assert_called_once_with(
-            "POST", "/v1/responses", b"{}", {"Content-Type": "application/json"}
-        )
-        conn.getresponse.return_value.status = 503
-        with self.assertRaisesRegex(ValueError, "503"):
-            check_connection()
-        conn.request.side_effect = TimeoutError()
-        with self.assertRaises(TimeoutError):
-            check_connection()
-        self.assertEqual(conn.close.call_count, 3)
+        def query(sql, params):
+            if "SELECT score,reason" in sql:
+                row = (70, "YARA · test") if params == (10,) else None
+            elif "SELECT state" in sql:
+                row = ("Terminée",)
+            elif "SELECT count" in sql:
+                row = (1, 0, 1, 0, 0)
+            elif "SELECT reason" in sql:
+                return [("YARA · test", 1)]
+            elif "SELECT s.state" in sql:
+                row = ("Terminée", 0, 1)
+            else:
+                raise AssertionError(sql)
+            return Mock(fetchone=lambda: row)
 
-    def test_network_messages(self):
-        for error, label in [
-            (socket.gaierror, "DNS"),
-            (ssl.SSLCertVerificationError, "Certificat"),
-            (TimeoutError, "Délai"),
-            (ConnectionResetError, "interrompue"),
-            (RuntimeError, "interne"),
-        ]:
-            message = network_error(error(FAKE))
-            self.assertIn(label, message)
-            self.assertNotIn(FAKE, message)
+        self.db.execute.side_effect = query
+        self.parent = QWidget()
+        self.parent.db = self.db
+        guard = patch("socket.socket.connect", side_effect=AssertionError)
+        self.network = guard.start()
+        self.addCleanup(guard.stop)
+        self.addCleanup(self.network.assert_not_called)
+        self.assistant = Assistant(self.parent)
+        self.addCleanup(self.assistant.close)
+        self.addCleanup(self.parent.close)
 
-    @patch("assistant_ai.http.client.HTTPSConnection")
-    def test_api(self, connect):
-        conn = connect.return_value
-        response = conn.getresponse.return_value
-        response.status = 200
-        response.read.return_value = json.dumps(
-            {
-                "status": "completed",
-                "output": [
-                    {"type": "reasoning"},
-                    {
-                        "type": "message",
-                        "content": [{"type": "output_text", "text": "Réponse simulée"}],
-                    },
-                ],
-            }
-        ).encode()
-        self.assertEqual(request(FAKE, "Question"), "Réponse simulée")
-        connect.assert_called_once_with("api.openai.com", timeout=120)
-        method, path, body, headers = conn.request.call_args.args
-        self.assertEqual((method, path), ("POST", "/v1/responses"))
-        self.assertFalse(json.loads(body)["store"])
-        self.assertNotIn(FAKE, body.decode())
-        self.assertEqual(headers["Authorization"], "Bearer " + FAKE)
-        for status in (401, 403, 429, 500, 302):
-            response.status = status
-            with self.assertRaises(ValueError) as err:
-                request(FAKE, "Question")
-            self.assertNotIn(FAKE, str(err.exception))
-        with self.assertRaises(ValueError):
-            request(FAKE, "Question " + FAKE)
-        self.assertEqual(connect.call_count, 6)
+    def wait_for_task(self, timeout=5):
+        deadline = time.monotonic() + timeout
+        while self.assistant.pending and time.monotonic() < deadline:
+            self.qt.processEvents()
+            time.sleep(0.01)
+        self.qt.processEvents()
+        self.assertFalse(self.assistant.pending, "The local assistant did not finish")
 
-    @patch("assistant_ai.request", return_value="Conseil simulé")
-    def test_four_modes(self, api):
-        qt = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d).resolve()
-            f = root / "confidentiel.txt"
-            f.write_bytes(b"CyberShield harmless test")
-            w = App(root / "store")
-            try:
-                sid = w.store.scan(f, threading.Event())
-                rowid, sha = w.db.execute("SELECT rowid,sha FROM results").fetchone()
-                w.db.execute(
-                    "UPDATE results SET reason='YARA · confidentiel' WHERE rowid=?",
-                    (rowid,),
-                )
-                a = w.assistant
-                a.secret.setText(FAKE)
-                a.remember.setChecked(os.name == "nt")
-                for mode in range(4):
-                    a.open_mode(mode, sid, rowid)
-                    if mode == 0:
-                        a.question.setPlainText("Comment comprendre une alerte ?")
-                    prompt = a.question.toPlainText()
-                    self.assertTrue(prompt)
-                    for data in (sha, str(root), "confidentiel", FAKE):
-                        self.assertNotIn(data, prompt)
-                    self.assertEqual(api.call_count, mode)
-                    a.submit.click()
-                    deadline = time.monotonic() + 3
-                    while a.pending and time.monotonic() < deadline:
-                        qt.processEvents()
-                        time.sleep(0.01)
-                    api.assert_called_with(FAKE, prompt)
-                    self.assertEqual(a.answer.toPlainText(), "Conseil simulé")
-                    a.reject()
-                    if os.name == "nt":
-                        self.assertNotIn(FAKE.encode(), a.secret_path.read_bytes())
-                        a.key = ""
-                a.forget()
-                self.assertFalse(a.secret_path.exists())
-                self.assertFalse(a.key)
-                with self.assertRaises(ValueError):
-                    context(w.db, 1, sid, None)
-                with self.assertRaises(ValueError):
-                    context(w.db, 3, None, None)
-            finally:
-                w.close()
-                qt.processEvents()
+    def test_context_requires_selected_alert_or_completed_scan(self):
+        with self.assertRaisesRegex(ValueError, "sélectionnez une ligne"):
+            context(self.db, 1, 1, None)
+        with self.assertRaisesRegex(ValueError, "Lancez une analyse"):
+            context(self.db, 3, None, None)
+        self.assertIn("Conseils généraux", context(self.db, 2, None, None))
+
+    def test_local_free_question_uses_only_local_classifier(self):
+        assistant = self.assistant
+        assistant.mode.setCurrentIndex(0)
+        assistant.question.setPlainText("Bonjour, que peux-tu faire ?")
+        with patch("assistant_ai.offline.classify", return_value="aide") as classify:
+            assistant.show_local()
+            self.wait_for_task()
+        classify.assert_called_once_with("Bonjour, que peux-tu faire ?")
+        self.assertEqual(assistant.answer.toPlainText(), TOPICS["aide"][1])
+        self.assertIn("Aucune connexion externe", assistant.info.text())
+
+    def test_explanation_advice_and_report_are_local(self):
+        assistant = self.assistant
+        for mode in (1, 2, 3):
+            assistant.open_mode(mode, 1, 10)
+            assistant.show_local()
+            self.wait_for_task()
+            answer = assistant.answer.toPlainText()
+            self.assertTrue(answer)
+            self.assertIn(
+                {
+                    1: "Indice local 70/100",
+                    2: "Conseils locaux",
+                    3: "Rapport CyberShield",
+                }[mode],
+                answer,
+            )
+        self.assertIn("Rapport CyberShield", assistant.answer.toPlainText())
+
+    def test_only_local_controls(self):
+        from PySide6.QtWidgets import QLineEdit
+
+        self.assertEqual(self.assistant.mode.count(), 4)
+        self.assertFalse(self.assistant.findChildren(QLineEdit))
+
+    def test_real_private_question(self):
+        self.assistant.question.setPlainText("Que signifie entropie élevée ?")
+        self.assistant.local.click()
+        self.wait_for_task(timeout=30)
+        self.assertIn("octets", self.assistant.answer.toPlainText())
+
+    def test_missing_model(self):
+        self.assistant.question.setPlainText("Besoin de conseils")
+        with patch("assistant_ai.offline.classify", side_effect=OSError):
+            self.assistant.show_local()
+            self.wait_for_task()
+        self.assertIn("indisponible", self.assistant.answer.toPlainText())
+
+    def test_local_advice_does_not_need_network(self):
+        answer = local_advice(self.db, 1)
+        self.assertIn("sans service distant", answer)
+        self.assertIn("antivirus système actif", answer)
+
+
+if __name__ == "__main__":
+    unittest.main()

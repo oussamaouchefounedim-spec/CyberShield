@@ -16,8 +16,7 @@ EXTRA = {
     "empreinte": "c'est quoi sha 256|calcul de hash|comparer deux empreintes|vérifier l'empreinte d'un fichier|longue suite de lettres et chiffres sha|signature par empreinte|définition du hachage|somme de contrôle|comment utiliser un hash|à quoi sert sha256",
     "surveillance": "activer la protection permanente|surveiller mes dossiers|vérifier les nouveaux fichiers automatiquement|pourquoi surveillance inactive|suivre en temps réel|observer les processus|surveillance après fermeture|activer le moniteur de fichiers|surveiller les modifications|surveillance en arrière plan",
     "export": "créer un pdf|sortir un rapport au format json|sauvegarder les résultats|enregistrer les conclusions dans un fichier|exporter mes analyses|imprimer le rapport|comment obtenir un pdf|télécharger le bilan|fichier de rapport|où sauvegarder le résultat",
-    "api": "crédits épuisés|problème avec ma clé|openai ne répond pas|limite de débit atteinte|erreur de connexion au serveur|ça ne marche pas avec openai|où saisir ma clé api|http 429|problème de quota|réponse en ligne vide",
-    "confidentialité": "la confidentialité de mes données|le logiciel envoie mes documents|ai je besoin de wifi|utilisable sans connexion|mes fichiers sont ils partagés|où vont mes données personnelles|le scan est il local|besoin de réseau|est ce privé|quelles informations sont transmises",
+    "confidentialité": "la confidentialité de mes données|le logiciel envoie mes documents|ai je besoin de wifi|utilisable sans connexion|mes fichiers sont ils partagés|où vont mes données personnelles|le scan est il local|besoin de réseau|est ce privé|quelles informations sont transmises|est ce gratuit|faut il un abonnement|est ce que l'assistant utilise une api payante",
     "modele": "comment marche l'intelligence artificielle|qu'est ce que minilm|détection par apprentissage automatique|modèle entraîné|c'est quoi lightgbm|limites du détecteur pe32|quel moteur ia|modèle de langage|comment fonctionne ton ia|ia et fichiers 64 bits",
     "aide": "coucou|bonsoir|hello|présente toi|tes fonctionnalités|comment utiliser cet assistant|donne des exemples de questions|que sais tu faire|tu es qui|besoin d'aide",
 }
@@ -35,7 +34,6 @@ TEST = {
     "empreinte": "sha-256 correspond à quoi au juste|cette longue chaîne de hachage me sert à quoi|où comparer le hash fourni par l'éditeur|deux documents avec la même empreinte",
     "surveillance": "est ce actif quand je quitte le programme|comment suivre tout changement dans mes téléchargements|je voudrais le contrôle en continu|comment mettre en route le suivi des dossiers",
     "export": "j'aimerais garder un pdf de mes résultats|est-il possible d'exporter la dernière analyse|comment conserver une copie du rapport|je veux les données du contrôle en JSON",
-    "api": "le serveur me dit que j'ai dépassé la limite|pourquoi j'ai un code 429|ma cle api est refusée par le service|aucune réponse d'openai dans la fenêtre",
     "confidentialité": "les informations restent sur ma machine|puis je couper internet et continuer|est ce que vous voyez mes dossiers|qui reçoit mes documents analysés",
     "modele": "quel algorithme sert à identifier les menaces|IA intégrée sur quelles architectures|comment le détecteur a t il appris|quelle technologie comprend mes questions",
     "aide": "tu peux te présenter rapidement|quelle est ta fonction|salut tu fais quoi|quelles questions puis je poser",

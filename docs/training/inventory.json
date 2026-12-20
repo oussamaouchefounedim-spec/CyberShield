@@ -1,0 +1,72 @@
+{
+  "models/language.onnx": {
+    "size": 118453870,
+    "sha256": "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f",
+    "local_creation": "2026-12-19"
+  },
+  "models/pe.onnx": {
+    "size": 721201,
+    "sha256": "6e1578a57e4c1b99cec9d50bed74e073b13fc09a8b2d84bcbcc1f67dc7ab5f65",
+    "local_creation": "2026-12-19"
+  },
+  "models/temporal.onnx": {
+    "size": 652670,
+    "sha256": "a5befd58deeeeacd1e78cb880a1d04b632571fb172fc6df171315a2a6f46fa3c",
+    "local_creation": "2026-12-19"
+  },
+  "models/tokenizer.json": {
+    "size": 9081518,
+    "sha256": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+    "local_creation": "2026-12-19"
+  },
+  "models/topics.json": {
+    "size": 1748544,
+    "sha256": "13678b826d4c58198f2c6fe83a173ab17711ac7e3b385bdc16d24bed0f63fb4c",
+    "local_creation": "2026-12-19"
+  },
+  "extension/domain.json": {
+    "size": 55576,
+    "sha256": "232d56d1bf5cb4d0a80e07cea58f48bcd718d1c0c62a258812f8fce2fa2e8722",
+    "local_creation": "2026-12-19"
+  },
+  "baseline/pe.onnx": {
+    "size": 76329,
+    "sha256": "505b31dc1aae051d460280e70a36b1c1745ec627efce04da94bd3755c4f27107",
+    "local_creation": "2026-12-19"
+  },
+  "baseline/topics.json": {
+    "size": 126842,
+    "sha256": "66ea1a4a3faecab50aef25b002cc01401c57ac6e01b73fb12619cddd0be502ae",
+    "local_creation": "2026-12-19"
+  },
+  "build/headers.csv": {
+    "size": 1041232,
+    "sha256": "3f63b88f9d9563394ece5c28bf90fffede46f241dac0d30e0228bb78febaff37",
+    "local_creation": "2026-12-19"
+  },
+  "build/large.csv.gz": {
+    "size": 11831806,
+    "sha256": "09899fffc8cbc864e31bdf13c08c2e762de4a760053875a0ae39e7f1fd90e62e",
+    "local_creation": "2026-12-19"
+  },
+  "build/urls.zip": {
+    "size": 15376007,
+    "sha256": "0a639fd03aea6308c5b1c10c92aa23c2ce1505447a9137271865cd0badc9a59a",
+    "local_creation": "2026-12-19"
+  },
+  "topics.py": {
+    "size": 5305,
+    "sha256": "6a24a95cc1b46cccd5760661a068dc8f6d19197828461fb6e80ea22185960bd9",
+    "local_creation": "2026-12-19"
+  },
+  "questions_fr.py": {
+    "size": 8831,
+    "sha256": "53ed56d2667e999555771ad800e6d50a7029e8dba9f36d20e97548c2450c6425",
+    "local_creation": "2026-12-19"
+  },
+  "audit_fr.py": {
+    "size": 2836,
+    "sha256": "b53f6177e4098b00d0dd284d6a10c0d1a358d6169ac7a90220b305c88b97d72b",
+    "local_creation": "2026-12-19"
+  }
+}
