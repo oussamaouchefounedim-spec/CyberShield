@@ -1,3 +1,11 @@
+# CyberShield Advanced 2.0
+
+[Console Windows](advanced2/) · [Fonctions et limites](advanced2/FONCTIONNALITES_IMPLEMENTEES.md) · [Architecture](advanced2/ARCHITECTURE_V2.md)
+
+Le code original de CyberShield est distribué sous [GNU GPL version 3 uniquement](LICENSE). Les modèles, données et composants tiers gardent leurs propres licences. Consulter les [mentions des modèles](advanced2/models/NOTICE.txt) et de [l'extension](advanced2/extension/NOTICE.txt).
+
+La version 2.0 est expérimentale. Le reste de cette page décrit la version classique.
+
 # CyberShield · 0.5 expérimental
 
 ## Activité locale

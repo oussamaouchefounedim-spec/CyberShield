@@ -1,0 +1,13 @@
+Runtime requirements.txt + Playwright (tests)
+cryptography 51.0.1
+reportlab 5.1.3
+PySide6-Essentials 6.12.1
+watchdog 7.1.1
+psutil 7.2.2
+yara-python 4.5.4
+onnxruntime 1.32.0
+numpy 2.5.5
+tokenizers 0.21.4
+pywin32 312
+pefile 2024.8.26
+playwright 1.66.1

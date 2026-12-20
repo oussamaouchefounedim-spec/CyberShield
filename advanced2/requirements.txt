@@ -1,0 +1,11 @@
+cryptography>=43
+reportlab>=4
+PySide6-Essentials>=6.8
+watchdog>=6
+psutil>=6
+yara-python>=4.5
+onnxruntime>=1.20
+numpy>=2
+tokenizers==0.21.4
+pywin32>=306; sys_platform == "win32"
+pefile==2024.8.26

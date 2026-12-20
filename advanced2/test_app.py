@@ -1,0 +1,179 @@
+import unittest
+import tempfile
+import threading
+import time
+from unittest.mock import patch
+from cryptography.fernet import InvalidToken
+from engine import Store, Path, TEST, inspect
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        # macOS temp paths may start with /var, a symlink the scanner rejects.
+        self.root = Path(tmp.name).resolve()
+        self.s = Store(self.root / "db")
+        self.addCleanup(self.s.db.close)
+        self.file = self.root / "example.txt"
+        self.data = b"CyberShield harmless test"
+        self.file.write_bytes(self.data)
+
+    def test_scan(self):
+        self.s.scan(self.root, threading.Event())
+        self.assertEqual(
+            sorted(self.s.db.execute("SELECT score FROM results")), [(-1,), (100,)]
+        )
+
+    def test_cancel(self):
+        stop = threading.Event()
+        stop.set()
+        self.s.scan(self.root, stop)
+        self.assertEqual(
+            self.s.db.execute("SELECT state FROM scans").fetchone()[0], "Annulée"
+        )
+
+    def test_rules(self):
+        p = self.root / "doc.pdf.exe"
+        p.touch()
+        self.assertEqual(inspect(p, {})[1], 60)
+        self.assertEqual(inspect(self.file, {})[1], 0)
+
+    def test_changed(self):
+        self.file.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            self.s.isolate(self.file, TEST, "test")
+        self.assertTrue(self.file.exists())
+
+    def isolate(self):
+        self.s.isolate(self.file, TEST, "test")
+        self.assertFalse(self.file.exists())
+        return self.s.db.execute("SELECT id FROM vault").fetchone()[0]
+
+    def test_restore(self):
+        uid = self.isolate()
+        self.file.touch()
+        with self.assertRaises(FileExistsError):
+            self.s.release(uid, True)
+        self.file.unlink()
+        self.s.release(uid, True)
+        self.assertEqual(self.file.read_bytes(), self.data)
+
+    def test_integrity(self):
+        uid = self.isolate()
+        self.s.db.execute("UPDATE vault SET payload=?", (b"tampered",))
+        with self.assertRaises(InvalidToken):
+            self.s.release(uid, True)
+        self.s.release(uid, False)
+        self.assertFalse(self.file.exists())
+
+    def test_interface(self):
+        from app import App, QApplication
+
+        qt = QApplication.instance() or QApplication([])
+        a = App(self.root / "gui")
+        self.addCleanup(lambda: (a.close(), qt.processEvents()))
+        for i in range(8):
+            a.show_page(i)
+        a.start(self.file)
+        deadline = time.monotonic() + 10
+        while a.busy and time.monotonic() < deadline:
+            qt.processEvents()
+            time.sleep(0.01)
+        self.assertEqual(a.page, 8)
+        self.assertEqual(a.table_view.item(0, 0).text(), "100")
+        for ext in ["pdf", "json"]:
+            dest = self.root / ("report." + ext)
+            with patch("app.QFileDialog.getSaveFileName", return_value=(str(dest), "")):
+                a.export(ext)
+            self.assertGreater(dest.stat().st_size, 100)
+            self.assertNotIn(str(self.root).encode(), dest.read_bytes())
+        with patch.object(a, "confirm", return_value=True):
+            a.table_view.selectRow(0)
+            a.isolate()
+            self.assertFalse(self.file.exists())
+            a.table_view.selectRow(0)
+            a.release(True)
+            self.assertEqual(self.file.read_bytes(), self.data)
+
+    def test_back_navigation(self):
+        from app import App, QApplication
+
+        qt = QApplication.instance() or QApplication([])
+        a = App(self.root / "navigation")
+        self.addCleanup(lambda: (a.close(), qt.processEvents()))
+        first = a.store.scan(self.file, threading.Event())
+        second = a.store.scan(self.file, threading.Event())
+        self.assertTrue(a.back.isHidden())
+        a.links[5].click()
+        a.show_page(5)
+        a.search.setText(self.file.name)
+        a.table_view.selectRow(1)
+        a.open_scan()
+        self.assertEqual(a.sid, first)
+        a.show_page(8, sid=second)
+        a.back.click()
+        self.assertEqual(a.sid, first)
+        a.back.click()
+        self.assertEqual(a.page, 5)
+        self.assertEqual(a.search.text(), self.file.name)
+        self.assertEqual(a.selected(), first)
+        a.back.click()
+        self.assertEqual(a.page, 0)
+        self.assertTrue(a.back.isHidden())
+
+    def test_yara(self):
+        import protection
+
+        self.file.write_bytes(b"CYBERSHIELD-YARA-DEMO-2026")
+        self.assertEqual(inspect(self.file, {}, protection.Pack())[1], 85)
+
+    def test_exclusion(self):
+        self.s.db.execute("INSERT INTO exclusions VALUES (?)", (str(self.root),))
+        self.s.scan(self.file, threading.Event())
+        self.assertEqual(
+            self.s.db.execute("SELECT score FROM results").fetchone()[0], -1
+        )
+
+    def test_signed_pack(self):
+        import protection, json, base64
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.exceptions import InvalidSignature
+
+        sk = Ed25519PrivateKey.generate()
+        pk = sk.public_key().public_bytes_raw()
+
+        def encode(data):
+            return base64.b64encode(data).decode()
+
+        def pack(v):
+            data = json.dumps(dict(schema=1, version=v, hashes=TEST)).encode()
+            return json.dumps(
+                dict(payload=encode(data), signature=encode(sk.sign(data)))
+            ).encode()
+
+        with self.assertRaises(InvalidSignature):
+            protection.install(
+                self.s.db,
+                pack(1),
+                Ed25519PrivateKey.generate().public_key().public_bytes_raw(),
+            )
+        for v in (1, 2):
+            protection.install(self.s.db, pack(v), pk)
+        with self.assertRaises(ValueError):
+            protection.install(self.s.db, pack(1), pk)
+        protection.rollback(self.s.db)
+        self.assertEqual(protection.current(self.s.db).version, 1)
+
+    def test_monitor(self):
+        import protection
+
+        w = protection.Watch(self.root, self.s.base)
+        self.addCleanup(w.close)
+        self.file.write_bytes(b"modified")
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            if self.file in w.drain()[0]:
+                return
+            time.sleep(0.1)
+        self.fail("Aucun événement")
