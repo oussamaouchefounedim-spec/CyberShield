@@ -1,0 +1,7 @@
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi" xmlns:bal="http://schemas.microsoft.com/wix/BalExtension">
+<Bundle Name="CyberShield 4 Preview24Fix25" Version="4.0.24.0" Manufacturer="CyberShield" UpgradeCode="69e4cfcc-82bf-49ab-a6a1-5861f24a0522">
+<BootstrapperApplicationRef Id="WixStandardBootstrapperApplication.HyperlinkLicense">
+<bal:WixStandardBootstrapperApplication LicenseUrl="https://www.gnu.org/licenses/gpl-3.0.html" SuppressOptionsUI="yes"/>
+</BootstrapperApplicationRef>
+<Chain><MsiPackage SourceFile="../packages/CyberShield.msi" DisplayInternalUI="no" Vital="yes" Visible="yes"/></Chain>
+</Bundle></Wix>

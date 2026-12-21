@@ -1,0 +1,19 @@
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<title>CyberShield</title><link rel="stylesheet" href="style.css">
+<body><main><header><span>◈</span> CyberShield<small>LOCAL</small></header>
+<p id="app">Vérification de la liaison…</p>
+<button id="setup" class="secondary">Configuration et diagnostic</button>
+<section><label><input id="auto" type="checkbox" disabled> Analyse automatique</label>
+<p class="muted">Les navigations principales HTTP(S) GET sont contrôlées avant chargement. Si l’adresse change sans rechargement, un « ! » sur l’icône signale un indice après le changement.</p>
+<div id="notice" role="status"></div></section>
+<button id="current">Analyser le site ouvert</button>
+<div aria-live="polite"><small id="source"></small><h1 id="state">Adresse de l’onglet</h1><div id="host"></div><ul id="flags"></ul></div>
+<form><input aria-label="Adresse à examiner" type="text" maxlength="8192" autocomplete="off" spellcheck="false" placeholder="Coller un lien sans l’ouvrir"><button>Analyser le lien</button></form>
+<button class="secondary" id="mail">Analyser l’e-mail ouvert</button>
+<div id="message" aria-live="polite"></div>
+<p class="muted">Gmail ou Outlook Web. Dans une conversation, sélectionnez quelques mots dans le message à analyser avant de cliquer sur l’icône. Le message entier est analysé localement, sans les pièces jointes.</p>
+<details id="manual"><summary>Analyser du texte collé</summary>
+<textarea id="paste" rows="5" spellcheck="false" autocomplete="off" aria-label="Texte du message" placeholder="Collez le texte du message sans mot de passe ni code privé"></textarea>
+<button id="review">Analyser le texte localement</button>
+<button id="clear" class="secondary">Effacer</button></details></main>
+<script src="guard.js"></script><script src="mail.js"></script><script src="controls.js"></script><script src="popup.js"></script></body></html>

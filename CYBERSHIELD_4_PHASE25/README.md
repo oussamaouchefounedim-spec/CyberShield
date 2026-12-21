@@ -1,0 +1,3 @@
+﻿# CyberShield 4.0.24 — Phase 25
+Préversion de laboratoire uniquement. Depuis app, utiliser python desktop.py dans un profil de test isolé. Tests ciblés avec python tests23.py et python tests24.py.
+Ce dépôt contient les sources. Copier depuis la livraison locale vérifiée le modèle app/legacy/models/language.onnx (SHA-256 98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f) avant exécution. Voir la notice du modèle. Les installateurs, les journaux de validation et les preuves citées dans les rapports restent dans l’archive locale de phase 25. Aucune qualification pour la production.

@@ -1,0 +1,19 @@
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CyberShield · Configuration</title><link rel="stylesheet" href="style.css">
+<body class="gate"><main>
+<header><img src="shield32.png" alt=""> CyberShield <small>4.0.24</small></header>
+<h1>Configurer la protection web</h1>
+<p>Épinglez CyberShield depuis le menu des extensions. La vérification manuelle reste disponible même sans l’application locale.</p>
+<section><label><input id="auto" type="checkbox" disabled> Analyse automatique</label>
+<p>Autorisez les sites HTTP et HTTPS pour contrôler les navigations principales GET. Si une page modifie son adresse sans recharger, le badge « ! » indique un risque potentiel après le changement. Les connexions existantes ne sont pas bloquées.</p>
+<p>Décochez pour arrêter. Dans l’icône CyberShield, cliquez sur « Analyser le site ouvert » ou collez une adresse dans « Analyser le lien » sans la visiter.</p>
+<strong id="notice" role="status"></strong></section>
+<h2>Diagnostic</h2>
+<p id="rights"></p><p id="model"></p><p id="app"></p>
+<button id="retry" class="secondary">Actualiser le diagnostic</button>
+<button id="test" disabled>Tester une alerte locale</button>
+<p class="muted">Le test ouvre une adresse fictive en .invalid dans la page de contrôle locale. Choisissez « Quitter le site ». Ce test vérifie l’affichage et le modèle, sans contacter de site.</p>
+<details><summary>Connexion locale</summary><p>Le connecteur CyberShieldLink nécessite un enregistrement séparé. Consultez le guide de la préversion, puis actualisez le diagnostic.</p></details>
+<details><summary>Analyser un e-mail</summary><p>Dans une conversation, sélectionnez quelques mots dans le message à examiner dans Gmail ou Outlook Web. Cliquez sur l’icône de CyberShield puis sur « Analyser l’e-mail ouvert ». Les pièces jointes sont exclues.</p></details>
+</main><script src="guard.js"></script><script src="controls.js"></script></body></html>

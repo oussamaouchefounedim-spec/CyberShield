@@ -1,0 +1,341 @@
+{
+ "langs": [
+  "Français",
+  "English",
+  "العربية",
+  "Español"
+ ],
+ "dark": [
+  "#0b1425",
+  "#14233a",
+  "#eaf2ff",
+  "#a7bbd5",
+  "#55e6c1"
+ ],
+ "light": [
+  "#edf3fa",
+  "#ffffff",
+  "#11243c",
+  "#47607d",
+  "#087563"
+ ],
+ "marker": "CYBERSHIELD-HARMLESS-TEST-3",
+ "max": [
+  "Fichiers jusqu’à 64 Mio",
+  "Files up to 64 MiB",
+  "ملفات حتى 64 ميبي بايت",
+  "Archivos de hasta 64 MiB"
+ ],
+ "home": [
+  "Accueil",
+  "Overview",
+  "الرئيسية",
+  "Inicio"
+ ],
+ "scan": [
+  "Analyser",
+  "Scan",
+  "فحص",
+  "Analizar"
+ ],
+ "events": [
+  "Historique",
+  "History",
+  "السجل",
+  "Historial"
+ ],
+ "system": [
+  "Système",
+  "System",
+  "النظام",
+  "Sistema"
+ ],
+ "settings": [
+  "Paramètres",
+  "Settings",
+  "الإعدادات",
+  "Ajustes"
+ ],
+ "local": [
+  "Analyse locale",
+  "Local analysis",
+  "فحص محلي",
+  "Análisis local"
+ ],
+ "file": [
+  "Choisir un fichier",
+  "Choose a file",
+  "اختر ملفًا",
+  "Elegir archivo"
+ ],
+ "link": [
+  "Vérifier le lien",
+  "Check link",
+  "تحقق من الرابط",
+  "Verificar enlace"
+ ],
+ "warn": [
+  "À examiner",
+  "Review needed",
+  "يتطلب مراجعة",
+  "Revisar"
+ ],
+ "info": [
+  "Aucun indice dans les contrôles exécutés",
+  "No indicator in completed checks",
+  "لم تظهر مؤشرات في الفحوص المنجزة",
+  "Sin indicios en los controles realizados"
+ ],
+ "error": [
+  "Contrôle incomplet ou accès refusé",
+  "Incomplete check or access denied",
+  "فحص غير مكتمل أو رفض الوصول",
+  "Control incompleto o acceso denegado"
+ ],
+ "limit": [
+  "Contrôles partiels • un résultat sans alerte ne garantit pas la sécurité.",
+  "Limited checks • no alert does not guarantee safety.",
+  "فحوص محدودة • غياب التنبيه لا يضمن السلامة.",
+  "Controles parciales • no tener alertas no garantiza seguridad."
+ ],
+ "theme": [
+  "Changer de thème",
+  "Switch theme",
+  "تغيير المظهر",
+  "Cambiar tema"
+ ],
+ "report": [
+  "Exporter le rapport JSON",
+  "Export JSON report",
+  "تصدير تقرير JSON",
+  "Exportar informe JSON"
+ ],
+ "search": [
+  "Rechercher",
+  "Search",
+  "بحث",
+  "Buscar"
+ ],
+ "inc": [
+  "Incidents",
+  "Incidents",
+  "الحوادث",
+  "Incidentes"
+ ],
+ "all": [
+  "Tous",
+  "All",
+  "الكل",
+  "Todos"
+ ],
+ "done": [
+  "Enregistré",
+  "Saved",
+  "تم الحفظ",
+  "Guardado"
+ ],
+ "checks": [
+  "Contrôles",
+  "Checks",
+  "الفحوص",
+  "Controles"
+ ],
+ "recent": [
+  "Derniers résultats",
+  "Recent results",
+  "آخر النتائج",
+  "Últimos resultados"
+ ],
+ "empty": [
+  "Aucune analyse enregistrée",
+  "No scans recorded",
+  "لا توجد فحوص مسجلة",
+  "Sin análisis registrados"
+ ],
+ "usb": [
+  "Volumes",
+  "Volumes",
+  "وحدات التخزين",
+  "Volúmenes"
+ ],
+ "net": [
+  "Réseau",
+  "Network",
+  "الشبكة",
+  "Red"
+ ],
+ "proc": [
+  "Processus",
+  "Processes",
+  "العمليات",
+  "Procesos"
+ ],
+ "refresh": [
+  "Actualiser",
+  "Refresh",
+  "تحديث",
+  "Actualizar"
+ ],
+ "rule": [
+  "Signature de test",
+  "Test signature",
+  "توقيع اختبار",
+  "Firma de prueba"
+ ],
+ "risk": [
+  "Indices de phishing",
+  "Phishing indicators",
+  "مؤشرات التصيد",
+  "Indicios de phishing"
+ ],
+ "busy": [
+  "Analyse en cours…",
+  "Scanning…",
+  "جار الفحص…",
+  "Analizando…"
+ ],
+ "vault": [
+  "Isoler le dernier fichier analysé",
+  "Isolate last scanned file",
+  "عزل آخر ملف تم فحصه",
+  "Aislar último archivo analizado"
+ ],
+ "restore": [
+  "Restaurer une copie isolée",
+  "Restore isolated copy",
+  "استعادة نسخة معزولة",
+  "Restaurar copia aislada"
+ ],
+ "yes": [
+  "Confirmer",
+  "Confirm",
+  "تأكيد",
+  "Confirmar"
+ ],
+ "no": [
+  "Annuler",
+  "Cancel",
+  "إلغاء",
+  "Cancelar"
+ ],
+ "ask": [
+  "Déplacer ce fichier vers le coffre chiffré local ?",
+  "Move file to encrypted local vault?",
+  "نقل الملف إلى الخزنة المحلية المشفرة؟",
+  "¿Mover el archivo al almacén local cifrado?"
+ ],
+ "copy": [
+  "Copie chiffrée locale uniquement. L’original reste accessible.",
+  "Encrypted local copy only. Original remains accessible.",
+  "نسخة محلية مشفرة فقط. يبقى الأصل متاحًا.",
+  "Solo copia local cifrada. El original sigue accesible."
+ ],
+ "backup": [
+  "Créer une copie chiffrée",
+  "Create encrypted copy",
+  "إنشاء نسخة مشفرة",
+  "Crear copia cifrada"
+ ],
+ "patch": [
+  "Correctif de sécurité",
+  "Security patch",
+  "تصحيح الأمان",
+  "Parche de seguridad"
+ ],
+ "apk": [
+  "APK avec permissions sensibles",
+  "APK with sensitive permissions",
+  "حزمة بصلاحيات حساسة",
+  "APK con permisos sensibles"
+ ],
+ "watch": [
+  "Surveiller un dossier",
+  "Monitor folder",
+  "مراقبة مجلد",
+  "Vigilar carpeta"
+ ],
+ "stop": [
+  "Arrêter la surveillance",
+  "Stop monitoring",
+  "إيقاف المراقبة",
+  "Detener vigilancia"
+ ],
+ "burst": [
+  "Modifications rapides",
+  "Rapid changes",
+  "تغييرات متسارعة",
+  "Cambios rápidos"
+ ],
+ "test": [
+  "Tester les moteurs locaux",
+  "Test local engines",
+  "اختبار المحركات المحلية",
+  "Probar motores locales"
+ ],
+ "off": [
+  "Indisponible",
+  "Unavailable",
+  "غير متاح",
+  "No disponible"
+ ],
+ "note": [
+  "Échantillon instantané, accès limité par le système.",
+  "Snapshot, access restricted by the system.",
+  "لقطة آنية بصلاحيات مقيدة من النظام.",
+  "Muestra puntual limitada por el sistema."
+ ],
+ "notif": [
+  "Tester une notification",
+  "Test notification",
+  "اختبار إشعار",
+  "Probar notificación"
+ ],
+ "help": [
+  "Guide et limites",
+  "Guide and limits",
+  "الدليل والقيود",
+  "Guía y límites"
+ ],
+ "download": [
+  "Téléchargements",
+  "Downloads",
+  "التنزيلات",
+  "Descargas"
+ ],
+ "tag": [
+  "Vos fichiers restent sur votre appareil.",
+  "Your files stay on your device.",
+  "ملفاتك تبقى على جهازك.",
+  "Tus archivos se quedan en tu dispositivo."
+ ],
+ "preview": [
+  "Version expérimentale",
+  "Experimental build",
+  "إصدار تجريبي",
+  "Versión experimental"
+ ],
+ "install": [
+  "Installation",
+  "Installation",
+  "التثبيت",
+  "Instalación"
+ ],
+ "code": [
+  "Code source",
+  "Source code",
+  "الشيفرة المصدرية",
+  "Código fuente"
+ ],
+ "mobile": [
+  "Android limite l’accès aux fichiers choisis. Aucun service permanent.",
+  "Android limits access to selected files. No persistent service.",
+  "يقتصر الوصول على الملفات المختارة. لا خدمة دائمة.",
+  "Android limita el acceso a los archivos elegidos. Sin servicio permanente."
+ ],
+ "desk": [
+  "Analyse locale des fichiers et URL, historique, surveillance de dossier pendant la session.",
+  "Local file and URL checks, history and folder monitoring during the session.",
+  "فحص محلي للملفات والروابط وسجل ومراقبة مجلد أثناء الجلسة.",
+  "Análisis local de archivos y enlaces, historial y vigilancia de carpeta durante la sesión."
+ ]
+}

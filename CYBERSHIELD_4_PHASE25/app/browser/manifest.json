@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "CyberShield 4 Lab24",
+  "version": "4.0.24",
+  "options_page": "setup.html",
+  "icons": {
+    "16": "shield16.png",
+    "32": "shield32.png",
+    "48": "shield48.png",
+    "128": "shield128.png"
+  },
+  "description": "Contrôle local des navigations principales, analyse des e-mails à la demande et liaison avec CyberShield.",
+  "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUH1pk8cWnfPjDMDu3IHA2NgwX+hJhuHdXvDg/H7WGF+X40NT4JNIgx+PYOP5nrQQCgfcey3OvlHm3E8So8G46g==",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "declarativeNetRequestWithHostAccess",
+    "nativeMessaging",
+    "alarms"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "action": {
+    "default_icon": {
+      "16": "shield16.png",
+      "32": "shield32.png"
+    },
+    "default_title": "CyberShield",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "check.html"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+  }
+}
