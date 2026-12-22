@@ -5,6 +5,7 @@ import time
 from unittest.mock import patch
 from cryptography.fernet import InvalidToken
 from engine import Store, Path, TEST, inspect
+from contracts import EngineStatus, ScanReport, ScanRequest, ScanState
 
 
 class Tests(unittest.TestCase):
@@ -25,6 +26,49 @@ class Tests(unittest.TestCase):
             sorted(self.s.db.execute("SELECT score FROM results")), [(-1,), (100,)]
         )
 
+    def test_scan_contract_reports_persisted_facts(self):
+        request = ScanRequest(
+            root=self.file,
+            targets=(self.file,),
+            source="Test contrat",
+        )
+        sid = self.s.scan(
+            request.root,
+            threading.Event(),
+            excluded=request.excluded,
+            targets=request.targets,
+            source=request.source,
+        )
+        report = ScanReport.from_store(self.s.db, sid)
+        self.assertEqual(report.scan_id, sid)
+        self.assertEqual(report.root, str(self.file.absolute()))
+        self.assertEqual(report.source, "Test contrat")
+        self.assertEqual(report.state, ScanState.COMPLETE)
+        self.assertEqual(report.files_traversed, 1)
+        self.assertEqual(report.files_analyzed, 1)
+        self.assertEqual(report.results_persisted, 1)
+        self.assertEqual(len(report.findings), 1)
+        self.assertEqual(report.incomplete, 0)
+        self.assertIsNotNone(report.started_at)
+        self.assertIsNotNone(report.finished_at)
+        self.assertIsNotNone(report.duration_ms)
+        self.assertEqual(report.schema_version, 3)
+        self.assertEqual(
+            next(engine for engine in report.engines if engine.name == "YARA").status,
+            EngineStatus.EXECUTED,
+        )
+        self.assertEqual(
+            next(engine for engine in report.engines if engine.name == "MiniLM").status,
+            EngineStatus.SKIPPED,
+        )
+        self.assertIn('"schema_version": 3', report.to_json())
+        self.assertIsNotNone(report.policy)
+        self.assertEqual(report.policy.policy_id, "cybershield.local.scan")
+
+    def test_scan_contract_rejects_empty_source(self):
+        with self.assertRaises(ValueError):
+            ScanRequest(root=self.file, source=" ")
+
     def test_cancel(self):
         stop = threading.Event()
         stop.set()
@@ -42,11 +86,11 @@ class Tests(unittest.TestCase):
     def test_changed(self):
         self.file.write_bytes(b"changed")
         with self.assertRaises(ValueError):
-            self.s.isolate(self.file, TEST, "test")
+            self.s.isolate(self.file, TEST, "test", consent_confirmed=True)
         self.assertTrue(self.file.exists())
 
     def isolate(self):
-        self.s.isolate(self.file, TEST, "test")
+        self.s.isolate(self.file, TEST, "test", consent_confirmed=True)
         self.assertFalse(self.file.exists())
         return self.s.db.execute("SELECT id FROM vault").fetchone()[0]
 
@@ -54,17 +98,17 @@ class Tests(unittest.TestCase):
         uid = self.isolate()
         self.file.touch()
         with self.assertRaises(FileExistsError):
-            self.s.release(uid, True)
+            self.s.release(uid, True, consent_confirmed=True)
         self.file.unlink()
-        self.s.release(uid, True)
+        self.s.release(uid, True, consent_confirmed=True)
         self.assertEqual(self.file.read_bytes(), self.data)
 
     def test_integrity(self):
         uid = self.isolate()
         self.s.db.execute("UPDATE vault SET payload=?", (b"tampered",))
         with self.assertRaises(InvalidToken):
-            self.s.release(uid, True)
-        self.s.release(uid, False)
+            self.s.release(uid, True, consent_confirmed=True)
+        self.s.release(uid, False, consent_confirmed=True)
         self.assertFalse(self.file.exists())
 
     def test_interface(self):
@@ -92,9 +136,18 @@ class Tests(unittest.TestCase):
             a.table_view.selectRow(0)
             a.isolate()
             self.assertFalse(self.file.exists())
+            uid = a.db.execute("SELECT id FROM vault").fetchone()[0]
+            qrecord = a.store.quarantine_record(uid)
+            self.assertEqual(qrecord.state.value, "ISOLATED")
+            self.assertIsNotNone(qrecord.scan_id)
+            self.assertEqual(qrecord.policy_id, "cybershield.local.scan")
+            with patch("app.QMessageBox.information") as history_dialog:
+                a.quarantine_history_view()
+                history_dialog.assert_called_once()
             a.table_view.selectRow(0)
             a.release(True)
             self.assertEqual(self.file.read_bytes(), self.data)
+            self.assertEqual(a.store.quarantine_record(uid).state.value, "RESTORED")
 
     def test_back_navigation(self):
         from app import App, QApplication

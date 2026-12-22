@@ -45,13 +45,9 @@ TOPICS = {
         "exporter un rapport|sauvegarder en pdf|télécharger les résultats|obtenir un fichier json|Comment enregistrer un PDF du contrôle ?",
         "Dans Historique, sélectionnez une analyse et ouvrez ses résultats. Cliquez sur PDF ou JSON. Pour cette réponse, choisissez Enregistrer en texte.",
     ),
-    "api": (
-        "erreur 429|quota épuisé|clé api openai|connexion impossible|Pourquoi OpenAI refuse ma demande ?",
-        "Le mode local fonctionne sans compte. L’option OpenAI nécessite une clé et un quota disponibles. Tester la connexion vérifie uniquement l’accès au service. Ne partagez jamais votre clé.",
-    ),
     "confidentialité": (
         "est ce hors ligne|mes données quittent elles mon ordinateur|confidentialité|fonctionne sans internet|Mes documents sont ils transmis en ligne ?",
-        "Le mode local utilise les modèles installés sur cet ordinateur. Les résultats restent dans la base locale. Seul un envoi explicite via OpenAI transmet le texte de la demande à ce service.",
+        "L’assistant et les analyses utilisent les modèles installés sur cet ordinateur. Les résultats et les questions restent locaux.",
     ),
     "modele": (
         "intelligence artificielle|comment fonctionne le modèle de détection|que fait lightgbm|limites de l’ia|Quel modèle analyse mes exécutables ?",

@@ -1,0 +1,37 @@
+Windows-11-10.0.26300-SP0
+3.12.14
+models\language.onnx 118453870 98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f ['CPUExecutionProvider']
+input_ids tensor(int64) ['batch_size', 'sequence_length']
+attention_mask tensor(int64) ['batch_size', 'sequence_length']
+token_type_ids tensor(int64) ['batch_size', 'sequence_length']
+last_hidden_state tensor(float) ['batch_size', 'sequence_length', 384]
+models\pe.onnx 721201 6e1578a57e4c1b99cec9d50bed74e073b13fc09a8b2d84bcbcc1f67dc7ab5f65 ['CPUExecutionProvider']
+features tensor(float) [None, 28]
+label tensor(int64) ['N']
+probabilities tensor(float) [None, 2]
+models\temporal.onnx 652670 a5befd58deeeeacd1e78cb880a1d04b632571fb172fc6df171315a2a6f46fa3c ['CPUExecutionProvider']
+features tensor(float) [None, 23]
+label tensor(int64) ['N']
+probabilities tensor(float) [None, 2]
+CyberShield-Setup-x64.msi release ad072cfccd5f8a06df6917d1829d312e01235e9aba05a528e0a734e7c13103fe 149469715
+{'ProductVersion': '0.4.0', 'ProductName': 'CyberShield', 'ALLUSERS': None, 'Manufacturer': 'CyberShield'}
+ServiceInstall absent
+ServiceControl absent
+CustomAction 2 WixUIValidatePath WixUIPrintEula
+Registry 1 reg5764D472FBB3F635DB2EF790FA68291E
+File 400
+Shortcut 1 Launch
+RemoveFile absent
+Upgrade 2 {79DDE1D6-6E74-4934-B03E-8D438A953AA7} {79DDE1D6-6E74-4934-B03E-8D438A953AA7}
+Extraction 400
+CyberShield-Setup-x64.msi release05 f8e1235276cd877df5be9214980eb23402a51218c04cbca62557ec579537c84b 156920465
+{'ProductVersion': '0.5.0', 'ProductName': 'CyberShield', 'ALLUSERS': None, 'Manufacturer': 'CyberShield'}
+ServiceInstall absent
+ServiceControl absent
+CustomAction 2 WixUIValidatePath WixUIPrintEula
+Registry 1 reg5764D472FBB3F635DB2EF790FA68291E
+File 402
+Shortcut 1 Launch
+RemoveFile absent
+Upgrade 2 {79DDE1D6-6E74-4934-B03E-8D438A953AA7} {79DDE1D6-6E74-4934-B03E-8D438A953AA7}
+Extraction 402

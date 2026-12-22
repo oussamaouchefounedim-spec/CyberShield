@@ -1,0 +1,29 @@
+{
+  "ember": {
+    "revision": "3d23efef7c0f0b702c5024400cfff4c3744a3832",
+    "license": "apache-2.0",
+    "url": "https://huggingface.co/api/datasets/joyce8/EMBER2024/revision/3d23efef7c0f0b702c5024400cfff4c3744a3832",
+    "fragments": 64,
+    "model": "a5befd58deeeeacd1e78cb880a1d04b632571fb172fc6df171315a2a6f46fa3c"
+  },
+  "minilm": {
+    "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+    "license": "apache-2.0",
+    "url": "https://huggingface.co/api/models/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/revision/e8f8c211226b894fcb81acc59f3b34ba3efd5f42?blobs=true",
+    "files": {
+      "onnx/model_quint8_avx2.onnx": "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f",
+      "tokenizer.json": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8"
+    }
+  },
+  "uci": {
+    "url": "https://archive.ics.uci.edu/static/public/967/phiusiil+phishing+url+dataset.zip",
+    "sha256": "0a639fd03aea6308c5b1c10c92aa23c2ce1505447a9137271865cd0badc9a59a",
+    "license": "CC-BY-4.0",
+    "credit": "Prasad and Chandra (2024)",
+    "model": "232d56d1bf5cb4d0a80e07cea58f48bcd718d1c0c62a258812f8fce2fa2e8722"
+  },
+  "topics": {
+    "topics.py": "6a24a95cc1b46cccd5760661a068dc8f6d19197828461fb6e80ea22185960bd9",
+    "questions_fr.py": "53ed56d2667e999555771ad800e6d50a7029e8dba9f36d20e97548c2450c6425"
+  }
+}

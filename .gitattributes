@@ -1,4 +1,4 @@
-models/*.json -text
+﻿models/*.json -text
 models/*.onnx binary
 baseline/*.onnx binary
 baseline/*.json -text
@@ -11,7 +11,5 @@ docs/training/*.json text eol=lf
 docs/training/fixtures/*.json text eol=lf
 models/NOTICE.txt text eol=lf
 extension/*.txt text eol=lf
-
 advanced2/** -text
-
 suite3/** -text

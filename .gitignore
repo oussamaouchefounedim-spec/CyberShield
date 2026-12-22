@@ -23,3 +23,17 @@ models/tokenizer.json
 /models/pe.onnx
 /models/pe_metrics.json
 /baseline/pe.onnx
+*.[pP][fF][xX]
+*.[pP]12
+*.pvk
+*.jks
+*.p8
+*.kdbx
+*.snk
+*.keychain
+signing/private/
+signing/*.local.json
+/signing/*.csv
+/signing/AUDIT-AVANT.md
+/signing/RAPPORT.md
+/signing/preview.html

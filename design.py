@@ -1,21 +1,47 @@
-from PySide6.QtCore import Qt, QSize, QRectF, QPointF
-from PySide6.QtGui import (
-    QColor,
-    QPainter,
-    QPen,
-    QLinearGradient,
-    QRadialGradient,
-    QPainterPath,
-    QIcon,
-    QPixmap,
-)
-from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QFrame, QPushButton, QLabel, QHBoxLayout, QVBoxLayout
 import math
 
-BLUE = "#799bff"
-MINT = "#47e4bf"
-AMBER = "#ffbd72"
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import (
+    QColor,
+    QIcon,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+    QRadialGradient,
+)
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+
+# Shared visual contract for the native desktop UI. Keep page-level widgets on
+# these values so Windows and Linux remain visually consistent.
+TOKENS = {
+    "color": {
+        "canvas": "#0b1221",
+        "surface": "#111c30",
+        "surface_raised": "#15243b",
+        "surface_hover": "#1b2d49",
+        "border": "#263954",
+        "border_strong": "#355071",
+        "text": "#edf3ff",
+        "text_muted": "#a9bad4",
+        "text_subtle": "#8296b5",
+        "blue": "#799bff",
+        "turquoise": "#47e4bf",
+        "turquoise_ink": "#08221d",
+        "amber": "#ffbd72",
+        "danger": "#ff7e88",
+        "selection": "#24436c",
+    },
+    "type": {"family": "Segoe UI", "body": 14, "small": 12, "heading": 26},
+    "space": {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24},
+    "radius": {"control": 9, "card": 16, "hero": 20},
+    "motion": {"duration_ms": 140},
+}
+BLUE = TOKENS["color"]["blue"]
+MINT = TOKENS["color"]["turquoise"]
+AMBER = TOKENS["color"]["amber"]
 ICONS = {
     "home": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
     "scan": "M3 9V4h5 M16 4h5v5 M3 15v5h5 M16 20h5v-5 M2 12h20",
@@ -133,26 +159,56 @@ class Hero(QFrame):
         p.end()
 
 
-CSS = """
-QWidget{background:#0b1221;color:#e5edfc;font:14px "Segoe UI"}
-QLabel{background:transparent}
-QFrame#rail{background:#101a2d;border-right:1px solid #22314a}
-QFrame#card{background:#121e33;border:1px solid #233451;border-radius:16px}
-QPushButton{font-weight:600;background:#203250;border:1px solid #324769;padding:10px 15px;border-radius:9px}
-QPushButton:hover{background:#2d476f}
-QPushButton#primary{background:#456dff;border:1px solid #6588ff}
-QPushButton#primary:hover{background:#5883ff}
-QPushButton#nav{background:transparent;color:#a6b6d2;text-align:left;border:none;padding:13px 14px}
-QPushButton#nav:checked{background:#203762;color:#fff}
-QPushButton#nav:hover{background:#1b2c4b}
-QPushButton:disabled{color:#7d8ba6}
-QPushButton:focus{border:1px solid #71dbef}
-QTableWidget{background:#121e33;border:0;outline:none;selection-background-color:#253f6b;selection-color:white}
-QHeaderView::section{background:#182741;color:#a2b3cf;border:none;padding:9px;text-align:left}
-QLineEdit,QComboBox{background:#101a2d;border:1px solid #30415e;border-radius:8px;padding:9px}
-QProgressBar{border:0;background:#213553;height:5px;border-radius:2px}
-QProgressBar::chunk{background:#47e4bf}
-QScrollBar:vertical{background:#142139;width:10px}
-QScrollBar::handle:vertical{background:#375178;border-radius:5px;min-height:25px}
-QToolTip{color:white;background:#203250;border:1px solid #435880}
+CSS = f"""
+QWidget {{ background:{TOKENS['color']['canvas']}; color:{TOKENS['color']['text']};
+    font:{TOKENS['type']['body']}px "Segoe UI", "Noto Sans", sans-serif; }}
+QLabel {{ background:transparent; }}
+QFrame#rail {{ background:{TOKENS['color']['surface']};
+    border-right:1px solid {TOKENS['color']['border']}; }}
+QFrame#card {{ background:{TOKENS['color']['surface']};
+    border:1px solid {TOKENS['color']['border']}; border-radius:{TOKENS['radius']['card']}px; }}
+QPushButton {{ color:{TOKENS['color']['text']}; font-weight:600;
+    background:{TOKENS['color']['surface_raised']}; border:1px solid {TOKENS['color']['border_strong']};
+    padding:10px 15px; border-radius:{TOKENS['radius']['control']}px; }}
+QPushButton:hover {{ background:{TOKENS['color']['surface_hover']}; border-color:{TOKENS['color']['blue']}; }}
+QPushButton:pressed {{ background:{TOKENS['color']['selection']}; }}
+QPushButton#primary {{ color:{TOKENS['color']['turquoise_ink']}; background:{TOKENS['color']['turquoise']};
+    border:1px solid {TOKENS['color']['turquoise']}; }}
+QPushButton#primary:hover {{ background:#68edcc; border-color:#8bf4da; }}
+QPushButton#primary:pressed {{ background:#32cda8; }}
+QPushButton#nav {{ background:transparent; color:{TOKENS['color']['text_muted']};
+    text-align:left; border:1px solid transparent; padding:12px 14px; }}
+QPushButton#nav:checked {{ background:#193653; color:{TOKENS['color']['text']};
+    border-left:3px solid {TOKENS['color']['turquoise']}; }}
+QPushButton#nav:hover {{ background:{TOKENS['color']['surface_hover']}; }}
+QPushButton:disabled {{ color:{TOKENS['color']['text_subtle']}; background:#111a29; border-color:#1c2a3d; }}
+QPushButton:focus, QLineEdit:focus, QComboBox:focus {{ border:1px solid {TOKENS['color']['turquoise']}; }}
+QLineEdit,QComboBox,QSpinBox,QDateEdit {{ color:{TOKENS['color']['text']};
+    background:#0e1829; border:1px solid {TOKENS['color']['border_strong']};
+    border-radius:{TOKENS['radius']['control']}px; padding:9px; selection-background-color:{TOKENS['color']['selection']}; }}
+QLineEdit:hover,QComboBox:hover {{ border-color:{TOKENS['color']['blue']}; }}
+QTableWidget,QTreeWidget,QListWidget {{ alternate-background-color:#142139;
+    background:{TOKENS['color']['surface']}; border:1px solid {TOKENS['color']['border']};
+    border-radius:10px; outline:none; gridline-color:#1e2d44;
+    selection-background-color:{TOKENS['color']['selection']}; selection-color:{TOKENS['color']['text']}; }}
+QTableWidget::item,QTreeWidget::item {{ padding:6px; border-bottom:1px solid #1c2a40; }}
+QHeaderView::section {{ background:{TOKENS['color']['surface_raised']}; color:{TOKENS['color']['text_muted']};
+    border:0; border-bottom:1px solid {TOKENS['color']['border']}; padding:10px 9px; text-align:left; }}
+QProgressBar {{ color:{TOKENS['color']['text']}; border:1px solid {TOKENS['color']['border']};
+    background:{TOKENS['color']['surface_raised']}; min-height:8px; border-radius:4px; text-align:center; }}
+QProgressBar::chunk {{ background:{TOKENS['color']['turquoise']}; border-radius:3px; }}
+QCheckBox,QRadioButton {{ spacing:8px; }}
+QCheckBox::indicator,QRadioButton::indicator {{ width:17px; height:17px; }}
+QMenu {{ background:{TOKENS['color']['surface']}; border:1px solid {TOKENS['color']['border']}; padding:5px; }}
+QMenu::item {{ padding:8px 24px; border-radius:5px; }}
+QMenu::item:selected {{ background:{TOKENS['color']['surface_hover']}; }}
+QMessageBox,QDialog {{ background:{TOKENS['color']['canvas']}; }}
+QScrollBar:vertical {{ background:#101a2b; width:10px; margin:2px; }}
+QScrollBar::handle:vertical {{ background:#365174; border-radius:5px; min-height:25px; }}
+QScrollBar::handle:vertical:hover {{ background:{TOKENS['color']['blue']}; }}
+QScrollBar:horizontal {{ background:#101a2b; height:10px; margin:2px; }}
+QScrollBar::handle:horizontal {{ background:#365174; border-radius:5px; min-width:25px; }}
+QScrollBar::add-line,QScrollBar::sub-line {{ width:0; height:0; }}
+QToolTip {{ color:{TOKENS['color']['text']}; background:{TOKENS['color']['surface_raised']};
+    border:1px solid {TOKENS['color']['border_strong']}; padding:5px; }}
 """

@@ -84,43 +84,20 @@ py -3.12 -m venv .venv
 
 Sous Linux et macOS, utilisez python3 et .venv/bin/python. Les dépendances natives de Qt doivent être présentes.
 
-## Assistant local par défaut
+## Assistant local
 
-Ouvrez Assistant IA, choisissez Question libre et cliquez sur Répondre hors ligne. Le modèle MiniLM multilingue transforme le texte en vecteur puis un classifieur reconnaît 15 thèmes. Le classifieur peut aussi s’abstenir. Les réponses proviennent de fiches rédigées en français et des résultats locaux. Les modes Explication, Conseils et Rapport utilisent des règles et des modèles de texte. Il n’y a pas de génération libre ni de mémoire conversationnelle.
+Dans Assistant IA, choisissez Question libre puis Répondre hors ligne. MiniLM oriente les questions vers 14 thèmes. Il peut aussi s’abstenir. Les réponses utilisent des fiches en français et les résultats des analyses disponibles. Les modes Explication, Conseils et Rapport fonctionnent sur cet ordinateur, sans compte ni abonnement.
 
-Exemples de questions disponibles
+Exemples de questions
 
 - Résume mon analyse
 - Que signifie une entropie élevée ?
 - Comment isoler un fichier ?
 - Comment restaurer un document ?
 
-Le modèle [MiniLM quantifié](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) est utilisé sous Apache 2.0. Pour les développeurs, prepare_models.py récupère les deux ressources manquantes à une révision fixe et vérifie leur SHA-256. MiniLM reste figé. Une couche linéaire régularisée est entraînée sur 1 380 formulations françaises dérivées de 210 exemples métier et 40 exemples hors sujet.
+Sur 42 questions françaises, le classifieur a orienté 31 questions correctement, commis 2 erreurs et refusé 9 questions. Il a rejeté 10 des 15 demandes hors sujet. Ces mesures concernent le choix du thème.
 
-Le contrôle final, distinct des 72 questions de développement, porte sur 45 questions et 15 demandes hors sujet rédigées pour le projet. Le nouveau modèle donne 33 bonnes orientations, 2 mauvaises et 10 abstentions, contre 27, 9 et 9 précédemment. Il rejette 10 des 15 demandes hors sujet contre 12 auparavant. Ces essais mesurent l’orientation des questions. La qualité des réponses reste à confirmer par des utilisateurs externes.
-
-## Option OpenAI
-
-Cochez **Option OpenAI** pour afficher les commandes distantes et saisir votre clé dans le champ masqué. Révoquez toute clé exposée depuis la [console OpenAI](https://platform.openai.com/api-keys). Ne placez aucune clé dans le code ou le dépôt.
-
-- **Question libre** transmet uniquement la question et les consignes fixes de l’assistant. Chaque demande est indépendante.
-- **Alertes → Expliquer** prépare l’indice et les catégories de détection de la ligne choisie.
-- **Conseils de sécurité** propose des priorités à partir du bilan disponible, ou des conseils généraux si aucune analyse n’existe.
-- **Historique → Voir les résultats → Rapport IA** prépare une synthèse chiffrée de l’analyse sélectionnée. La réponse peut être enregistrée en texte. Les exports PDF et JSON classiques restent locaux.
-
-Vérifiez le texte modifiable avant de cliquer sur **Envoyer à OpenAI**. L’assistant utilise l’API Responses avec GPT-5.4 mini et `store=false`. Chaque requête peut être facturée. Aucun fichier, chemin, nom de règle personnalisée ou condensat SHA-256 n’est ajouté automatiquement. Le texte que vous saisissez est transmis. Évitez les informations sensibles. Consultez les [conditions de traitement des données API](https://developers.openai.com/api/docs/guides/your-data). Les réponses sont indicatives et ne déclenchent aucune action sur la machine.
-
-Par défaut, la clé reste en mémoire pendant la session. Sous Windows, **Mémoriser sur Windows** chiffre la clé avec DPAPI dans le profil utilisateur au moment de l’envoi. Les programmes exécutés sous le même compte peuvent avoir accès à cette clé. **Oublier** retire la copie locale sans révoquer la clé chez OpenAI. Le scanner fonctionne sans clé et sans connexion.
-
-### Diagnostic de connexion
-
-**Conseils locaux** affiche des recommandations issues de règles sur le bilan de l’analyse sélectionnée ou, par défaut, de la dernière analyse disponible. Cette fonction ne nécessite ni clé ni connexion. Elle ne traite pas la question personnalisée. Si une demande de conseils à OpenAI échoue, le motif et ces recommandations locales apparaissent dans le panneau de réponse. Le code HTTP 429 est détaillé lorsque le serveur précise la cause. Aucun nouvel envoi automatique n’est effectué.
-
-Pour ouvrir directement les conseils hors ligne, lancez `python app.py --local-advice` lorsque l’application est fermée.
-
-Dans **Assistant IA**, cliquez sur **Tester la connexion**. Le test envoie un objet JSON vide à la même adresse HTTPS que l’assistant, sans clé ni texte de la fenêtre. Un refus HTTP 401 est attendu pour ce test et confirme que le service répond. Il ne valide ni la clé, ni le quota, ni l’accès au modèle. Pour tester depuis le terminal, utilisez `python app.py --check-openai` et vérifiez le code de sortie (0 si le test réussit).
-
-Lors d’une demande réelle, un refus 401 concerne la clé transmise. Un code 429 indique une limite de débit ou de quota. En cas de délai dépassé, la demande peut déjà avoir été traitée. CyberShield ne la renvoie pas automatiquement.
+Les questions ne sont pas envoyées sur Internet. Pour préparer un poste sans les modèles, prepare_models.py récupère MiniLM et son tokenizer à une révision fixe et vérifie leurs empreintes. Cette préparation nécessite une connexion si les ressources manquent. Les analyses de fichiers et d’URL restent locales.
 
 ## Parcours de vérification
 
@@ -153,6 +130,6 @@ Installez la dépendance facultative `onnx`, puis utilisez `python train.py donn
 
 ## Vérification et périmètre restant
 
-Lancez `python -m unittest -v` dans l’environnement virtuel. Pour la compilation locale, installez PyInstaller puis utilisez `pyinstaller CyberShield.spec`. Cette configuration inclut le fichier de politique TLS lorsque Python le fournit. Conservez tout le dossier dist/CyberShield. Sous Windows, vérifiez l’exécutable avec `(Start-Process .\dist\CyberShield\CyberShield.exe -ArgumentList --check-openai -Wait -PassThru).ExitCode`. Une connexion réussie renvoie 0.
+Lancez `python -m unittest -v` dans l’environnement virtuel. Pour la compilation locale, installez PyInstaller puis utilisez `pyinstaller CyberShield.spec`. Cette configuration inclut le fichier de politique TLS lorsque Python le fournit. Conservez tout le dossier dist/CyberShield. Pour vérifier les modèles, exécutez `python app.py --test-local-models`.
 
 La version 1.0 exige encore un corpus représentatif et une évaluation indépendante, une protection native avant ouverture, une analyse comportementale corrélée, la réputation externe sur consentement, le durcissement de la quarantaine et la rétention, une gestion des rôles et de l’API, les traductions, les thèmes, les mises à jour du programme, la validation multiplateforme et les installateurs signés. Signalez les problèmes au propriétaire en privé, sans joindre de données personnelles ni de fichiers suspects.

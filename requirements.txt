@@ -7,4 +7,5 @@ yara-python>=4.5
 onnxruntime>=1.20
 numpy>=2
 tokenizers==0.21.4
+huggingface-hub>=0.16.4,<1.0
 pywin32>=306; sys_platform == "win32"

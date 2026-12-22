@@ -228,7 +228,7 @@ class InstallationMonitor(FileSystemEventHandler, threading.Thread):
                     paths[0], self.stop_event, targets=paths, source="Installation"
                 )
                 rows = store.db.execute(
-                    "SELECT score,path,reason FROM results WHERE scan=? ORDER BY score DESC",
+                    "SELECT r.score,r.path,r.reason,s.status FROM results r LEFT JOIN result_status s ON s.scan=r.scan AND s.entry=r.rowid WHERE r.scan=? ORDER BY r.score DESC",
                     (sid,),
                 ).fetchall()
                 self.events.put(("batch", (sid, rows)))

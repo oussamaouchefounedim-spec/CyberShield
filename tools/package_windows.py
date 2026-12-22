@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -87,8 +88,8 @@ p = sub(
     Id="*",
     Name="CyberShield",
     Language="1033",
-    Version="0.5.0",
-    Manufacturer="CyberShield",
+    Version=os.environ.get("CS_RELEASE_VERSION", "0.5.1"),
+    Manufacturer=os.environ.get("CS_RELEASE_PUBLISHER", "CyberShield"),
     UpgradeCode="79DDE1D6-6E74-4934-B03E-8D438A953AA7",
 )
 sub(
@@ -108,7 +109,14 @@ sub(
 sub(p, "MediaTemplate", EmbedCab="yes", CompressionLevel="low")
 sub(p, "Property", Id="WIXUI_INSTALLDIR", Value="INSTALLDIR")
 sub(p, "UIRef", Id="WixUI_InstallDir")
-sub(p, "WixVariable", Id="WixUILicenseRtf", Value="../../tools/notice.rtf")
+sub(
+    p,
+    "WixVariable",
+    Id="WixUILicenseRtf",
+    Value="../../signing/notice.rtf"
+    if "CS_RELEASE_VERSION" in os.environ
+    else "../../tools/notice.rtf",
+)
 target = sub(p, "Directory", Id="TARGETDIR", Name="SourceDir")
 local = sub(target, "Directory", Id="LocalAppDataFolder")
 install = sub(
