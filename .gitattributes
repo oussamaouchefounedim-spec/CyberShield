@@ -1,9 +1,12 @@
-﻿models/*.json -text
+models/*.json -text
 models/*.onnx binary
 baseline/*.onnx binary
 baseline/*.json -text
 extension/domain.json -text
 models/*.json whitespace=cr-at-eol
+CYBERSHIELD_4_PHASE25/app/legacy/models/*.json -text
+CYBERSHIELD_4_PHASE25/app/legacy/models/*.onnx -text
+CYBERSHIELD_4_PHASE25/app/legacy/extension/domain.json -text
 linux/*.sh text eol=lf
 docs/*.css text eol=lf
 docs/*.js text eol=lf
