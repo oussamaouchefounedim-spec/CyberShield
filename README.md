@@ -1,4 +1,30 @@
-# CyberShield 3.0 • Preview 1
+# CyberShield — Sécurité numérique
+
+CyberShield est un projet de sécurité numérique privilégiant l’analyse locale, la confidentialité et une interface simple pour comprendre les risques informatiques.
+
+## Présentation
+
+**Une vision plus claire de la sécurité numérique.**
+
+CyberShield rend l’analyse et le suivi des risques plus accessibles grâce à une interface moderne et une approche privilégiant le traitement local. L’application Android reprend l’identité visuelle CyberShield — bleu nuit, turquoise, navigation claire et informations lisibles — sans prétendre fournir une protection permanente.
+
+### Objectifs du projet
+
+- **Analyse locale** : examiner les fichiers accessibles lorsque les fonctions correspondantes sont disponibles.
+- **Résultats compréhensibles** : présenter les contrôles effectués, les alertes et leurs limites.
+- **Confidentialité** : privilégier le traitement local et limiter les données collectées.
+- **Suivi des événements** : présenter l’activité prise en charge par la version installée.
+- **Expérience unifiée** : retrouver l’identité visuelle CyberShield sur Android, Windows et Linux.
+
+### À propos de la version Android
+
+L’édition Android est expérimentale et en cours de validation. Les fonctions disponibles dépendent de la version publiée, des permissions Android et des capacités du système. L’application vérifie des fichiers choisis par l’utilisateur (jusqu’à 16 Mio) et des liens saisis; elle ne fournit ni surveillance permanente ni protection en temps réel. La présence d’une fonction dans la présentation du projet ne signifie pas qu’elle est opérationnelle sur tous les appareils.
+
+**CyberShield ne remplace pas les protections de sécurité intégrées à Android.**
+
+---
+
+## CyberShield 3.0 • Preview 1
 
 [Site et téléchargements](https://oussamaouchefounedim-spec.github.io/CyberShield/) · [Sources, essais et limites](suite3/) · [Empreintes SHA-256](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v3.0.0-preview.1/SHA256SUMS.txt)
 

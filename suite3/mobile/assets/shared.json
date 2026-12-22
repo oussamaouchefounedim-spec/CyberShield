@@ -21,10 +21,10 @@
  ],
  "marker": "CYBERSHIELD-HARMLESS-TEST-3",
  "max": [
-  "Fichiers jusqu’à 64 Mio",
-  "Files up to 64 MiB",
-  "ملفات حتى 64 ميبي بايت",
-  "Archivos de hasta 64 MiB"
+  "Fichiers jusqu’à 16 Mio",
+  "Files up to 16 MiB",
+  "ملفات حتى 16 ميبي بايت",
+  "Archivos de hasta 16 MiB"
  ],
  "home": [
   "Accueil",
@@ -337,5 +337,95 @@
   "Local file and URL checks, history and folder monitoring during the session.",
   "فحص محلي للملفات والروابط وسجل ومراقبة مجلد أثناء الجلسة.",
   "Análisis local de archivos y enlaces, historial y vigilancia de carpeta durante la sesión."
+ ],
+ "brand_subtitle": [
+  "Sécurité numérique • analyse locale",
+  "Digital safety • local checks",
+  "الأمان الرقمي • فحوص محلية",
+  "Seguridad digital • análisis local"
+ ],
+ "hero_title": [
+  "Contrôles locaux prêts",
+  "Local checks ready",
+  "الفحوص المحلية جاهزة",
+  "Controles locales listos"
+ ],
+ "hero_detail": [
+  "Aucune protection permanente n’est active.",
+  "No always-on protection is active.",
+  "لا توجد حماية دائمة نشطة.",
+  "No hay protección permanente activa."
+ ],
+ "stat_alerts": [
+  "À examiner",
+  "Review",
+  "تتطلب مراجعة",
+  "Revisar"
+ ],
+ "stat_limit": [
+  "Taille max.",
+  "Max size",
+  "الحجم الأقصى",
+  "Tamaño máx."
+ ],
+ "scan_now": [
+  "Analyser un fichier",
+  "Check a file",
+  "افحص ملفًا",
+  "Analizar un archivo"
+ ],
+ "security_title": [
+  "Sécurité de l’appareil",
+  "Device checks",
+  "فحوص الجهاز",
+  "Comprobaciones del dispositivo"
+ ],
+ "security_detail": [
+  "Analysez les fichiers que vous sélectionnez.",
+  "Check files that you select.",
+  "افحص الملفات التي تختارها.",
+  "Analiza los archivos que selecciones."
+ ],
+ "privacy_title": [
+  "Confidentialité",
+  "Privacy",
+  "الخصوصية",
+  "Privacidad"
+ ],
+ "privacy_detail": [
+  "Les contrôles et l’historique restent sur l’appareil.",
+  "Checks and history stay on this device.",
+  "تبقى الفحوصات والسجلات على هذا الجهاز.",
+  "Los análisis y el historial permanecen en el dispositivo."
+ ],
+ "activity_title": [
+  "Activité récente",
+  "Recent activity",
+  "النشاط الأخير",
+  "Actividad reciente"
+ ],
+ "activity_detail": [
+  "Consultez les contrôles enregistrés localement.",
+  "Review checks saved locally.",
+  "راجع الفحوصات المحفوظة محليًا.",
+  "Consulta los análisis guardados localmente."
+ ],
+ "last_check": [
+  "Dernier contrôle",
+  "Last check",
+  "آخر فحص",
+  "Último control"
+ ],
+ "no_checks_yet": [
+  "Aucun",
+  "None",
+  "لا يوجد",
+  "Ninguno"
+ ],
+ "privacy_notice": [
+  "Android limite l’accès aux fichiers choisis. CyberShield n’est pas un antivirus et ne remplace pas les protections Android.",
+  "Android limits access to selected files. CyberShield is not an antivirus and does not replace Android security.",
+  "يقيّد Android الوصول إلى الملفات المختارة. CyberShield ليس مضادًا للفيروسات ولا يستبدل حماية Android.",
+  "Android limita el acceso a los archivos seleccionados. CyberShield no es un antivirus ni sustituye las protecciones de Android."
  ]
 }
