@@ -89,13 +89,15 @@ article[hidden]{display:none}
 .platforms:has([hidden]) .btn{max-width:370px}
 .platforms details{font-size:14px;margin:0;padding:0;border:none}
 .platforms code{margin-top:12px}
-.contact{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:16px;padding:26px 0 48px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.contact{display:grid;grid-template-columns:1.15fr repeat(4,1fr);gap:16px;padding:26px 0 48px;border-bottom:1px solid var(--line);margin-bottom:22px}
 .contact .tag{margin-bottom:7px}
 .contact strong{font-size:clamp(22px,2.1vw,30px)}
 .social{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);padding:20px;border-radius:16px;gap:15px;text-decoration:none;font-size:20px;font-weight:bold}
 .social:hover{border-color:var(--accent)}
 .social b{color:#fff;background:#096ac3;border-radius:12px;font:700 29px/1 Arial;display:grid;place-items:center;width:48px;height:48px}
 .social .git{background:#040b17;font-size:21px}
+.social .instagram{background:#a33d82;font-size:18px}
+.social .tiktok{background:#111;font-size:22px}
 .social span{flex:1}
 .social small{display:block;font-size:14px;font-weight:400}
 .manual{display:grid;grid-template-columns:285px minmax(0,1fr);gap:7%}

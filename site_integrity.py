@@ -9,9 +9,8 @@ from pathlib import Path
 DOCS = Path(__file__).resolve().parent / "docs"
 REPO = "https://github.com/oussamaouchefounedim-spec/CyberShield"
 FILES = ("language.js", "style.css")
-PACKAGES = {"v3.0.0-preview.1/" + n for n in (
-    "CyberShield3-Setup-x64.msi", "CyberShield3-amd64.deb",
-    "CyberShield-3-test.apk", "SHA256SUMS.txt",
+PACKAGES = {"v0.4.0/" + n for n in (
+    "CyberShield-Setup-x64.msi", "SHA256SUMS.txt",
 )}
 DOWNLOADS = {REPO + "/releases/download/" + name for name in PACKAGES}
 
@@ -43,9 +42,12 @@ class Audit(HTMLParser):
             href = values["href"]
             if href in DOWNLOADS:
                 self.packages.add(href)
-            elif href not in {REPO, REPO + "/releases", REPO + "/tree/main/suite3",
+            elif href not in {REPO, REPO + "/releases", REPO + "/releases/tag/v0.4.0",
+                               REPO + "/tree/main/suite3",
                                REPO + "/blob/main/LICENSE", REPO.rsplit("/", 1)[0], REPO + "/issues",
-                               "https://www.linkedin.com/in/oussama-ouchefoune-703275280/"} and not re.fullmatch(
+                               "https://www.linkedin.com/in/oussama-ouchefoune-703275280/",
+                               "https://www.instagram.com/ossamaouchefoun/",
+                               "https://www.tiktok.com/@ouch_ouss"} and not re.fullmatch(
                 r"(?:\./)?#[a-z]+|guide\.html(?:#read)?|\.\.?/(?:en/|ar/|es/|desk[0-3]\.png)?", href
             ):
                 raise ValueError(f"Unexpected link {href}")
