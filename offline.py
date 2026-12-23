@@ -75,7 +75,7 @@ def verified(name):
 
 @lru_cache(maxsize=3)
 def session(name):
-    import onnxruntime as ort
+    import onnxruntime as ort  # type: ignore[import-untyped]
 
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 2
@@ -151,7 +151,7 @@ def check_ember():
 
 @lru_cache(maxsize=1)
 def tokenizer():
-    from tokenizers import Tokenizer
+    from tokenizers import Tokenizer  # type: ignore[import-untyped]
 
     tok = Tokenizer.from_file(str(verified("tokenizer.json")))
     tok.enable_truncation(max_length=128)

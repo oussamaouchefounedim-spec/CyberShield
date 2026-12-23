@@ -7,8 +7,9 @@ import re
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
-import yara
+import yara  # type: ignore[import-not-found]
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
@@ -38,10 +39,10 @@ class Pack:
         self.rules = yara.compile(
             source=DEFAULT_RULES + "\n" + data.get("rules", ""), includes=False
         )
-        self.session = None
+        self.session: Any | None = None
         if data.get("model"):
             import numpy as np
-            import onnxruntime as ort
+            import onnxruntime as ort  # type: ignore[import-untyped]
 
             self.np = np
             opts = ort.SessionOptions()
@@ -56,7 +57,10 @@ class Pack:
 
     def predict(self, features):
         x = self.np.asarray([features], dtype=self.np.float32)
-        out = self.session.run(None, {self.session.get_inputs()[0].name: x})[0]
+        session = self.session
+        if session is None:
+            raise ValueError("Modèle ONNX indisponible")
+        out = session.run(None, {session.get_inputs()[0].name: x})[0]
         if out.size != 1 or not 0 <= out.item() <= 1:
             raise ValueError("Score ONNX non valide")
         return float(out.item())
@@ -117,7 +121,9 @@ class Watch(FileSystemEventHandler):
         self.folder = Path(folder)
         self.lock = threading.Lock()
         self.pending = {}
-        self.activity = {kind: {} for kind in ("moved", "deleted", "writes")}
+        self.activity: dict[str, dict[Path, float]] = {
+            kind: {} for kind in ("moved", "deleted", "writes")
+        }
         self.signals = {}
         self.dropped = 0
         self.pattern = ""

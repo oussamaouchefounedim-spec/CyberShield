@@ -324,17 +324,20 @@ class PolicySnapshot:
             expected_type = _POLICY_SETTING_TYPES.get(setting.name)
             if expected_type is None:
                 raise ValueError(f"Paramètre de politique inconnu: {setting.name}")
-            if type(setting.value) is not expected_type:
+            value = setting.value
+            if type(value) is not expected_type:
                 raise ValueError(f"Type incorrect pour {setting.name}")
-            if setting.name == "scan.max_file_bytes" and not 1 <= setting.value <= 64 * 1024**2:
-                raise ValueError("Limite de fichier hors bornes")
-            if setting.name == "scan.max_file_bytes" and setting.value != 64 * 1024**2:
-                raise ValueError("La limite doit correspondre au moteur existant")
-            if setting.name == "scan.max_entries" and not 1 <= setting.value <= 100_000:
-                raise ValueError("Limite d'entrees de scan hors bornes")
+            if setting.name == "scan.max_file_bytes":
+                if not isinstance(value, int) or not 1 <= value <= 64 * 1024**2:
+                    raise ValueError("Limite de fichier hors bornes")
+                if value != 64 * 1024**2:
+                    raise ValueError("La limite doit correspondre au moteur existant")
+            if setting.name == "scan.max_entries":
+                if not isinstance(value, int) or not 1 <= value <= 100_000:
+                    raise ValueError("Limite d'entrees de scan hors bornes")
             if setting.name == "scan.max_entries" and self.policy_version == 1:
                 raise ValueError("Cette limite requiert la version 2 de la politique")
-            if setting.name == "scan.file_workers" and setting.value != 1:
+            if setting.name == "scan.file_workers" and value != 1:
                 raise ValueError("Concurrence de scan non prise en charge")
             exact_values = {
                 "scan.cancel_granularity": "between-files",
@@ -351,28 +354,34 @@ class PolicySnapshot:
                 "errors.fatal": "fail-scan",
                 "privacy.path_storage": "local SQLite",
             }
-            if setting.name in exact_values and setting.value != exact_values[setting.name]:
+            if setting.name in exact_values and value != exact_values[setting.name]:
                 raise ValueError(f"Valeur non prise en charge pour {setting.name}")
-            if setting.name == "yara.timeout_seconds" and setting.value != 2:
+            if setting.name == "yara.timeout_seconds" and value != 2:
                 raise ValueError("Délai YARA hors bornes")
             if setting.name in {
                 "rules.active_pack_version",
                 "signatures.local_count",
                 "signatures.applied_count",
-            } and setting.value < 0:
+            } and isinstance(value, int) and value < 0:
                 raise ValueError(f"Valeur négative pour {setting.name}")
-            if setting.name in {"signatures.local_count", "signatures.applied_count"} and setting.value > 1_000_000:
+            if (
+                setting.name in {"signatures.local_count", "signatures.applied_count"}
+                and isinstance(value, int)
+                and value > 1_000_000
+            ):
                 raise ValueError(f"Nombre de signatures excessif: {setting.name}")
             if setting.name in {
                 "filesystem.follow_symlinks",
                 "archives.decompress",
                 "privacy.remote_upload",
                 "privacy.export_paths",
-            } and setting.value:
+            } and value:
                 raise ValueError(f"Option interdite par la politique: {setting.name}")
             if setting.name in {"rules.active_pack_sha256", "signatures.local_sha256",
                                 "signatures.applied_sha256", "models.temporal_expected_sha256"}:
-                if len(setting.value) != 64 or any(c not in "0123456789abcdef" for c in setting.value):
+                if not isinstance(value, str) or len(value) != 64 or any(
+                    c not in "0123456789abcdef" for c in value
+                ):
                     raise ValueError(f"Empreinte invalide pour {setting.name}")
             if setting.name in {
                 "exclusions.global",
@@ -380,9 +389,11 @@ class PolicySnapshot:
                 "exclusions.profile",
                 "surveillance.internal_exclusions",
             }:
-                if len(setting.value) > 10_000:
+                if not isinstance(value, tuple):
+                    raise ValueError(f"Type de chemin incorrect: {setting.name}")
+                if len(value) > 10_000:
                     raise ValueError(f"Trop d'exclusions: {setting.name}")
-                for path in setting.value:
+                for path in value:
                     if type(path) is not str:
                         raise ValueError(f"Type de chemin incorrect: {setting.name}")
                     parsed = Path(path)

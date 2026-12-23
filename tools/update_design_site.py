@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = {
     "docs/index.html": (
@@ -43,7 +42,9 @@ def update_site(root: Path = ROOT) -> None:
         content = page.read_text(encoding="utf-8")
         if 'id="design-system"' in content:
             if section not in content:
-                raise ValueError(f"Design section differs from expected content: {relative}")
+                raise ValueError(
+                    f"Design section differs from expected content: {relative}"
+                )
             continue
         if content.count(NEEDLE) != 1:
             raise ValueError(f"Unexpected site structure: {relative}")

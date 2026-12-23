@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from types import MappingProxyType
 
-import yara
+import yara  # type: ignore[import-not-found]
 from cryptography.fernet import Fernet
 
 import offline
@@ -604,7 +604,7 @@ class Store:
         file_events = source in FILE_ONLY_SOURCES
         n = analyzed = incomplete = excluded_count = error_count = 0
         limits = set()
-        engine_runs = {}
+        engine_runs: dict[str, list[dict[str, str | None]]] = {}
         fatal_error = None
         cancelled = False
         traversal_limited = False
@@ -631,7 +631,7 @@ class Store:
                     traversal_limited = True
                     break
                 status = "error"
-                telemetry = {}
+                telemetry: dict[str, dict[str, str | None]] = {}
                 try:
                     if traversal_error is not None:
                         raise traversal_error

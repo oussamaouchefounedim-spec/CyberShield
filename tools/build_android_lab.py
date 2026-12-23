@@ -5,11 +5,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "CYBERSHIELD_4_PHASE25" / "app" / "mobile"
@@ -33,22 +32,31 @@ def run(args: list[str], *, cwd: Path | None = None) -> str:
 def sdk_root(explicit: Path | None) -> Path:
     candidates = [
         explicit,
-        Path(os.environ["ANDROID_SDK_ROOT"]) if os.environ.get("ANDROID_SDK_ROOT") else None,
+        Path(os.environ["ANDROID_SDK_ROOT"])
+        if os.environ.get("ANDROID_SDK_ROOT")
+        else None,
         Path(os.environ["ANDROID_HOME"]) if os.environ.get("ANDROID_HOME") else None,
         Path(os.environ["LOCALAPPDATA"]) / "Android" / "Sdk"
         if os.environ.get("LOCALAPPDATA")
         else None,
     ]
     for candidate in candidates:
-        if candidate and (candidate / "platforms" / "android-35" / "android.jar").is_file():
+        if (
+            candidate
+            and (candidate / "platforms" / "android-35" / "android.jar").is_file()
+        ):
             return candidate
     raise FileNotFoundError("Android SDK platform android-35 was not found")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sdk", type=Path, help="Android SDK root (otherwise use environment)")
-    parser.add_argument("--output", type=Path, required=True, help="new unsigned APK path")
+    parser.add_argument(
+        "--sdk", type=Path, help="Android SDK root (otherwise use environment)"
+    )
+    parser.add_argument(
+        "--output", type=Path, required=True, help="new unsigned APK path"
+    )
     args = parser.parse_args()
 
     sdk = sdk_root(args.sdk)
@@ -56,7 +64,9 @@ def main() -> int:
     build_tools_root = sdk / "build-tools"
     versions = sorted(
         (p for p in build_tools_root.iterdir() if p.is_dir()),
-        key=lambda p: tuple(int(part) if part.isdigit() else 0 for part in p.name.split(".")),
+        key=lambda p: tuple(
+            int(part) if part.isdigit() else 0 for part in p.name.split(".")
+        ),
     )
     if not versions:
         raise FileNotFoundError("Android SDK build-tools were not found")
@@ -149,14 +159,16 @@ def main() -> int:
             "uses-permission: name='android.permission.POST_NOTIFICATIONS'",
         )
         if any(value not in metadata for value in expected_metadata):
-            raise ValueError("Built APK metadata does not match the Android laboratory manifest")
+            raise ValueError(
+                "Built APK metadata does not match the Android laboratory manifest"
+            )
 
         digest = hashlib.sha256(unaligned.read_bytes()).hexdigest()
         fd = os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(fd, "wb") as destination, unaligned.open("rb") as source:
             shutil.copyfileobj(source, destination)
 
-    print(f"PASS: Android laboratory APK compiled and zipalign-verified")
+    print("PASS: Android laboratory APK compiled and zipalign-verified")
     print(f"Package: {PACKAGE}; versionCode: {VERSION_CODE}; minSdk: 28; targetSdk: 35")
     print("Signing: unsigned; no distribution signature or release artifact produced")
     print(f"Output: {output}")

@@ -40,14 +40,15 @@ def private(path, directory=False):
     ):
         raise PermissionError("Objet de stockage non autorisé")
     if os.name != "nt":
-        if info.st_uid != os.getuid():
+        getuid = getattr(os, "getuid", None)
+        if getuid is None or info.st_uid != getuid():
             raise PermissionError("Propriétaire incorrect")
         path.chmod(0o700 if directory else 0o600)
         return
-    import ntsecuritycon as nt
-    import pywintypes
-    import win32api
-    import win32security as sec
+    import ntsecuritycon as nt  # type: ignore[import-untyped]
+    import pywintypes  # type: ignore[import-untyped]
+    import win32api  # type: ignore[import-untyped]
+    import win32security as sec  # type: ignore[import-untyped]
 
     try:
         token = sec.OpenProcessToken(win32api.GetCurrentProcess(), nt.TOKEN_QUERY)
@@ -218,7 +219,7 @@ class Core:
                 return False
 
     def recent(self):
-        rows = []
+        rows: list[tuple[str, str, str, str]] = []
         if not self.available:
             return rows
         with self.lock:
