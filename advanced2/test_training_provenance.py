@@ -47,7 +47,7 @@ class TestProvenance(unittest.TestCase):
     def test_incomplete(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            d = root / "docs/training"
+            d = root / "training"
             d.mkdir(parents=True)
             (d / "inventory.json").write_text("{}")
             (d / "sources.json").write_text("[]")

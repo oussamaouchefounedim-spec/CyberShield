@@ -15,7 +15,7 @@ class TrainingLabTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        shutil.copytree("docs/training/fixtures", self.root, dirs_exist_ok=True)
+        shutil.copytree("training/fixtures", self.root, dirs_exist_ok=True)
         self.file = self.root / "early_train.json"
 
     def manifest(self):

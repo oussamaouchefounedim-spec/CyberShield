@@ -14,7 +14,7 @@ import onnxruntime as ort
 import psutil
 from onnx import TensorProto, helper, numpy_helper
 
-MANIFEST = Path("docs/training/ember.json")
+MANIFEST = Path("training/ember.json")
 LAB = Path("build/experiments")
 SEED = 42
 

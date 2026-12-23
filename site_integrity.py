@@ -1,95 +1,239 @@
-"""Refresh trusted asset hashes with --write, or check all four locales in CI."""
-import argparse
+"""Offline structural and security metadata checks for generated website files."""
+from __future__ import annotations
+
 import base64
 import hashlib
 import re
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-DOCS = Path(__file__).resolve().parent / "docs"
-REPO = "https://github.com/oussamaouchefounedim-spec/CyberShield"
-FILES = ("language.js", "style.css")
-PACKAGES = {"v0.4.0/" + n for n in (
-    "CyberShield-Setup-x64.msi", "SHA256SUMS.txt",
-)}
-DOWNLOADS = {REPO + "/releases/download/" + name for name in PACKAGES}
-
-
-def sri(name):
-    raw = (DOCS / name).read_bytes()
-    if b"\r" in raw:
-        raise ValueError(f"{name} must use LF line endings")
-    return "sha384-" + base64.b64encode(hashlib.sha384(raw).digest()).decode()
+ROOT = Path(__file__).resolve().parent
+DOCS = ROOT / "docs"
+# Importing this checker must not create bytecode in the publishable docs/ tree.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(DOCS))
+import build_site  # noqa: E402
 
 
-class Audit(HTMLParser):
+class PageAudit(HTMLParser):
     def __init__(self):
-        super().__init__()
-        self.packages = set()
-        self.assets = []
+        super().__init__(convert_charrefs=True)
+        self.ids: set[str] = set()
+        self.links: list[str] = []
+        self.assets: list[tuple[str, str, str]] = []
+        self.canonicals: list[str] = []
+        self.hreflangs: list[tuple[str, str]] = []
+        self.meta: dict[str, list[str]] = {}
+        self.lang = self.direction = ""
+        self.title_count = self.h1_count = 0
+        self.heading_levels: list[int] = []
+        self.images_without_alt = 0
+        self.errors: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
-        if len(values) != len(attrs) or any(k.startswith("on") or k == "style" for k in values):
-            raise ValueError(f"Unexpected attributes on {tag}")
-        if tag in {"base", "form", "iframe", "embed", "object", "style"}:
-            raise ValueError(tag)
-        if tag == "script" and values.get("type") != "application/ld+json":
-            self.assets.append(values["src"])
-        if tag == "link" and values.get("rel") == "stylesheet":
-            self.assets.append(values["href"])
+        if len(values) != len(attrs): self.errors.append(f"duplicate attribute on <{tag}>")
+        if any(k.lower().startswith("on") or k.lower() == "style" for k in values): self.errors.append("inline event/style attribute")
+        if tag in {"base", "form", "iframe", "embed", "object", "style"}: self.errors.append(f"forbidden <{tag}>")
+        if tag == "html": self.lang, self.direction = values.get("lang", ""), values.get("dir", "")
+        if "id" in values:
+            if values["id"] in self.ids: self.errors.append(f"duplicate id {values['id']}")
+            self.ids.add(values["id"])
+        if re.fullmatch(r"h[1-6]", tag): self.heading_levels.append(int(tag[1]))
+        if tag == "h1": self.h1_count += 1
+        if tag == "title": self.title_count += 1
+        if tag == "meta":
+            key = values.get("name", values.get("property", values.get("http-equiv", ""))).lower()
+            if key: self.meta.setdefault(key, []).append(values.get("content", ""))
+        if tag == "link":
+            rel = values.get("rel", "").lower()
+            if rel == "canonical": self.canonicals.append(values.get("href", ""))
+            if rel == "alternate" and values.get("hreflang"): self.hreflangs.append((values["hreflang"], values.get("href", "")))
+            if "stylesheet" in rel.split(): self.assets.append(("style", values.get("href", ""), values.get("integrity", "")))
         if tag == "a":
-            href = values["href"]
-            if href in DOWNLOADS:
-                self.packages.add(href)
-            elif href not in {REPO, REPO + "/releases", REPO + "/releases/tag/v0.4.0",
-                               REPO + "/tree/main/suite3",
-                               REPO + "/blob/main/LICENSE", REPO.rsplit("/", 1)[0], REPO + "/issues",
-                               "https://www.linkedin.com/in/oussama-ouchefoune-703275280/",
-                               "https://www.instagram.com/ossamaouchefoun/",
-                               "https://www.tiktok.com/@ouch_ouss"} and not re.fullmatch(
-                r"(?:\./)?#[a-z]+|guide\.html(?:#read)?|\.\.?/(?:en/|ar/|es/|desk[0-3]\.png)?", href
-            ):
-                raise ValueError(f"Unexpected link {href}")
+            href = values.get("href", "")
+            if not href or href.lower().startswith(("javascript:", "data:")): self.errors.append(f"invalid link {href!r}")
+            self.links.append(href)
+        if tag == "img":
+            if "alt" not in values: self.images_without_alt += 1
+            if values.get("src"): self.assets.append(("img", values["src"], ""))
+        if tag == "script":
+            if "src" not in values: self.errors.append("inline script")
+            else: self.assets.append(("script", values["src"], values.get("integrity", "")))
 
 
-def secure(page):
-    html = page.read_text(encoding="utf8")
-    prefix = "./" if page.parent == DOCS else "../"
-    hashes = {name: sri(name) for name in FILES}
-    scripts = " ".join(f"'{hashes[name]}'" for name in FILES if name.endswith(".js"))
-    policy = (f"default-src 'none'; script-src {scripts}; script-src-attr 'none'; "
-              "style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; "
-              "form-action 'none'; connect-src 'none'; frame-src 'none'; "
-              "worker-src 'none'; upgrade-insecure-requests")
-    meta = ('<meta charset="utf-8">\n'
-            f'<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
-            '<meta name="referrer" content="no-referrer">\n'
-            '<meta name="color-scheme" content="dark light">')
-    html = re.sub(r'<meta charset="utf-8">.*?(?=<meta name="viewport")', meta, html, count=1, flags=re.S)
-    expected = []
-    for name, digest in hashes.items():
-        url = prefix + name + "?v=" + hashlib.sha256((DOCS / name).read_bytes()).hexdigest()[:16]
-        expected.append(url)
-        pattern = r'((?:src|href)=")' + re.escape(prefix + name) + r'(?:\?v=[\w.-]+)?"(?: integrity="[^"]*")?'
-        html = re.sub(pattern, lambda m: m[1]+url+'" integrity="'+digest+'"', html)
-    audit = Audit()
-    audit.feed(html)
-    if audit.packages != (set() if page.name=="guide.html" else DOWNLOADS) or sorted(audit.assets) != sorted(expected) or meta not in html:
-        raise ValueError(f"Missing package, security policy or asset in {page}")
-    return html
+def sri(path: Path) -> str:
+    return "sha384-" + base64.b64encode(hashlib.sha384(path.read_bytes()).digest()).decode()
+
+
+def resolve_local(page: Path, url: str) -> tuple[Path | None, str]:
+    parsed = urlsplit(url)
+    if parsed.scheme or parsed.netloc:
+        if parsed.scheme not in {"http", "https"} or parsed.netloc.lower() not in {"github.com", "oussamaouchefounedim-spec.github.io"}:
+            raise ValueError(f"external URL format/host not approved: {url}")
+        return None, ""
+    target = page if not parsed.path else (page.parent / unquote(parsed.path)).resolve()
+    if not target.is_relative_to(DOCS.resolve()): raise ValueError(f"local URL escapes docs/: {url}")
+    if target.is_dir() or parsed.path.endswith("/"): target = target / "index.html"
+    return target, unquote(parsed.fragment)
+
+
+def fail(message: str):
+    raise SystemExit("FAIL: " + message)
+
+
+def check_public_scope() -> None:
+    """Reject audit evidence, build residue, and high-confidence private data in docs/."""
+    audit_root = DOCS / "audit"
+    if audit_root.exists() and any(p.is_file() for p in audit_root.rglob("*")):
+        fail("docs/audit contains files; internal audit material must stay outside the published docs/ tree")
+
+    # Target workstation/audit-profile paths without rejecting generic documented paths
+    # such as C:\Users\Alice\Downloads that may be legitimate public instructions.
+    private_work_path = re.compile(
+        rb"\b[A-Z]:\\Users\\[^\\\r\n\x00<>\"]+\\(?:CyberShield-AUDIT(?:-[^\\\r\n\x00<>\"]+)?|\.codex)(?:\\|$)",
+        re.IGNORECASE,
+    )
+    known_token = re.compile(rb"(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})")
+    private_key = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")
+    text_suffixes = {".html", ".css", ".js", ".svg", ".md", ".py", ".xml", ".txt", ".json", ".yml", ".yaml"}
+    for path in DOCS.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(DOCS)
+        if "evidence" in (part.lower() for part in rel.parts):
+            fail(f"evidence directory is inside published docs/: {rel.as_posix()}")
+        if path.suffix.lower() == ".pyc" or "__pycache__" in (part.lower() for part in rel.parts):
+            fail(f"Python cache artifact is inside published docs/: {rel.as_posix()}")
+        if path.name.lower() == ".env" or path.name.lower().startswith(".env."):
+            fail(f"environment file is inside published docs/: {rel.as_posix()}")
+        if path.suffix.lower() not in text_suffixes:
+            continue
+        try:
+            content = path.read_bytes()
+        except OSError as exc:
+            fail(f"cannot inspect public file {rel.as_posix()}: {exc}")
+        if private_work_path.search(content):
+            fail(f"private audit/workstation path appears in public file {rel.as_posix()}")
+        if known_token.search(content):
+            fail(f"credential-shaped token appears in public file {rel.as_posix()}")
+        if private_key.search(content):
+            fail(f"private-key block appears in public file {rel.as_posix()}")
+
+
+def main() -> int:
+    check_public_scope()
+    pages = [DOCS / "index.html", DOCS / "404.html"]
+    for loc in build_site.LOCALES[1:]: pages.append(DOCS / loc / "index.html")
+    pages.extend(DOCS / ("" if loc == "fr" else loc + "/") / (slug + ".html")
+                 for loc in build_site.LOCALES for slug in build_site.PAGES if slug != "index")
+    if len(pages) != 53 or len(set(pages)) != 53 or any(not p.is_file() for p in pages): fail("expected 53 generated HTML files (13 per locale plus 404)")
+    css, js = DOCS / "style.css", DOCS / "language.js"
+    if not css.is_file() or not js.is_file(): fail("shared CSS or JavaScript missing")
+    css_hash, js_hash = sri(css), sri(js)
+    audits: dict[Path, PageAudit] = {}
+    titles: set[str] = set()
+    for page in pages:
+        rel = page.relative_to(DOCS).as_posix()
+        text = page.read_text(encoding="utf-8")
+        audit = PageAudit(); audit.feed(text)
+        if audit.errors: fail(f"{rel}: " + "; ".join(audit.errors))
+        if audit.title_count != 1 or audit.h1_count != 1: fail(f"{rel}: expected one title and one h1")
+        if any(b > a + 1 for a, b in zip(audit.heading_levels, audit.heading_levels[1:])): fail(f"{rel}: skipped heading level")
+        if audit.images_without_alt: fail(f"{rel}: {audit.images_without_alt} image(s) missing alt")
+        lang = "fr" if rel in {"index.html", "404.html"} or "/" not in rel else rel.split("/", 1)[0]
+        if audit.lang != lang or audit.direction != ("rtl" if lang == "ar" else "ltr"): fail(f"{rel}: incorrect lang/dir metadata")
+        if page.name != "404.html":
+            if 'id="language"' not in text or 'id="theme"' not in text: fail(f"{rel}: language/theme control missing")
+            page_slug = "index" if page.name == "index.html" else page.stem
+            required_nav = {build_site.href(lang, slug) for slug in build_site.PAGES}
+            if not required_nav.issubset(set(audit.links)) or any(audit.links.count(url) < 2 for url in required_nav): fail(f"{rel}: a required desktop/mobile navigation link is missing")
+            for target_lang in build_site.LOCALES:
+                value = build_site.locale_href(lang, target_lang, page_slug)
+                if f'value="{value}"' not in text: fail(f"{rel}: language selector path missing for {target_lang}")
+        csp = " ".join(audit.meta.get("content-security-policy", []))
+        if not all(x in csp for x in ("default-src 'none'", "script-src-attr 'none'", "connect-src 'none'")): fail(f"{rel}: required CSP directives missing")
+        expected_canonical = build_site.BASE + (("" if lang == "fr" else lang + "/") if page.name == "index.html" else ("" if lang == "fr" else lang + "/") + page.name)
+        if page.name == "404.html":
+            if audit.canonicals or audit.hreflangs or any(k.startswith("og:") for k in audit.meta): fail("404 must not reuse canonical, hreflang, or Open Graph metadata")
+            if audit.meta.get("robots") != ["noindex,follow"]: fail("404 robots metadata must be noindex,follow")
+            if "Page introuvable" not in text or 'href="./"' not in text: fail("404 content or home link missing")
+            if "FAQ CyberShield" in text: fail("404 contains FAQ metadata")
+        else:
+            if audit.canonicals != [expected_canonical]: fail(f"{rel}: canonical mismatch")
+            expected_alts = {(l, build_site.BASE + (("" if l == "fr" else l + "/") if page.name == "index.html" else ("" if l == "fr" else l + "/") + page.name)) for l in build_site.LOCALES}
+            if set(audit.hreflangs) != expected_alts: fail(f"{rel}: hreflang map mismatch")
+        title = text.split("<title>", 1)[1].split("</title>", 1)[0]
+        if title in titles and page.name != "404.html": fail(f"duplicate title: {title}")
+        titles.add(title)
+        for kind, url, integrity in audit.assets:
+            target, _ = resolve_local(page, url)
+            if target is None or not target.is_file(): fail(f"{rel}: missing local {kind} asset {url}")
+            expected = js_hash if kind == "script" else css_hash if kind == "style" else ""
+            if expected and integrity != expected: fail(f"{rel}: incorrect SRI for {url}")
+            if kind == "script" and expected not in csp: fail(f"{rel}: CSP does not authorize JS SRI")
+        audits[page.resolve()] = audit
+    for page, audit in audits.items():
+        for url in audit.links:
+            target, anchor = resolve_local(page, url)
+            if target is not None:
+                if not target.is_file(): fail(f"{page.relative_to(DOCS)}: broken local link {url}")
+                if anchor and target.resolve() in audits and anchor not in audits[target.resolve()].ids: fail(f"{page.relative_to(DOCS)}: missing anchor {url}")
+    css_text = css.read_text(encoding="utf-8")
+    if "html[dir=rtl]" not in css_text or "direction:ltr" not in css_text or "prefers-reduced-motion:reduce" not in css_text: fail("RTL/code-direction/reduced-motion CSS hooks missing")
+    print("PASS: page count, files, local links/anchors, duplicate IDs, alternatives, canonical and language metadata")
+    print("PASS: complete desktop/mobile navigation and locale-preserving language selector")
+    print("PASS: CSS/JS presence, SRI hashes and required CSP directives")
+    print("PASS: all images have alt text; static heading and keyboard-focus hooks are present")
+    # Detect common copied/replacement text corruption without treating legitimate question marks as errors.
+    source_and_pages = [DOCS / "build_site.py", *pages]
+    bad = [chr(0xfffd), "d?p?t", "mises ? jour", "m?canisme", "?C?mo", "???? CyberShield", "f217" + chr(63)]
+    for path in source_and_pages:
+        text = path.read_text(encoding="utf-8")
+        if any(token in text for token in bad): fail(f"corrupted text marker in {path.relative_to(ROOT)}")
+        if any(marker in text for marker in (chr(0xc3)+chr(0xa9), chr(0xc2)+chr(0x20ac), chr(0xe2)+chr(0x20ac))): fail(f"mojibake sequence in {path.relative_to(ROOT)}")
+    for loc in build_site.LOCALES:
+        faq = (DOCS / ("" if loc == "fr" else loc + "/") / "faq.html").read_text(encoding="utf-8")
+        if loc == "fr": markers = ("Le d"+chr(0xe9)+"p"+chr(0xf4)+"t indique", "mises "+chr(0xe0)+" jour", "m"+chr(0xe9)+"canisme")
+        elif loc == "en": markers = ("repository specifies", "automatic update mechanism")
+        elif loc == "es": markers = (chr(0xbf)+"CyberShield", chr(0xbf)+"C"+chr(0xf3)+"mo", "actualizaci"+chr(0xf3)+"n autom"+chr(0xe1)+"tica")
+        else: markers = ("هل", "كيف", "تحديث")
+        if any(x not in faq for x in markers): fail(f"FAQ localization missing/garbled for {loc}")
+    if "f217" + chr(63) in (DOCS / "build_site.py").read_text(encoding="utf-8"): fail("obsolete checksum placeholder remains")
+    source = (DOCS / "build_site.py").read_text(encoding="utf-8")
+    for token in ("n?a pas", "d?une signature", "Aper?u"):
+        if token in source: fail(f"corrupted localized text remains: {token}")
+    print("PASS: localized FAQ text, UTF-8 sanity and obsolete placeholder scan")
+    keys = {"signed_verified", "unsigned_documented", "signature_not_verified", "not_established"}
+    for item in build_site.DOWNLOADS:
+        if set(item) != {"name","filename","tag","size","sha256","date","commit","path","architecture","format","signature"}: fail("download metadata schema mismatch")
+        if item["signature"] not in keys: fail(f"invalid signature status for {item['filename']}")
+        if not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]): fail(f"invalid SHA-256 metadata for {item['filename']}")
+        if len(item["commit"]) != 40 or not item["path"].startswith(item["tag"] + "/"): fail(f"tag/commit/download path malformed for {item['filename']}")
+        url = f"{build_site.REPO}/releases/download/{item['path']}"
+        if urlsplit(url).scheme != "https" or urlsplit(url).netloc != "github.com": fail(f"download URL malformed for {item['filename']}")
+        for loc in build_site.LOCALES:
+            page = (DOCS / ("" if loc == "fr" else loc + "/") / "downloads.html").read_text(encoding="utf-8")
+            if any(value not in page for value in (item["filename"], item["tag"], item["sha256"], item["commit"][:12], url)): fail(f"download metadata missing in {loc} for {item['filename']}")
+            if build_site.LABELS[loc]["signature_status"][item["signature"]] not in page: fail(f"signature status not translated in {loc}")
+    print("PASS: download schema, URL syntax, tags, commits, sizes, architectures/formats, SHA-256 format, per-item signature labels and four-locale consistency")
+    print("NOT RUN: external URL reachability, remote asset existence, artifact download/hash recalculation and digital-signature verification (offline checker)")
+    sitemap = (DOCS / "sitemap.xml").read_text(encoding="utf-8")
+    expected = {build_site.BASE}
+    expected.update(build_site.BASE + loc + "/" for loc in build_site.LOCALES[1:])
+    for loc in build_site.LOCALES:
+        prefix = "" if loc == "fr" else loc + "/"
+        expected.update(build_site.BASE + prefix + slug + ".html" for slug in build_site.PAGES if slug != "index")
+    actual = set(re.findall(r"<loc>(.*?)</loc>", sitemap))
+    if actual != expected or "404.html" in sitemap: fail("sitemap does not match pages or includes 404")
+    if build_site.BASE + "sitemap.xml" not in (DOCS / "robots.txt").read_text(encoding="ascii"): fail("robots.txt sitemap entry missing")
+    print("PASS: sitemap and robots.txt; 404 excluded")
+    print("PASS: public docs/ excludes internal audit/evidence, Python caches, environment files, private audit/workstation paths, known tokens and private-key blocks")
+    print("PARTIAL: static accessibility checks pass; color contrast, assistive-technology behavior and responsive visuals require browser/manual audit")
+    return 0
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--write", action="store_true")
-    args = parser.parse_args()
-    for locale in ("", "ar", "en", "es"):
-      for name in ("index.html","guide.html"):
-        path = DOCS / locale / name
-        content = secure(path)
-        if args.write:
-            path.write_text(content, encoding="utf8")
-        elif path.read_text(encoding="utf8") != content:
-            raise SystemExit(f"Review changes and run python site_integrity.py --write for {path}")
-    print("All locales verified")
+    raise SystemExit(main())

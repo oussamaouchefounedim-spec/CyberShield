@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-TRAINING = BASE / "docs" / "training"
+TRAINING = BASE / "training"
 LEGACY = {"build/headers.csv", "build/large.csv.gz"}
 
 
@@ -16,7 +16,7 @@ def sha(path):
 
 
 def inspect_sources(root=BASE):
-    directory = root / "docs/training"
+    directory = root / "training"
     inventory = json.loads((directory / "inventory.json").read_bytes())
     sources = json.loads((directory / "sources.json").read_bytes())
     indexed = {}

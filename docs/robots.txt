@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://oussamaouchefounedim-spec.github.io/CyberShield/sitemap.xml
