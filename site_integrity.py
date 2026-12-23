@@ -208,7 +208,9 @@ def main() -> int:
     print("PASS: localized FAQ text, UTF-8 sanity and obsolete placeholder scan")
     keys = {"signed_verified", "unsigned_documented", "signature_not_verified", "not_established"}
     for item in build_site.DOWNLOADS:
-        if set(item) != {"name","filename","tag","size","sha256","date","commit","path","architecture","format","signature"}: fail("download metadata schema mismatch")
+        required = {"name","filename","tag","size","sha256","date","commit","path","architecture","format","signature"}
+        if not required.issubset(item) or set(item) - required not in (set(), {"preview"}): fail("download metadata schema mismatch")
+        if "preview" in item and item["preview"] is not True: fail(f"invalid prerelease marker for {item['filename']}")
         if item["signature"] not in keys: fail(f"invalid signature status for {item['filename']}")
         if not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]): fail(f"invalid SHA-256 metadata for {item['filename']}")
         if len(item["commit"]) != 40 or not item["path"].startswith(item["tag"] + "/"): fail(f"tag/commit/download path malformed for {item['filename']}")
