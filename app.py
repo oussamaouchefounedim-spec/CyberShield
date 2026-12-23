@@ -11,7 +11,8 @@ from pathlib import Path
 
 import psutil
 from cryptography.fernet import InvalidToken
-from PySide6.QtCore import QLockFile, QStandardPaths, QTimer
+from PySide6.QtCore import QBuffer, QIODevice, QLockFile, QStandardPaths, QTimer
+from PySide6.QtGui import QFont, QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -25,7 +26,6 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QWidget,
 )
-from reportlab.pdfgen.canvas import Canvas
 
 import activity
 import offline
@@ -96,78 +96,99 @@ def export_report(db, sid, path, ext):
         (sid,),
     )
     public_entries = public_report["entries"]
-    with open(path, "xb") as f:
-        if ext == "json":
-            document = {
-                "analyse": summary,
-                "bilan": counts,
-                "rapport": public_report,
-                "résultats": [
-                    {
-                        "fichier": public_entries[index - 1]["path"],
-                        "score": row[0],
-                        "sha256": row[1],
-                        "entropie": row[2],
-                        "motif": public_entries[index - 1]["reason"],
-                        "état": public_entries[index - 1]["status"],
-                    }
-                    for index, row in enumerate(rows, 1)
-                ],
-            }
-            f.write(json.dumps(document, ensure_ascii=False, indent=2).encode("utf-8"))
-        else:
-            c = Canvas(f)
+    if ext == "json":
+        document = {
+            "analyse": summary,
+            "bilan": counts,
+            "rapport": public_report,
+            "r\u00e9sultats": [
+                {
+                    "fichier": public_entries[index - 1]["path"],
+                    "score": row[0],
+                    "sha256": row[1],
+                    "entropie": row[2],
+                    "motif": public_entries[index - 1]["reason"],
+                    "\u00e9tat": public_entries[index - 1]["status"],
+                }
+                for index, row in enumerate(rows, 1)
+            ],
+        }
+        with open(path, "xb") as output:
+            output.write(json.dumps(document, ensure_ascii=False, indent=2).encode("utf-8"))
+        return
 
-            def header():
-                c.setFont("Helvetica-Bold", 18)
-                c.drawString(32, 790, "CyberShield    /    Rapport local")
-                c.setFont("Helvetica", 11)
-                c.drawString(32, 760, summary)
-                c.drawString(
-                    32,
-                    742,
-                    f"Début {report.started_at or 'inconnu'} · Fin {report.finished_at or 'inconnue'} · Cible {report.target_type}",
-                )
-                c.drawString(32, 724, counts)
-                policy = public_report.get("policy")
-                y_status = 704
-                if policy:
-                    settings = {setting["name"]: setting["value"] for setting in policy["settings"]}
-                    key_settings = (
-                        f"Limite {settings['scan.max_file_bytes']} octets · "
-                        f"YARA {settings['yara.timeout_seconds']} s · "
-                        f"fichiers simultanés {settings['scan.file_workers']} · "
-                        f"archives décompressées {settings['archives.decompress']} · "
-                        f"liens suivis {settings['filesystem.follow_symlinks']} · "
-                        f"paquet v{settings['rules.active_pack_version']}"
-                    )
-                    c.setFont("Helvetica", 8)
-                    c.drawString(32, y_status, key_settings[:130])
-                    y_status -= 11
-                c.setFont("Helvetica", 8)
-                for engine in public_report["engines"]:
-                    line = f"{engine['name']}: {engine['status']} — {engine['reason']}"
-                    c.drawString(32, y_status, line[:130])
-                    y_status -= 11
+    # Qt creates the PDF in memory first so the final path is still opened
+    # exclusively; an existing report is never overwritten.
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    pdf = QPdfWriter(buffer)
+    pdf.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    pdf.setResolution(72)
+    painter = QPainter(pdf)
+    if not painter.isActive():
+        buffer.close()
+        raise OSError("Impossible d'initialiser le g\u00e9n\u00e9rateur PDF")
 
-            header()
-            y = 616
-            for index, (s, h, e) in enumerate(rows, 1):
-                item = public_entries[index - 1]
-                if y < 65:
-                    c.showPage()
-                    header()
-                    y = 616
-                c.setFont("Helvetica", 10)
-                c.drawString(
-                    32,
-                    y,
-                    f"{s} [{item['status']}] {item['path']}  {item['reason'][:45]}",
-                )
-                c.setFont("Courier", 9)
-                c.drawString(32, y - 13, h)
-                y -= 34
-            c.save()
+    page_width = pdf.width()
+    page_height = pdf.height()
+    bottom = page_height - 48
+
+    def header():
+        painter.setFont(QFont("Sans Serif", 18, QFont.Weight.Bold))
+        painter.drawText(32, 48, "CyberShield    /    Rapport local")
+        painter.setFont(QFont("Sans Serif", 10))
+        painter.drawText(32, 78, summary[: page_width // 5])
+        painter.drawText(
+            32,
+            96,
+            f"D\u00e9but {report.started_at or 'inconnu'} | Fin {report.finished_at or 'inconnue'} | Cible {report.target_type}",
+        )
+        painter.drawText(32, 114, counts[: page_width // 5])
+        policy = public_report.get("policy")
+        y_status = 132
+        if policy:
+            settings = {setting["name"]: setting["value"] for setting in policy["settings"]}
+            key_settings = (
+                f"Limite {settings['scan.max_file_bytes']} octets | "
+                f"YARA {settings['yara.timeout_seconds']} s | "
+                f"fichiers simultan\u00e9s {settings['scan.file_workers']} | "
+                f"archives d\u00e9compress\u00e9es {settings['archives.decompress']} | "
+                f"liens suivis {settings['filesystem.follow_symlinks']} | "
+                f"paquet v{settings['rules.active_pack_version']}"
+            )
+            painter.setFont(QFont("Sans Serif", 8))
+            painter.drawText(32, y_status, key_settings[: page_width // 5])
+            y_status += 14
+        painter.setFont(QFont("Sans Serif", 8))
+        for engine in public_report["engines"]:
+            line = f"{engine['name']}: {engine['status']} - {engine['reason']}"
+            painter.drawText(32, y_status, line[: page_width // 5])
+            y_status += 12
+        return y_status + 12
+
+    try:
+        y = header()
+        for index, (score, sha, entropy) in enumerate(rows, 1):
+            item = public_entries[index - 1]
+            if y + 32 > bottom:
+                if not pdf.newPage():
+                    raise OSError("Impossible de cr\u00e9er une page PDF")
+                y = header()
+            painter.setFont(QFont("Sans Serif", 9))
+            painter.drawText(
+                32,
+                y,
+                f"{score} [{item['status']}] {item['path']}  {item['reason'][:45]}",
+            )
+            painter.setFont(QFont("Monospace", 8))
+            painter.drawText(32, y + 13, sha)
+            y += 34
+    finally:
+        painter.end()
+        buffer.close()
+
+    with open(path, "xb") as output:
+        output.write(bytes(buffer.data()))
 
 
 class App(QWidget):

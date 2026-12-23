@@ -131,6 +131,8 @@ class Tests(unittest.TestCase):
             with patch("app.QFileDialog.getSaveFileName", return_value=(str(dest), "")):
                 a.export(ext)
             self.assertGreater(dest.stat().st_size, 100)
+            if ext == "pdf":
+                self.assertTrue(dest.read_bytes().startswith(b"%PDF-"))
             self.assertNotIn(str(self.root).encode(), dest.read_bytes())
         with patch.object(a, "confirm", return_value=True):
             a.table_view.selectRow(0)
