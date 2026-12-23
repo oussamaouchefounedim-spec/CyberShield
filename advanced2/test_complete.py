@@ -73,9 +73,12 @@ class Complete(unittest.TestCase):
         tick=timer.timeout.connect.call_args.args[0]
         bad=self.base/('0'*32+'.activate')
         bad.write_bytes(bytes([255])*32)
-        for key in (self.uid,self.uid,self.key):
-            toast.forward(self.base,key)
         same_mtime = 1_700_000_000_000_000_000
+        with patch.object(toast.time,'time_ns',return_value=same_mtime), patch.object(
+            toast.time,'perf_counter_ns',side_effect=(1,2,3)
+        ):
+            for key in (self.uid,self.uid,self.key):
+                toast.forward(self.base,key)
         for path in self.base.glob("*.activate"):
             os.utime(path, ns=(same_mtime,same_mtime))
         tick()

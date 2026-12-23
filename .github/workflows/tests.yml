@@ -4,6 +4,7 @@ permissions:
   contents: read
 jobs:
   test:
+    name: test (${{ matrix.os }}, Python ${{ matrix.python-version }})
     env:
       QT_QPA_PLATFORM: offscreen
     strategy:
@@ -11,11 +12,17 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            python-version: '3.12'
           - os: ubuntu-latest
+            python-version: '3.12'
           - os: macos-15-intel
             arch: x86_64
+            python-version: '3.12'
           - os: macos-15
             arch: arm64
+            python-version: '3.12'
+          - os: windows-latest
+            python-version: '3.13'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python-version }}
       - name: Verify macOS runner architecture
         if: runner.os == 'macOS'
         env:
@@ -43,6 +50,16 @@ jobs:
       - run: python prepare_models.py
       - run: python -m unittest -v
       - run: python -m pytest -q
+      - name: Run advanced2 unit tests
+        working-directory: advanced2
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m unittest -v
+      - name: Run advanced2 pytest suite
+        working-directory: advanced2
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m pytest -q
 
   android-lab-build:
     runs-on: ubuntu-latest
