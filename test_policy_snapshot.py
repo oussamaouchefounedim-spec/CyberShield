@@ -96,6 +96,10 @@ class PolicySnapshotTests(unittest.TestCase):
             ),
         )
         self.assertEqual(PolicySnapshot.from_json(legacy.to_json()), legacy)
+        context = self.store._prepared_policy_context
+        self.store._prepared_policy_context = replace(context, snapshot=legacy)
+        sid = self.scan_with(legacy)
+        self.assertEqual(ScanReport.from_store(self.store.db, sid).state, ScanState.COMPLETE)
 
     def test_directory_entry_budget_records_partial_instead_of_clean(self):
         import engine

@@ -566,7 +566,7 @@ class Store:
                 for setting in policy_snapshot.settings
                 if setting.name == "scan.max_entries"
             ),
-            None,
+            MAX_SCAN_ENTRIES if policy_snapshot.policy_version == 1 else None,
         )
         if entry_limit is None:
             raise ValueError("La politique ne contient pas de limite de parcours")
