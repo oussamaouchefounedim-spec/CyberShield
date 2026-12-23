@@ -24,6 +24,11 @@ class BuildTests(unittest.TestCase):
             name = normalize(requirement.split("=")[0].rstrip(">"))
             self.assertIn(name, names)
 
+    def test_windows_package_license_inventory_matches_current_runtime(self):
+        packaging = (windows.ROOT / "tools/package_windows.py").read_text()
+        self.assertNotIn('    "pillow",', packaging)
+        self.assertNotIn('    "reportlab",', packaging)
+
     def test_failed_build_propagates_exit(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(subprocess.CalledProcessError) as raised:

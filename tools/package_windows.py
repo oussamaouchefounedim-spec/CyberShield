@@ -34,8 +34,6 @@ for name in [
     "pycparser",
     "numpy",
     "onnxruntime",
-    "pillow",
-    "reportlab",
     "charset-normalizer",
     "watchdog",
     "yara-python",
