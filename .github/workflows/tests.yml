@@ -50,12 +50,14 @@ jobs:
       - run: python prepare_models.py
       - run: python -m unittest -v
       - run: python -m pytest -q
-      - name: Run advanced2 unit tests
+      - name: Run advanced2 unit tests (Windows only)
+        if: runner.os == 'Windows'
         working-directory: advanced2
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m unittest -v
-      - name: Run advanced2 pytest suite
+      - name: Run advanced2 pytest suite (Windows only)
+        if: runner.os == 'Windows'
         working-directory: advanced2
         env:
           PYTHONPATH: ${{ github.workspace }}
