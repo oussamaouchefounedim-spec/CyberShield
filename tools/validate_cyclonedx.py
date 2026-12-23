@@ -11,7 +11,14 @@ from urllib.parse import quote
 SUPPORTED_SPEC_VERSIONS = {"1.4", "1.5", "1.6", "1.7"}
 
 
-def validate_and_annotate(path: Path, *, environment: str, commit: str) -> int:
+def validate_and_annotate(
+    path: Path,
+    *,
+    environment: str,
+    commit: str,
+    audit_status: str | None = None,
+    inventory_mode: str | None = None,
+) -> int:
     document = json.loads(path.read_text(encoding="utf-8"))
     if document.get("bomFormat") != "CycloneDX":
         raise ValueError("Le fichier n'est pas une SBOM CycloneDX")
@@ -53,6 +60,10 @@ def validate_and_annotate(path: Path, *, environment: str, commit: str) -> int:
         "org.cybershield:source-commit": commit,
         "org.cybershield:package-index": "https://pypi.org/simple",
     }
+    if audit_status is not None:
+        annotations["org.cybershield:audit-status"] = audit_status
+    if inventory_mode is not None:
+        annotations["org.cybershield:inventory-mode"] = inventory_mode
     existing = {item.get("name"): item for item in properties}
     for name, value in annotations.items():
         if name in existing:
@@ -68,8 +79,16 @@ def main() -> int:
     parser.add_argument("--file", required=True, type=Path)
     parser.add_argument("--environment", required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--audit-status")
+    parser.add_argument("--inventory-mode")
     args = parser.parse_args()
-    count = validate_and_annotate(args.file, environment=args.environment, commit=args.commit)
+    count = validate_and_annotate(
+        args.file,
+        environment=args.environment,
+        commit=args.commit,
+        audit_status=args.audit_status,
+        inventory_mode=args.inventory_mode,
+    )
     print(f"CycloneDX {args.file}: {count} composants · environnement {args.environment}")
     return 0
 

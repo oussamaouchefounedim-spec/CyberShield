@@ -128,10 +128,11 @@ jobs:
           --output "${{ runner.temp }}/cybershield-sbom/ci-python-tooling.cdx.json"
       - name: Validate and annotate SBOM
         if: always()
-        run: >-
-          python tools/validate_cyclonedx.py
-          --file "${{ runner.temp }}/cybershield-sbom/ci-python-tooling.cdx.json"
-          --environment ci-python-tooling --commit "$env:GITHUB_SHA"
+        run: |
+          $file = "${{ runner.temp }}/cybershield-sbom/ci-python-tooling.cdx.json"
+          $bom = Get-Content -Raw -Encoding utf8 $file | ConvertFrom-Json
+          $status = if ($bom.vulnerabilities.Count -gt 0) { 'VULNERABILITIES_FOUND' } else { 'CLEAN' }
+          python tools/validate_cyclonedx.py --file $file --environment ci-python-tooling --commit "$env:GITHUB_SHA" --audit-status $status --inventory-mode installed-environment
         shell: pwsh
       - name: Upload Python CI tooling SBOM
         if: always()
