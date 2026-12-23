@@ -17,8 +17,8 @@ from onnxmltools import convert_lightgbm
 from onnxmltools.convert.common.data_types import FloatTensorType
 
 from offline import temporal_threshold, verified
-from training_metrics import metrics, predict
 from training_lab import LAB, MANIFEST, assess, digest, prepare, review, thresholds
+from training_metrics import metrics, predict
 
 
 def dataset():
@@ -98,7 +98,7 @@ def train(*, pe32=False):
             continue
         results[name] = metrics(ty[mask], scores[mask], threshold)
     results["test_count"] = results.pop("test")
-    deployed = verified("temporal.onnx").read_bytes()
+    deployed = verified("temporal.onnx")
     reference = predict(deployed, tx)
     results.update(
         deployed={

@@ -30,13 +30,13 @@ class TestEmberRelease(unittest.TestCase):
             name = "temporal.onnx"
             (root / "checksums.json").write_text(json.dumps(ALLOWED))
             with self.assertRaises(FileNotFoundError):
-                offline.verified.__wrapped__(name)
+                offline.verified(name)
             (root / name).write_bytes(b"damaged")
             with self.assertRaises(ValueError):
-                offline.verified.__wrapped__(name)
+                offline.verified(name)
             (root / "checksums.json").write_text(json.dumps({name: "0" * 64}))
             with self.assertRaises(ValueError):
-                offline.verified.__wrapped__(name)
+                offline.verified(name)
 
     def test_excess(self):
         with (

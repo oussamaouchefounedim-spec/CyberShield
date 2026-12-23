@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import os
 import re
+import stat
 import struct
 from functools import lru_cache
 from pathlib import Path
@@ -10,6 +12,16 @@ from pathlib import Path
 from release_assets import ALLOWED
 
 ROOT = Path(__file__).resolve().parent / "models"
+ASSET_LIMITS = {
+    "language.onnx": 160 * 1024**2,
+    "tokenizer.json": 16 * 1024**2,
+    "topics.json": 8 * 1024**2,
+    "audit_fr.json": 2 * 1024**2,
+    "fr_metrics.json": 2 * 1024**2,
+    "temporal.onnx": 16 * 1024**2,
+    "temporal_metrics.json": 1024**2,
+    "domain_metrics.json": 2 * 1024**2,
+}
 FIELDS = {
     "NumberOfSections": (6, "H"),
     "Characteristics": (22, "H"),
@@ -59,18 +71,64 @@ def features(data):
     ]
 
 
-@lru_cache(maxsize=6)
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Clé de manifeste dupliquée")
+        result[key] = value
+    return result
+
+
+def _same_file_version(left, right):
+    return (
+        os.path.samestat(left, right)
+        and left.st_size == right.st_size
+        and left.st_mtime_ns == right.st_mtime_ns
+        and (
+            os.name == "nt"
+            or getattr(left, "st_ctime_ns", None) == getattr(right, "st_ctime_ns", None)
+        )
+    )
+
+
+def _read_stable_asset(path, maximum):
+    before = path.lstat()
+    if (
+        getattr(before, "st_file_attributes", 0) & 1024
+        or not stat.S_ISREG(before.st_mode)
+        or before.st_size > maximum
+    ):
+        raise ValueError("Ressource locale non conforme")
+    with path.open("rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if not _same_file_version(before, opened):
+            raise ValueError("Ressource remplacée pendant l'ouverture")
+        data = stream.read(maximum + 1)
+        finished = os.fstat(stream.fileno())
+    if (
+        len(data) > maximum
+        or len(data) != before.st_size
+        or not _same_file_version(before, finished)
+        or not _same_file_version(before, path.lstat())
+    ):
+        raise ValueError("Ressource modifiée ou trop volumineuse")
+    return data
+
+
 def verified(name):
-    if name not in ALLOWED:
+    if type(name) is not str or name not in ALLOWED or name not in ASSET_LIMITS:
         raise ValueError("Ressource hors distribution")
-    path = ROOT / name
-    expected = json.loads((ROOT / "checksums.json").read_text())[name]
-    if expected != ALLOWED[name] or path.is_symlink():
-        raise ValueError("Empreinte de référence non autorisée")
-    with path.open("rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != expected:
-            raise ValueError("Modèle local altéré")
-    return path
+    manifest = json.loads(
+        _read_stable_asset(ROOT / "checksums.json", 64 * 1024),
+        object_pairs_hook=_unique_pairs,
+    )
+    if type(manifest) is not dict or manifest != ALLOWED:
+        raise ValueError("Manifeste local non autorisé")
+    data = _read_stable_asset(ROOT / name, ASSET_LIMITS[name])
+    if hashlib.sha256(data).hexdigest() != ALLOWED[name]:
+        raise ValueError("Ressource locale altérée")
+    return data
 
 
 @lru_cache(maxsize=3)
@@ -82,7 +140,7 @@ def session(name):
     opts.inter_op_num_threads = 1
     opts.enable_cpu_mem_arena = False
     return ort.InferenceSession(
-        str(verified(name)), opts, providers=["CPUExecutionProvider"]
+        verified(name), opts, providers=["CPUExecutionProvider"]
     )
 
 
@@ -113,7 +171,7 @@ def temporal_features(data):
 
 @lru_cache(maxsize=1)
 def temporal_threshold():
-    return json.loads(verified("temporal_metrics.json").read_text())["threshold"]
+    return json.loads(verified("temporal_metrics.json"))["threshold"]
 
 
 def temporal_alert(data):
@@ -153,7 +211,7 @@ def check_ember():
 def tokenizer():
     from tokenizers import Tokenizer
 
-    tok = Tokenizer.from_file(str(verified("tokenizer.json")))
+    tok = Tokenizer.from_str(verified("tokenizer.json").decode("utf8"))
     tok.enable_truncation(max_length=128)
     return tok
 
@@ -181,7 +239,7 @@ def embedding(text):
 def language_head():
     import numpy as np
 
-    model = json.loads(verified("topics.json").read_text(encoding="utf8"))
+    model = json.loads(verified("topics.json").decode("utf8"))
     for key in ("weights", "prototypes", "centres"):
         if key in model:
             model[key] = np.asarray(model[key], dtype=np.float32)
