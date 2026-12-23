@@ -185,10 +185,13 @@ def export_report(db, sid, path, ext):
             y += 34
     finally:
         painter.end()
-        buffer.close()
 
+    del painter
+    del pdf
+    pdf_bytes = bytes(buffer.data())
+    buffer.close()
     with open(path, "xb") as output:
-        output.write(bytes(buffer.data()))
+        output.write(pdf_bytes)
 
 
 class App(QWidget):

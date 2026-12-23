@@ -52,8 +52,9 @@ class PolicySnapshotTests(unittest.TestCase):
         snapshot = self.capture()
         values = {setting.name: setting.value for setting in snapshot.settings}
         self.assertEqual(snapshot.policy_id, "cybershield.local.scan")
-        self.assertEqual(snapshot.policy_version, 1)
+        self.assertEqual(snapshot.policy_version, 2)
         self.assertEqual(values["scan.max_file_bytes"], 64 * 1024**2)
+        self.assertEqual(values["scan.max_entries"], 100_000)
         self.assertEqual(values["yara.timeout_seconds"], 2)
         self.assertEqual(values["scan.file_workers"], 1)
         self.assertFalse(values["filesystem.follow_symlinks"])
@@ -81,7 +82,50 @@ class PolicySnapshotTests(unittest.TestCase):
 
     def test_unknown_policy_version_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Version"):
-            replace(self.capture(), policy_version=2)
+            replace(self.capture(), policy_version=3)
+
+    def test_legacy_policy_snapshot_remains_readable(self):
+        snapshot = self.capture()
+        legacy = replace(
+            snapshot,
+            policy_version=1,
+            settings=tuple(
+                setting
+                for setting in snapshot.settings
+                if setting.name != "scan.max_entries"
+            ),
+        )
+        self.assertEqual(PolicySnapshot.from_json(legacy.to_json()), legacy)
+
+    def test_directory_entry_budget_records_partial_instead_of_clean(self):
+        import engine
+
+        folder = self.root / "many-files"
+        folder.mkdir()
+        for index in range(3):
+            (folder / f"sample-{index}.txt").write_text("synthetic", encoding="utf-8")
+
+        with patch.object(engine, "MAX_SCAN_ENTRIES", 2):
+            snapshot = self.store.prepare_policy_snapshot(
+                self.root, targets=(folder,)
+            )
+            self.assertEqual(
+                {setting.name: setting.value for setting in snapshot.settings}[
+                    "scan.max_entries"
+                ],
+                2,
+            )
+            sid = self.store.scan(
+                self.root,
+                threading.Event(),
+                targets=(folder,),
+                policy_snapshot=snapshot,
+            )
+
+        report = ScanReport.from_store(self.store.db, sid)
+        self.assertEqual(report.state, ScanState.PARTIAL)
+        self.assertEqual(report.files_traversed, 1)
+        self.assertTrue(any("Limite de parcours atteinte" in item for item in report.limits))
 
     def test_unknown_parameter_is_rejected(self):
         snapshot = self.capture()

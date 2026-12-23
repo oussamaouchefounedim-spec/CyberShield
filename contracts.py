@@ -158,7 +158,7 @@ class QuarantineRecord:
                 raise ValueError("Référence PolicySnapshot incomplète")
         elif (
             self.policy_id != "cybershield.local.scan"
-            or self.policy_version != 1
+            or self.policy_version not in (1, 2)
             or self.policy_fingerprint is None
         ):
             raise ValueError("Référence PolicySnapshot invalide")
@@ -238,6 +238,7 @@ class PolicySetting:
 
 _POLICY_SETTING_TYPES = {
     "scan.max_file_bytes": int,
+    "scan.max_entries": int,
     "scan.file_workers": int,
     "scan.cancel_granularity": str,
     "scan.file_only_sources": tuple,
@@ -280,7 +281,7 @@ class PolicySnapshot:
     def __post_init__(self) -> None:
         if self.policy_id != "cybershield.local.scan":
             raise ValueError("Identifiant de politique non pris en charge")
-        if self.policy_version != 1 or self.schema_version != 1:
+        if self.policy_version not in (1, 2) or self.schema_version != 1:
             raise ValueError("Version de politique non prise en charge")
         try:
             created = datetime.fromisoformat(self.created_at)
@@ -329,6 +330,10 @@ class PolicySnapshot:
                 raise ValueError("Limite de fichier hors bornes")
             if setting.name == "scan.max_file_bytes" and setting.value != 64 * 1024**2:
                 raise ValueError("La limite doit correspondre au moteur existant")
+            if setting.name == "scan.max_entries" and not 1 <= setting.value <= 100_000:
+                raise ValueError("Limite d'entrees de scan hors bornes")
+            if setting.name == "scan.max_entries" and self.policy_version == 1:
+                raise ValueError("Cette limite requiert la version 2 de la politique")
             if setting.name == "scan.file_workers" and setting.value != 1:
                 raise ValueError("Concurrence de scan non prise en charge")
             exact_values = {
@@ -384,6 +389,8 @@ class PolicySnapshot:
                     if not parsed.is_absolute() or ".." in parsed.parts or "\0" in path:
                         raise ValueError(f"Exclusion dangereuse: {setting.name}")
         required_settings = set(_POLICY_SETTING_TYPES)
+        if self.policy_version == 1:
+            required_settings.remove("scan.max_entries")
         if set(setting_names) != required_settings:
             missing = sorted(required_settings - set(setting_names))
             raise ValueError("Paramètres de politique absents: " + ", ".join(missing))
@@ -482,7 +489,7 @@ class ScanRequest:
         if self.schema_version == 2:
             if (
                 self.policy_id != "cybershield.local.scan"
-                or self.policy_version != 1
+                or self.policy_version not in (1, 2)
                 or not self.policy_fingerprint
                 or len(self.policy_fingerprint) != 64
                 or any(c not in "0123456789abcdef" for c in self.policy_fingerprint)

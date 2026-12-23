@@ -265,8 +265,9 @@ class ScanContractTests(unittest.TestCase):
         self.assertIn("entries", parsed)
 
     def test_json_and_pdf_exports_share_scan_facts_and_redact_profile_path(self):
-        from app import export_report
+        from app import QApplication, export_report
 
+        self.qt = QApplication.instance() or QApplication([])
         report = self.report(self.scan())
         json_path = self.root / "export.json"
         pdf_path = self.root / "export.pdf"

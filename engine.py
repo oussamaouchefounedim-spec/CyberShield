@@ -9,10 +9,12 @@ import stat
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import islice
 from pathlib import Path
 from types import MappingProxyType
 
@@ -31,6 +33,7 @@ from contracts import (
 )
 
 LIMIT = 64 * 1024**2
+MAX_SCAN_ENTRIES = 100_000
 TEST = hashlib.sha256(b"CyberShield harmless test").hexdigest()
 EICAR = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 FILE_ONLY_SOURCES = (
@@ -39,6 +42,14 @@ FILE_ONLY_SOURCES = (
     "Programmes réseau",
     "Surveillance",
 )
+
+
+def _bounded_targets(root, targets):
+    source = (root,) if targets is None else targets
+    entries = tuple(islice(iter(source), MAX_SCAN_ENTRIES + 1))
+    if len(entries) > MAX_SCAN_ENTRIES:
+        raise ValueError("Trop de cibles dans une demande de scan")
+    return tuple(Path(path).absolute() for path in entries)
 
 
 @dataclass(frozen=True, slots=True)
@@ -361,9 +372,7 @@ class Store:
         from release_assets import ALLOWED
 
         root = Path(root).absolute()
-        target_paths = tuple(
-            Path(path).absolute() for path in (targets if targets is not None else (root,))
-        )
+        target_paths = _bounded_targets(root, targets)
         request_exclusions = tuple(
             Path(path)
             for path in sorted({str(Path(value).absolute()) for value in excluded})
@@ -417,6 +426,7 @@ class Store:
             profile_exclusion = str(self.base)
             settings = (
                 PolicySetting("scan.max_file_bytes", LIMIT),
+                PolicySetting("scan.max_entries", MAX_SCAN_ENTRIES),
                 PolicySetting("scan.file_workers", 1),
                 PolicySetting("scan.cancel_granularity", "between-files"),
                 PolicySetting("scan.file_only_sources", tuple(sorted(FILE_ONLY_SOURCES))),
@@ -483,7 +493,7 @@ class Store:
             )
             snapshot = PolicySnapshot(
                 policy_id="cybershield.local.scan",
-                policy_version=1,
+                policy_version=2,
                 schema_version=1,
                 created_at=datetime.now(UTC).isoformat(),
                 engines=engines,
@@ -524,9 +534,8 @@ class Store:
         db = self.db
         started = datetime.now(UTC)
         started_monotonic = time.monotonic()
-        pending = list(targets) if targets is not None else [root]
-        pending = [Path(p).absolute() for p in pending]
-        requested_targets = tuple(pending)
+        requested_targets = _bounded_targets(root, targets)
+        pending = list(requested_targets)
         requested_exclusions = tuple(
             Path(path)
             for path in sorted({str(Path(value).absolute()) for value in excluded})
@@ -551,6 +560,16 @@ class Store:
             raise ValueError("ScanRequest différent du snapshot de politique")
         self._prepared_policy_context = None
         pack = context.pack
+        entry_limit = next(
+            (
+                setting.value
+                for setting in policy_snapshot.settings
+                if setting.name == "scan.max_entries"
+            ),
+            None,
+        )
+        if entry_limit is None:
+            raise ValueError("La politique ne contient pas de limite de parcours")
         type_candidates = pending or [root]
         target_kinds = set()
         for candidate in type_candidates:
@@ -599,12 +618,34 @@ class Store:
         engine_runs = {}
         fatal_error = None
         cancelled = False
+        traversal_limited = False
+        visited_entries = 0
+        directory_stack: list[tuple[Path, Iterator[Path]]] = []
         try:
-            while pending and not stop.is_set():
-                path = pending.pop()
+            while (pending or directory_stack) and not stop.is_set():
+                traversal_error = None
+                if directory_stack:
+                    parent, entries = directory_stack[-1]
+                    try:
+                        path = next(entries)
+                    except StopIteration:
+                        directory_stack.pop()
+                        continue
+                    except OSError as err:
+                        directory_stack.pop()
+                        path = parent
+                        traversal_error = err
+                else:
+                    path = pending.pop()
+                visited_entries += 1
+                if visited_entries > entry_limit:
+                    traversal_limited = True
+                    break
                 status = "error"
                 telemetry = {}
                 try:
+                    if traversal_error is not None:
+                        raise traversal_error
                     if any(
                         path == p or p in path.parents for p in (self.base, *excluded)
                     ):
@@ -615,7 +656,7 @@ class Store:
                     if stat.S_ISDIR(regular(path).st_mode):
                         if file_events:
                             raise ValueError("Le fichier a été remplacé par un dossier")
-                        pending.extend(path.iterdir())
+                        directory_stack.append((path, iter(path.iterdir())))
                         continue
                     result, status = _inspect(path, sig, pack, telemetry)
                     if pack is None and status == "complete":
@@ -674,8 +715,16 @@ class Store:
                 if n % 50 == 0:
                     db.commit()
                     progress(n)
-            cancelled = stop.is_set() and bool(pending)
-            state = "Annulée" if cancelled else "Terminée"
+            cancelled = stop.is_set() and bool(pending or directory_stack)
+            if traversal_limited:
+                limits.add(f"Limite de parcours atteinte ({entry_limit} entrees)")
+            state = (
+                "Partielle - limite de parcours atteinte"
+                if traversal_limited
+                else "Annulée"
+                if cancelled
+                else "Terminée"
+            )
             if excluded_count:
                 state += f" · {excluded_count} exclus"
             if incomplete:
@@ -690,13 +739,17 @@ class Store:
             limits.add(f"Erreur fatale: {type(exc).__name__}: {exc}")
             raise
         finally:
+            for _, entries in directory_stack:
+                close = getattr(entries, "close", None)
+                if close is not None:
+                    close()
             db.execute("UPDATE scans SET state=? WHERE id=?", (state, sid))
             finished = datetime.now(UTC)
             if fatal_error:
                 contract_state = "FAILED"
             elif cancelled:
                 contract_state = "CANCELLED"
-            elif n == 0 or incomplete or excluded_count or error_count:
+            elif n == 0 or incomplete or excluded_count or error_count or traversal_limited:
                 contract_state = "PARTIAL"
             else:
                 contract_state = "COMPLETE"
