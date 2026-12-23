@@ -7,13 +7,7 @@ from pathlib import Path
 
 from release_assets import assets
 
-SOURCES = """activity.py app.py assistant_ai.py browser_link.py design.py engine.py
-mail_scan.py native_bridge.py offline.py prepare_models.py protection.py release_assets.py
-security_core.py topics.py url_dialog.py webguard.py CyberShield.spec requirements.txt
-windows.lock .dockerignore linux/Dockerfile linux/verify.Dockerfile linux/package.sh
-linux/README.md tools/package_windows.py tools/windows.py tools/notice.rtf
-tools/notices/GPL-3.txt tools/notices/LGPL-3.txt tools/notices/ONNX-Notices.txt
-tools/notices/ONNXRuntime.txt""".split()
+SOURCES = ["activity.py", "app.py", "assistant_ai.py", "browser_link.py", "design.py", "engine.py", "mail_scan.py", "native_bridge.py", "offline.py", "prepare_models.py", "protection.py", "release_assets.py", "security_core.py", "topics.py", "url_dialog.py", "webguard.py", "CyberShield.spec", "requirements.txt", "windows.lock", ".dockerignore", "linux/Dockerfile", "linux/verify.Dockerfile", "linux/package.sh", "linux/README.md", "tools/package_windows.py", "tools/windows.py", "tools/notice.rtf", "tools/notices/GPL-3.txt", "tools/notices/LGPL-3.txt", "tools/notices/ONNX-Notices.txt", "tools/notices/ONNXRuntime.txt"]
 
 
 def stage(target):

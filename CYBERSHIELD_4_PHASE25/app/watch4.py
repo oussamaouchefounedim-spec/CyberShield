@@ -1,10 +1,14 @@
-import os, time, threading, collections, socket
+import collections
+import socket
+import threading
+import time
 from pathlib import Path
+
 import psutil
-from watchdog.events import FileSystemEventHandler
-from watchdog.observers.polling import PollingObserver
-from watchdog.observers import Observer
 from intel import behavior
+from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
+from watchdog.observers.polling import PollingObserver
 
 
 class Monitor(FileSystemEventHandler):
@@ -83,7 +87,7 @@ class Monitor(FileSystemEventHandler):
         if not events or now - self.last < 15:
             return
         kinds = collections.Counter(e[1] for e in events)
-        files = sorted(set(e[2] for e in events))
+        files = sorted({e[2] for e in events})
         x = [
             len(files),
             kinds["moved"],
@@ -103,14 +107,14 @@ class Monitor(FileSystemEventHandler):
             self.last = now
             self.ledger.record(
                 "alerte • activité massive",
-                dict(
-                    counts=x,
-                    model=score,
+                {
+                    "counts": x,
+                    "model": score,
                     
-                    pid=None,
+                    "pid": None,
                     
-                    recommendation="Vérifier la sauvegarde et les applications actives. Une synchronisation peut aussi produire cette rafale.",
-                ),
+                    "recommendation": "Vérifier la sauvegarde et les applications actives. Une synchronisation peut aussi produire cette rafale.",
+                },
             )
 
     def snapshot(self):
@@ -129,9 +133,9 @@ class Monitor(FileSystemEventHandler):
             ):
                 try:
                     usage = psutil.disk_usage(d.mountpoint)
-                    devices[d.mountpoint] = dict(
-                        fs=d.fstype, total=usage.total, free=usage.free
-                    )
+                    devices[d.mountpoint] = {
+                        "fs": d.fstype, "total": usage.total, "free": usage.free
+                    }
                 except OSError:
                     continue
         sockets = set()
@@ -153,7 +157,7 @@ class Monitor(FileSystemEventHandler):
             processes,
             devices,
             {
-                k: dict(pid=k[0], protocol=k[1], local=k[2], remote=k[3], status=k[4])
+                k: {"pid": k[0], "protocol": k[1], "local": k[2], "remote": k[3], "status": k[4]}
                 for k in sockets
             },
         ]
@@ -163,7 +167,7 @@ class Monitor(FileSystemEventHandler):
             ):
                 for event, a, b in [("début", after, before), ("fin", before, after)]:
                     for k in list(a.keys() - b.keys())[:100]:
-                        self.ledger.record(kind + " " + event, dict(key=k, detail=a[k]))
+                        self.ledger.record(kind + " " + event, {"key": k, "detail": a[k]})
         self.prev = state
         return state
 
@@ -182,7 +186,7 @@ class Monitor(FileSystemEventHandler):
                         self.pending.pop(p)
                 if p and p.is_file():
                     self.ledger.scan(p, cancel=self.stop)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 self.ledger.record(
                     "surveillance partielle", {"error": type(exc).__name__}
                 )

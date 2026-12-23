@@ -1,13 +1,23 @@
-from PySide6.QtWidgets import QDialog, QLineEdit, QPlainTextEdit, QPushButton
 import os
 import sqlite3
 from datetime import datetime
-from PySide6.QtWidgets import QTabWidget, QWidget, QFileDialog, QMessageBox
-from PySide6.QtCore import QUrl, QTimer
-from mail_scan import scan_mail, LIMIT
-import browser_link
+
+from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from design import box, button, label, MINT, AMBER
+from PySide6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QLineEdit,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QTabWidget,
+    QWidget,
+)
+
+import browser_link
+from design import AMBER, MINT, box, button, label
+from mail_scan import LIMIT, scan_mail
 from webguard import EXT, analyse
 
 
@@ -169,7 +179,7 @@ class URLDialog(QDialog):
         try:
             with open(name, "rb") as stream:
                 self.report.setPlainText(scan_mail(stream.read(LIMIT + 1)))
-        except Exception:
+        except (OSError, UnicodeError, ValueError):
             self.report.setPlainText(
                 "Analyse impossible. Vérifiez le format .eml et la limite de 5 Mio."
             )

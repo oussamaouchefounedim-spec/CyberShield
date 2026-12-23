@@ -1,9 +1,14 @@
 """Fetch bounded prefixes of weekly EMBER metadata. No binaries or URL requests from records."""
 
-import io, json, struct, zipfile, zlib, time
+import io
+import json
+import struct
+import time
+import zipfile
+import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import Request, urlopen
-from concurrent.futures import ThreadPoolExecutor
 
 BASE = "https://huggingface.co/datasets/joyce8/EMBER2024/resolve/3d23efef7c0f0b702c5024400cfff4c3744a3832/"
 SIZES = {
@@ -13,7 +18,7 @@ SIZES = {
     "Win64_test": 1176459716,
 }
 ROOT = Path("build/ember")
-KEYS = """major_linker_version minor_linker_version sizeof_code sizeof_initialized_data sizeof_uninitialized_data address_of_entrypoint base_of_code section_alignment major_operating_system_version minor_operating_system_version major_image_version minor_image_version major_subsystem_version minor_subsystem_version sizeof_image sizeof_headers sizeof_stack_reserve sizeof_stack_commit sizeof_heap_reserve sizeof_heap_commit number_of_rvas_and_sizes""".split()
+KEYS = ["major_linker_version", "minor_linker_version", "sizeof_code", "sizeof_initialized_data", "sizeof_uninitialized_data", "address_of_entrypoint", "base_of_code", "section_alignment", "major_operating_system_version", "minor_operating_system_version", "major_image_version", "minor_image_version", "major_subsystem_version", "minor_subsystem_version", "sizeof_image", "sizeof_headers", "sizeof_stack_reserve", "sizeof_stack_commit", "sizeof_heap_reserve", "sizeof_heap_commit", "number_of_rvas_and_sizes"]
 
 
 def get(name, start, end):

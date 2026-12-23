@@ -1,9 +1,14 @@
+import hashlib
+import math
+import re
 from collections import Counter
-import math, re, hashlib
 from pathlib import Path
-import core4, offline
-from engine import Store
+
+import core4
 from intel import explain
+
+import offline
+from engine import Store
 
 GUIDE = {
     "volume": "Vérifier la capacité du support USB et analyser les fichiers choisis. Un volume monté ne prouve pas une panne.",

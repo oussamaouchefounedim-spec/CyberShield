@@ -86,7 +86,7 @@ def train():
     EXT = Path("build/candidates/domains")
     EXT.mkdir(exist_ok=True, parents=True)
     (EXT / "domain.json").write_text(
-        json.dumps(dict(threshold=threshold, trees=trees), separators=(",", ":"))
+        json.dumps({"threshold": threshold, "trees": trees}, separators=(",", ":"))
     )
     saved = json.loads((EXT / "domain.json").read_text())["trees"]
     np.testing.assert_allclose(

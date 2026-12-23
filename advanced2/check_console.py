@@ -1,6 +1,13 @@
-import local_console as c, tempfile,sys,threading,os,socket,sqlite3
+import os
+import sys
+import tempfile
+import threading
 from pathlib import Path
+
+import local_console as c
+from console.checks import run_checks
 from playwright.sync_api import sync_playwright
+
 stage=int(sys.argv[1])
 if stage>=12:
     def guard(event,args):
@@ -13,6 +20,7 @@ c.DATA=base/'db'
 c.PROFILE=base/'D'
 c.PROFILE.mkdir()
 import engine
+
 store=engine.Store(c.PROFILE)
 store.db.close()
 c.models.update(c.engines())
@@ -35,7 +43,8 @@ with c.Local() as s,sync_playwright() as pw:
     print('1 OK',flush=True)
 
     try:
-        exec((Path(__file__).parent/'console'/'checks.py').read_text('utf8'))
+        # The local test script needs the live console, browser, and fixture globals.
+        run_checks(p,c,stage,base,engine,s)
         assert not errors,errors
     finally:
         s.shutdown()

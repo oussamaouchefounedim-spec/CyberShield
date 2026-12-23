@@ -1,8 +1,12 @@
-from playwright.sync_api import sync_playwright
+import json
+import os
+import tempfile
 from pathlib import Path
-import tempfile,json,os
+
+from bridge4 import NAME, ORIGIN
 from extensions4 import host
-from bridge4 import ORIGIN,NAME
+from playwright.sync_api import sync_playwright
+
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  ext=Path('/phase25/app/extensions/Chromium')
  root=Path(tmp)/'config'

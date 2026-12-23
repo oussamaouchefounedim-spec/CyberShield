@@ -1,10 +1,31 @@
-from browsers22 import WIN,discover,receipt
-from bridge4 import ORIGIN,NAME,GECKO,unique
-from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QMessageBox,QFileDialog,QListWidget,QListWidgetItem,QFileIconProvider,QPlainTextEdit)
-from PySide6.QtCore import Signal,QTimer,QFileInfo,QUrl
-from PySide6.QtGui import QDesktopServices
+import json
+import os
+import sys
+import threading
+import time
 from pathlib import Path
-import os,json,time,sys,threading
+
+from bridge4 import GECKO, NAME, ORIGIN, unique
+from browsers22 import WIN, discover, receipt
+from PySide6.QtCore import QFileInfo, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (
+ QDialog,
+ QFileDialog,
+ QFileIconProvider,
+ QHBoxLayout,
+ QLabel,
+ QListWidget,
+ QListWidgetItem,
+ QMessageBox,
+ QPlainTextEdit,
+ QPushButton,
+ QVBoxLayout,
+)
+
+if WIN:
+ import winreg
+
 ROOT=Path(sys.executable).parent if getattr(sys,'frozen',False) else Path(__file__).parent
 HOST=ROOT/('CyberShieldLink.exe' if WIN else 'CyberShieldLink')
 TARGETS={'Chrome':('Google\\Chrome','google-chrome'),'Edge':('Microsoft\\Edge','microsoft-edge'),'Brave':('BraveSoftware\\Brave-Browser','BraveSoftware/Brave-Browser'),'Firefox':('Mozilla',''),'Chromium':('Chromium','chromium')}
@@ -16,7 +37,7 @@ def target(name):
  if not base.is_absolute():raise ValueError('Chemin relatif refusé')
  return base/(NAME+'.json'),'Software\\'+vendor+'\\NativeMessagingHosts\\'+NAME
 def manifest(name):
- data=dict(name=NAME,description='CyberShield 4 Lab24',type='stdio',path=str(HOST))
+ data={'name': NAME,'description': 'CyberShield 4 Lab24','type': 'stdio','path': str(HOST)}
  if name=='Firefox':data.update(allowed_extensions=[GECKO])
  else:data.update(allowed_origins=[ORIGIN])
  return data
@@ -34,7 +55,6 @@ def registered(name):
  return True
 def change(name,remove):
  p,key=target(name)
- if WIN:import winreg
  if remove:
   if not registered(name):raise ValueError('Configuration différente ou absente')
   if WIN:winreg.DeleteKey(winreg.HKEY_CURRENT_USER,key)
@@ -105,7 +125,7 @@ class Panel(QDialog):
   self.describe()
  def run(self,fn):
   try:fn()
-  except Exception as exc:QMessageBox.warning(self,'Diagnostic',str(exc))
+  except Exception as exc:QMessageBox.warning(self,'Diagnostic',str(exc))  # noqa: BLE001
  def folder(self):
   p=QFileDialog.getExistingDirectory(self,'Dossier contenant les exécutables')
   if p:self.portable.append(p);self.refresh()
@@ -114,7 +134,7 @@ class Panel(QDialog):
   self.busy=True
   def work():
    try:rows=list(discover(tuple(self.portable)));err=''
-   except Exception as exc:rows=[];err=str(exc)
+   except Exception as exc:rows=[];err=str(exc)  # noqa: BLE001
    self.ready.emit(rows,err)
   threading.Thread(target=work,daemon=True).start()
  def display(self,rows,err):
@@ -124,7 +144,7 @@ class Panel(QDialog):
   icons=QFileIconProvider()
   for row in rows:
    self.list.addItem(QListWidgetItem(icons.icon(QFileInfo(row['path'])),row['name']+'   '+row['version']+'   ·   '+row['source']+'   ·   '+diagnostic(row)))
-  self.summary.setText(err or f"{len(set(x['name'] for x in rows))} navigateurs · {len(rows)} chemins · protection continue non démontrée")
+  self.summary.setText(err or f"{len({x['name'] for x in rows})} navigateurs · {len(rows)} chemins · protection continue non démontrée")
   self.list.setCurrentRow(next((i for i,x in enumerate(rows) if x['path']==old),0))
   self.describe()
  def describe(self):

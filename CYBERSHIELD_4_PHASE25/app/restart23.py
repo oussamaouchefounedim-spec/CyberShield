@@ -1,10 +1,15 @@
 ﻿"""Two launches, followed by removal, in a disposable Linux browser home."""
+import json
+import os
+import tempfile
+import time
 from pathlib import Path
-import tempfile,os,time,json
-from playwright.sync_api import sync_playwright
-from bridge4 import ORIGIN,NAME
-from extensions4 import host
+
+from bridge4 import NAME, ORIGIN
 from browsers22 import receipt
+from extensions4 import host
+from playwright.sync_api import sync_playwright
+
 with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  os.environ['HOME']=tmp
  base=Path(tmp)/'session'

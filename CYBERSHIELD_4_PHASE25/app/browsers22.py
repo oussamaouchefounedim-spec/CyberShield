@@ -1,7 +1,16 @@
-import os,sys,re,struct,hashlib,shlex,json,subprocess
-from pathlib import Path
+import hashlib
+import json
+import os
+import re
+import shlex
+import struct
+import subprocess
 from itertools import islice
+from pathlib import Path
+
 WIN=os.name=='nt'
+if WIN:
+ import pywintypes
 APPS={'Chrome':'Google/Chrome/Application/chrome','Edge':'Microsoft/Edge/Application/msedge','Firefox':'Mozilla Firefox/firefox','Brave':'BraveSoftware/Brave-Browser/Application/brave','Opera':'Programs/Opera/opera','Vivaldi':'Vivaldi/Application/vivaldi','Chromium':'Chromium/Application/chrome','LibreWolf':'LibreWolf/librewolf','Waterfox':'Waterfox/waterfox'}
 NAMES={'google-chrome':'Chrome','google-chrome-stable':'Chrome','microsoft-edge':'Edge','brave-browser':'Brave','vivaldi-stable':'Vivaldi','firefox-esr':'Firefox','chromium-browser':'Chromium'}
 for brand,relative in APPS.items():
@@ -28,7 +37,7 @@ def candidates(portable):
          with reg.OpenKey(key,item) as sub:
           val=reg.QueryValueEx(sub,'DisplayIcon' if branch.endswith('Uninstall') else '')[0]
           if isinstance(val,str):
-           m=re.match(r'^"?([A-Za-z]:\\[^"]+?\.exe)(?=[" ,]|$)',os.path.expandvars(val),re.I)
+           m=re.match(r'^"?([A-Za-z]:\\[^"]+?\.exe)(?=[" ,]|$)',os.path.expandvars(val),re.IGNORECASE)
            if m:yield Path(m[1]),label+' '+branch.split('\\')[-1]
         except OSError:continue
      except OSError:continue
@@ -73,13 +82,13 @@ def metadata(p):
     v=field('ProductVersion')
     product=field('ProductName')
     publisher=field('CompanyName')
-   except Exception:pass
+   except (pywintypes.error,IndexError,KeyError,OSError,ValueError):v=product=publisher='?'
   else:
    if not os.access(p,os.X_OK) or h[:4]!=b'\x7fELF':raise ValueError()
    arch={62:'x64',3:'x86',183:'ARM64'}.get(int.from_bytes(h[18:20],'little'),'?')
    for tool,args in [('/usr/bin/dpkg-query',['-S',str(p)]),('/usr/bin/rpm',['-qf','--qf','%{VERSION}',str(p)])]:
     try:
-     def query(args):return subprocess.check_output([tool,*args],text=True,timeout=2,stderr=subprocess.DEVNULL).strip()
+     def query(args,tool=tool):return subprocess.check_output([tool,*args],text=True,timeout=2,stderr=subprocess.DEVNULL).strip()
      x=query(args)
      if tool.endswith('query'):
       v=query(['-W','-f=$'+'{Version}',x.split(':')[0]])
@@ -102,7 +111,7 @@ def discover(portable=()):
    arch,version,publisher,product=metadata(p)
    if 'chromium' in (product+str(p)).lower():brand='Chromium'
    if product in ('DEB','RPM'):source+=' '+product
-   yield dict(name=brand,version=version,publisher=publisher,path=str(p),source=source,architecture=arch,channel=next((x for x in ('beta','dev','canary','nightly','esr','stable') if re.search(r'\b'+x+r'\b',str(p).lower())),'?'))
+   yield {'name': brand,'version': version,'publisher': publisher,'path': str(p),'source': source,'architecture': arch,'channel': next((x for x in ('beta','dev','canary','nightly','esr','stable') if re.search(r'\b'+x+r'\b',str(p).lower())),'?')}
   except (OSError,ValueError,RuntimeError,struct.error):continue
 
 def receipt(path):

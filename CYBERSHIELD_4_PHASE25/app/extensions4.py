@@ -1,6 +1,13 @@
+import base64
+import hashlib
+import json
+import sys
+import zipfile
 from pathlib import Path
-import json,zipfile,base64,hashlib,sys
+
 import bridge4
+
+
 def package(out):
  files={p.name:p.read_bytes() for p in Path('browser').iterdir() if p.is_file()}
  m=json.loads(files['manifest.json'])
@@ -21,7 +28,7 @@ def package(out):
 def host(exe):
  p=Path(exe).resolve(strict=True)
  if not p.is_file():raise ValueError()
- return dict(name=bridge4.NAME,description='CyberShield 4 Preview',path=str(p),type='stdio',allowed_origins=[bridge4.ORIGIN])
+ return {'name': bridge4.NAME,'description': 'CyberShield 4 Preview','path': str(p),'type': 'stdio','allowed_origins': [bridge4.ORIGIN]}
 if __name__=='__main__':
  if len(sys.argv)>1:print(json.dumps(host(sys.argv[1])))
  else:package(Path('../packages'))

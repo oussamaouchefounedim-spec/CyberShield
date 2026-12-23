@@ -1,12 +1,19 @@
 """CyberShield 2.0. All API operations are explicitly registered."""
 import ctypes as ct
-import hashlib,json,os,re,sys,time,threading,uuid,sqlite3
+import hashlib
+import json
+import os
+import re
+import threading
+import time
+import uuid
+from collections import Counter, deque
+from datetime import datetime, timedelta
 from pathlib import Path
-from datetime import datetime,UTC,timedelta
-from collections import Counter,deque
-from contextlib import closing
-import psutil
+
 import advanced as a
+import psutil
+
 routes={}
 def api(fn):
     routes[fn.__name__]=fn
@@ -51,7 +58,7 @@ def mark_process(q):
     proc=a.live(ref)
     action=q['action']
     if action not in ('observe','flag'):raise ValueError()
-    row=dict(Ref=ref,Name=proc.name(),PID=proc.pid,Action=action)
+    row={'Ref': ref,'Name': proc.name(),'PID': proc.pid,'Action': action}
     a.live(ref)
     if action=='flag':return [create_case('process',ref,Name=row['Name'],PID=row['PID'],Action=action)]
     c.record('observation',row)
@@ -67,7 +74,10 @@ def related(q):
 
 @api
 def event_log(q):
-    import win32evtlog as evt,pywintypes,xml.etree.ElementTree as ET
+    import xml.etree.ElementTree as ET
+
+    import pywintypes
+    import win32evtlog as evt
     result=[]
     try:
         handle=evt.EvtQuery('Security',evt.EvtQueryChannelPath|evt.EvtQueryReverseDirection,
@@ -75,9 +85,9 @@ def event_log(q):
         for e in evt.EvtNext(handle,64,1000,0):
             root=ET.fromstring(evt.EvtRender(e,evt.EvtRenderEventXml))
             data={el.get('Name'):el.text for el in root.findall('.//{*}EventData/{*}Data')}
-            result.append(dict(Event=root.findtext('.//{*}EventID'),UTC=root.find('.//{*}TimeCreated').get('SystemTime'),
-                PID=data.get('NewProcessId') or data.get('ProcessId'),Path=data.get('NewProcessName') or data.get('ProcessName')))
-    except pywintypes.error as exc:return [dict(Status='unavailable',Code=exc.winerror)]
+            result.append({'Event': root.findtext('.//{*}EventID'),'UTC': root.find('.//{*}TimeCreated').get('SystemTime'),
+                'PID': data.get('NewProcessId') or data.get('ProcessId'),'Path': data.get('NewProcessName') or data.get('ProcessName')})
+    except pywintypes.error as exc:return [{'Status': 'unavailable','Code': exc.winerror}]
     return result
 
 def verdict(result,signatures):
@@ -124,7 +134,7 @@ def behavior(path,watch,overflow):
 
 def script_evidence(data,sample):
     digest=hashlib.sha256(data).hexdigest()
-    result=dict(SHA256=digest,Sample=sample,Bytes=len(data),Engine='AMSI')
+    result={'SHA256': digest,'Sample': sample,'Bytes': len(data),'Engine': 'AMSI'}
     try:
         result.update(a.amsi_scan(data))
         result['Status']='detected' if result['Detected'] else 'policy' if result['Policy'] else 'no_indicator'
@@ -141,6 +151,7 @@ def script_history(q):return c.records('amsi',100)
 
 
 from collections import OrderedDict
+
 net_lock=threading.Lock()
 baseline=OrderedDict()
 active=set()
@@ -185,7 +196,7 @@ def limits(q):
         if set(q)!=set(bounds) or not all(type(q[k]) is int and lo<=q[k]<=hi for k,(lo,hi) in bounds.items()):raise ValueError()
         c.record('limits',q)
     rows=c.records('limits',1)
-    return {k:rows[0][k] for k in bounds} if rows else dict(files=20000,sockets=500,interval=5,network=0)
+    return {k:rows[0][k] for k in bounds} if rows else {'files': 20000,'sockets': 500,'interval': 5,'network': 0}
 
 def network_tick():
     if limits({})['network']:c.network({})
@@ -228,7 +239,7 @@ def bulletins(q):
     data=a.read_file(f,1048576)
     items=json.loads(data,object_pairs_hook=a.unique_fields)
     index_bulletins(items)
-    c.record('bulletins',dict(items=items,SHA256=hashlib.sha256(data).hexdigest()))
+    c.record('bulletins',{'items': items,'SHA256': hashlib.sha256(data).hexdigest()})
     return len(items)
 
 @api
@@ -238,7 +249,7 @@ def signatures(q):
     data=a.read_file(f,1048576)
     values=c.protection.hashes(data.decode('ascii'))
     if len(values)>10000:raise ValueError()
-    c.record('hash_list',dict(values=sorted(values),SHA256=hashlib.sha256(data).hexdigest()))
+    c.record('hash_list',{'values': sorted(values),'SHA256': hashlib.sha256(data).hexdigest()})
     return len(values)
 
 def add_hashes(signatures):
@@ -247,8 +258,9 @@ def add_hashes(signatures):
         for x in refs[0]['values']:signatures.setdefault(x,'SHA-256 · import')
 
 def lexical(host,text):
-    from urllib.parse import parse_qsl,urlsplit,unquote
-    import unicodedata,difflib
+    import difflib
+    import unicodedata
+    from urllib.parse import parse_qsl, unquote, urlsplit
     _,ip,parts=c.webguard.parse(text)
     if ip:return []
     hints=[]
@@ -287,17 +299,17 @@ def investigate(q):
               'amsi':'Comment vérifier un script suspect ?','process':'Comment analyser un fichier exécutable suspect ?'}.get(src,src)
     try:topic=c.offline.classify(question)
     except (OSError,ValueError,RuntimeError):topic=None
-    return dict(facts=events[::-1],analysis=dict(Source=src,Case=case['Case'],Events=len(events),Sockets=counts['socket'],
-        Alerts=counts['alert'],SHA256=evidence.get('SHA256'),Signature=evidence.get('Signature'),
-        Details=evidence.get('Details') or case.get('Signal'),MiniLM=topic,
-        Confidence='partial' if missing or evidence.get('Result')=='partial' else 'observed',
-        Missing=', '.join(missing) or '—',Hypothesis={'watch':'burst_review','amsi':'script_review'}.get(src,'process_review'),
-        Advice=case.get('Advice') or evidence.get('Advice') or 'verify_origin'))
+    return {'facts': events[::-1],'analysis': {'Source': src,'Case': case['Case'],'Events': len(events),'Sockets': counts['socket'],
+        'Alerts': counts['alert'],'SHA256': evidence.get('SHA256'),'Signature': evidence.get('Signature'),
+        'Details': evidence.get('Details') or case.get('Signal'),'MiniLM': topic,
+        'Confidence': 'partial' if missing or evidence.get('Result')=='partial' else 'observed',
+        'Missing': ', '.join(missing) or '—','Hypothesis': {'watch':'burst_review','amsi':'script_review'}.get(src,'process_review'),
+        'Advice': case.get('Advice') or evidence.get('Advice') or 'verify_origin'}}
 
 def quick_dirs():
     # Windows known folders may be redirected. Only existing local roots are eligible.
-    from win32com.shell import shell,shellcon
     import pythoncom
+    from win32com.shell import shell, shellcon
     pythoncom.CoInitialize()
     try:
         paths=[Path(shell.SHGetFolderPath(0,x,0,0)) for x in (shellcon.CSIDL_DESKTOPDIRECTORY,shellcon.CSIDL_STARTUP)]
@@ -336,7 +348,7 @@ def jobs(q):
         task_table(d)
         if mode:d.execute('insert into tasks_v2(mode,target,due,days,enabled) values(?,?,?,?,1)',(mode,target,due.isoformat(),q['days']))
         if 'toggle' in q:d.execute('update tasks_v2 set enabled=1-enabled where id=? and running=0',(int(q['toggle']),))
-        return [dict(ID=i,Mode=k,Due=t,Days=n,Enabled=e,Running=r) for i,k,t,n,e,r in d.execute('select id,mode,due,days,enabled,running from tasks_v2')]
+        return [{'ID': i,'Mode': k,'Due': t,'Days': n,'Enabled': e,'Running': r} for i,k,t,n,e,r in d.execute('select id,mode,due,days,enabled,running from tasks_v2')]
 
 def job_tick():
     if c.busy.locked():return
@@ -354,20 +366,20 @@ def job_tick():
         elif mode=='usb':
             found=[x for x in c.usb_health.media({})['drives'] if x['device']==target and x.get('Read')]
             if len(found)!=1:raise ValueError()
-            c.usb_health.scan_volume(dict(visit=found[0]['visit']))
-        else:profile_scan(dict(profile=mode,confirm=True))
-    except Exception as exc:status=type(exc).__name__
+            c.usb_health.scan_volume({'visit': found[0]['visit']})
+        else:profile_scan({'profile': mode,'confirm': True})
+    except Exception as exc:status=type(exc).__name__  # noqa: BLE001
     finally:
         with c.db() as d:
             d.execute("update tasks_v2 set running=0,enabled=?,due=? where id=?",(int(bool(days) and status in ('started','verified','mismatch')),(now+timedelta(days=days)).isoformat(),i))
-            d.execute("insert into events(kind,detail) values('plan',?)",(json.dumps(dict(Plan=i,Mode=mode,Status=status)),))
+            d.execute("insert into events(kind,detail) values('plan',?)",(json.dumps({'Plan': i,'Mode': mode,'Status': status}),))
 
 @api
 def lookup(q):
     term=q['term'].strip()
     if not 2<=len(term)<=100:raise ValueError()
     with c.db() as d:
-        return [dict(EventID=i,Kind=k,UTC=t,Details=c.clean(text)) for i,k,t,text in d.execute(
+        return [{'EventID': i,'Kind': k,'UTC': t,'Details': c.clean(text)} for i,k,t,text in d.execute(
             """select id,kind,at,detail from (select * from events order by id desc limit 10000)
             where kind in ('scan','alert','case','watch','socket','observation','process','inspection','component','amsi')
             and instr(lower(detail),lower(?))>0 limit 100""",(term,))]

@@ -1,5 +1,9 @@
-import tempfile,sys,time,json,platform,traceback
+import platform
+import sys
+import tempfile
 from pathlib import Path
+
+
 def run(c):
  with tempfile.TemporaryDirectory() as td:
   p=Path(td);a=p/'test.txt';a.write_text(c.S['marker'])

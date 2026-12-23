@@ -1,7 +1,14 @@
 """Local native messaging. Only the fixed diagnostic URL is accepted."""
-import sys,os,struct,json,time,secrets
+import json
+import os
+import secrets
+import struct
+import sys
+import time
 from pathlib import Path
-from browsers22 import receipt,NAMES
+
+from browsers22 import NAMES, receipt
+
 ORIGIN="chrome-extension://mjkfcjoahngdhmhbdipblnfkjkikeple/"
 NAME="com.cybershield.lab24"
 GECKO="lab24@cybershield.local"
@@ -29,20 +36,24 @@ def caller():
 
 def acknowledge(state):
  import psutil
- for proc in psutil.Process().parents()[:3]:
-  path=Path(proc.exe())
-  if path.name.lower() in ('cybershieldlink.exe','cybershieldlink'):continue
-  name=NAMES.get(path.stem.lower())
-  if name not in ('Chrome','Chromium','Brave','Edge','Firefox') or (name=='Firefox')!=(caller()=='firefox'):return
-  dst=receipt(path)
-  if dst.parent.is_symlink() or getattr(dst.parent,"is_junction",lambda:False)():return
-  dst.parent.mkdir(mode=0o700,exist_ok=True)
-  if os.name!='nt' and (dst.parent.stat().st_uid!=os.getuid() or dst.parent.stat().st_mode&0o077):return
-  tmp=dst.with_suffix('.'+secrets.token_hex(10))
-  with os.fdopen(os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as out:json.dump(dict(time=time.time(),auto=state),out)
-  try:tmp.replace(dst)
-  finally:tmp.unlink(missing_ok=True)
-  return
+ try:
+  for proc in psutil.Process().parents()[:3]:
+   path=Path(proc.exe())
+   if path.name.lower() in ('cybershieldlink.exe','cybershieldlink'):continue
+   name=NAMES.get(path.stem.lower())
+   if name not in ('Chrome','Chromium','Brave','Edge','Firefox') or (name=='Firefox')!=(caller()=='firefox'):return False
+   dst=receipt(path)
+   if dst.parent.is_symlink() or getattr(dst.parent,"is_junction",lambda:False)():return False
+   dst.parent.mkdir(mode=0o700,exist_ok=True)
+   if os.name!='nt' and (dst.parent.stat().st_uid!=os.getuid() or dst.parent.stat().st_mode&0o077):return False
+   tmp=dst.with_suffix('.'+secrets.token_hex(10))
+   with os.fdopen(os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as out:json.dump({"time": time.time(),"auto": state},out)
+   try:tmp.replace(dst)
+   finally:tmp.unlink(missing_ok=True)
+   return True
+ except (OSError,ValueError,TypeError,RuntimeError,psutil.Error):
+  return False
+ return False
 
 def run():
  if not caller():return 2
@@ -65,11 +76,10 @@ def run():
   if len(raw)!=size:return 1
   try:
    obj=json.loads(raw.decode('utf8'),object_pairs_hook=unique)
-   if pending and obj==dict(ack=pending[0]) and time.monotonic()<pending[2]:
+   if pending and obj=={"ack": pending[0]} and time.monotonic()<pending[2]:
     state=pending[1]
     pending=None
-    try:acknowledge(state)
-    except Exception:pass
+    acknowledge(state)
     result={'ok':True}
    else:
     result=handle(raw)

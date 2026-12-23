@@ -1,12 +1,22 @@
 """Separate lab profile. Never open or migrate pre-21 databases."""
-from pathlib import Path
-import base64, hashlib, json, os, sqlite3, stat, time, uuid
+import base64
+import hashlib
+import json
+import os
+import sqlite3
+import time
+import uuid
 from contextlib import contextmanager
+from pathlib import Path
+
 from cryptography.fernet import Fernet
+
 
 def private(path,directory=False):
     if os.name=='nt':
-        import win32api,win32security as w,ntsecuritycon
+        import ntsecuritycon
+        import win32api
+        import win32security as w
         sid=w.GetTokenInformation(w.OpenProcessToken(win32api.GetCurrentProcess(),w.TOKEN_QUERY),w.TokenUser)[0]
         acl=w.ACL()
         acl.AddAccessAllowedAceEx(w.ACL_REVISION,3 if directory else 0,ntsecuritycon.FILE_ALL_ACCESS,sid)

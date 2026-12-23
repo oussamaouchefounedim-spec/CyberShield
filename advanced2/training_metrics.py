@@ -6,16 +6,16 @@ def metrics(y, scores, t):
     fp = int(sum(pred & (y == 0)))
     fn = int(sum(~pred & (y == 1)))
     tn = int(sum(~pred & (y == 0)))
-    return dict(
-        tp=tp,
-        fp=fp,
-        fn=fn,
-        tn=tn,
-        precision=tp / max(1, tp + fp),
-        recall=tp / (tp + fn),
-        f1=2 * tp / (2 * tp + fp + fn),
-        false_positive_rate=fp / (fp + tn),
-    )
+    return {
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "tn": tn,
+        "precision": tp / max(1, tp + fp),
+        "recall": tp / (tp + fn),
+        "f1": 2 * tp / (2 * tp + fp + fn),
+        "false_positive_rate": fp / (fp + tn),
+    }
 
 
 def predict(raw, x):

@@ -1,4 +1,6 @@
 import ctypes as ct
+
+
 def amsi_scan(data):
     if not 0<len(data)<=1048576:raise ValueError()
     library=ct.WinDLL('amsi.dll',winmode=0x800)
@@ -14,6 +16,6 @@ def amsi_scan(data):
         value=ct.c_ulong()
         if scan(handle,data,len(data),'CyberShield-script',None,ct.byref(value))!=0:raise OSError()
         n=value.value
-        return dict(AMSI=n,Detected=n>=32768,Policy=16384<=n<=20479)
+        return {'AMSI': n,'Detected': n>=32768,'Policy': 16384<=n<=20479}
     finally:end(handle)
 

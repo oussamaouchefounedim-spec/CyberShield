@@ -4,9 +4,10 @@ import argparse
 import csv
 import json
 from pathlib import Path
+
 import numpy as np
-from onnx import TensorProto, helper, numpy_helper, checker
 import onnxruntime as ort
+from onnx import TensorProto, checker, helper, numpy_helper
 
 
 def train(csv_path, output):
@@ -79,14 +80,14 @@ def train(csv_path, output):
     tp = int((pred & (ty == 1)).sum())
     fp = int((pred & (ty == 0)).sum())
     fn = int((~pred & (ty == 1)).sum())
-    metrics = dict(
-        samples=len(tx),
-        precision=tp / max(1, tp + fp),
-        recall=tp / (tp + fn),
-        f1=2 * tp / (2 * tp + fp + fn),
-        false_positive_rate=fp / int((ty == 0).sum()),
-        threshold=0.8,
-    )
+    metrics = {
+        "samples": len(tx),
+        "precision": tp / max(1, tp + fp),
+        "recall": tp / (tp + fn),
+        "f1": 2 * tp / (2 * tp + fp + fn),
+        "false_positive_rate": fp / int((ty == 0).sum()),
+        "threshold": 0.8,
+    }
     with Path(output).open("xb") as f:
         f.write(raw)
     return metrics

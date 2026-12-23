@@ -70,20 +70,20 @@ def train(path):
     fp = int(sum(pred & (ty == 0)))
     fn = int(sum(~pred & (ty == 1)))
     tn = int(sum(~pred & (ty == 0)))
-    metrics = dict(
-        train=len(y),
-        validation=len(vy),
-        test=len(ty),
-        threshold=threshold,
-        tp=tp,
-        fp=fp,
-        fn=fn,
-        tn=tn,
-        precision=tp / max(1, tp + fp),
-        recall=tp / (tp + fn),
-        f1=2 * tp / (2 * tp + fp + fn),
-        false_positive_rate=fp / (fp + tn),
-    )
+    metrics = {
+        "train": len(y),
+        "validation": len(vy),
+        "test": len(ty),
+        "threshold": threshold,
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "tn": tn,
+        "precision": tp / max(1, tp + fp),
+        "recall": tp / (tp + fn),
+        "f1": 2 * tp / (2 * tp + fp + fn),
+        "false_positive_rate": fp / (fp + tn),
+    }
     ROOT = Path("build/candidates/clamp")
     ROOT.mkdir(parents=True, exist_ok=True)
     (ROOT / "pe.onnx").write_bytes(raw)

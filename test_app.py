@@ -1,11 +1,13 @@
-import unittest
 import tempfile
 import threading
 import time
+import unittest
 from unittest.mock import patch
+
 from cryptography.fernet import InvalidToken
-from engine import Store, Path, TEST, inspect
+
 from contracts import EngineStatus, ScanReport, ScanRequest, ScanState
+from engine import TEST, Path, Store, inspect
 
 
 class Tests(unittest.TestCase):
@@ -191,9 +193,13 @@ class Tests(unittest.TestCase):
         )
 
     def test_signed_pack(self):
-        import protection, json, base64
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        import base64
+        import json
+
         from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        import protection
 
         sk = Ed25519PrivateKey.generate()
         pk = sk.public_key().public_bytes_raw()
@@ -202,9 +208,9 @@ class Tests(unittest.TestCase):
             return base64.b64encode(data).decode()
 
         def pack(v):
-            data = json.dumps(dict(schema=1, version=v, hashes=TEST)).encode()
+            data = json.dumps({"schema": 1, "version": v, "hashes": TEST}).encode()
             return json.dumps(
-                dict(payload=encode(data), signature=encode(sk.sign(data)))
+                {"payload": encode(data), "signature": encode(sk.sign(data))}
             ).encode()
 
         with self.assertRaises(InvalidSignature):

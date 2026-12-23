@@ -1,9 +1,16 @@
-import local_console as c,usb_health as h, tempfile,sys,os,time,threading,hashlib,json
+import sys
+import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import patch
+
+import local_console as c
+import usb_health as h
 from playwright.sync_api import sync_playwright
+
+
 def fake(path,fmt='NTFS',**kw):
-    d=dict(Volume=path,USB=True,Mounted=True,Read=True,Health=0,DiskHealth=0,Format=fmt,Total=100,Free=50,Used=50,Serial='test'+path,Model='Memory',Label='Lab',device=path)
+    d={'Volume': path,'USB': True,'Mounted': True,'Read': True,'Health': 0,'DiskHealth': 0,'Format': fmt,'Total': 100,'Free': 50,'Used': 50,'Serial': 'test'+path,'Model': 'Memory','Label': 'Lab','device': path}
     d.update(kw)
     return d
 
@@ -18,7 +25,7 @@ def backend():
     assert h.classify(fake('X',Predict=True),cfg)=='bad'
     assert h.classify(fake('X',Health=None),cfg)=='unknown'
     print('PASS synthetic NTFS, exFAT, FAT32, low space, inaccessible, write-protect, SMART warning, unknown')
-    try:h.preferences(dict(auto=True,warn=5,low=10))
+    try:h.preferences({'auto': True,'warn': 5,'low': 10})
     except ValueError:pass
     else:raise AssertionError()
     samples={'X':fake('X',Free=9),'Y':fake('Y','exFAT',ReadOnly=True)}
@@ -26,15 +33,15 @@ def backend():
         drives=h.media({})['drives']
         assert len(drives)==2 and drives[0]['Space']=='low'
         ident=drives[0]['visit']
-        h.preferences(dict(warn=30,low=15,auto=True))
+        h.preferences({'warn': 30,'low': 15,'auto': True})
         assert h.preferences({})['warn']==30
         samples.pop('X')
         h.refresh(True)
         assert any(row['departure'] for row in h.visits({}))
-        try:h.forget(dict(id=ident,confirm='no'))
+        try:h.forget({'id': ident,'confirm': 'no'})
         except ValueError:pass
         else:raise AssertionError()
-        assert h.forget(dict(id=ident,confirm=ident))
+        assert h.forget({'id': ident,'confirm': ident})
         samples['Z']=fake('Z')
         with patch.object(h.ct.windll.kernel32,'GetDriveTypeW',return_value=2),patch.object(h,'start_scan') as start:
             h.refresh(True);h.refresh(True)
@@ -82,7 +89,7 @@ def browser(channel):
             if drive:assert drive['Format'] in p.locator('article').inner_text()
             with patch.object(h,'inventory',return_value={'X':fake('X','exFAT',Temperature=31,PowerOnHours=123,Predict=False)}):
                 h.refresh(True)
-                c.record('job',dict(Device='X',Run='unit',state='disconnected',alerts=1,errors=0,partial=0,total=5,done=1,elapsed=2))
+                c.record('job',{'Device': 'X','Run': 'unit','state': 'disconnected','alerts': 1,'errors': 0,'partial': 0,'total': 5,'done': 1,'elapsed': 2})
                 p.evaluate('()=>view(11)')
                 assert p.locator('.unit').count()==6
                 for lang in ['ar','es','en','fr']:
@@ -103,7 +110,7 @@ def browser(channel):
                 assert p.evaluate('()=>{document.body.append(window.printReady);return window.printReady.textContent.includes("exFAT")}')
                 assert p.pdf().startswith(b'%PDF')
                 p.evaluate('()=>window.printReady.remove()')
-                p.set_viewport_size(dict(width=390,height=844))
+                p.set_viewport_size({'width': 390,'height': 844})
                 assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 p.evaluate('()=>view(22)')
                 assert p.locator('article details').count()>0

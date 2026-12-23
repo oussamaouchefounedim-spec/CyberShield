@@ -1,8 +1,10 @@
-from pathlib import Path
 import json
+from pathlib import Path
+
 import numpy as np
-from offline import embedding, classify_vector
-from questions_fr import TEST, NEGATIVE
+
+from offline import classify_vector, embedding
+from questions_fr import NEGATIVE, TEST
 
 
 def evaluate(corpus=TEST, other=NEGATIVE, filename="fr_metrics.json"):
@@ -15,16 +17,16 @@ def evaluate(corpus=TEST, other=NEGATIVE, filename="fr_metrics.json"):
             if key in model:
                 model[key] = np.asarray(model[key], dtype=np.float32)
         comparisons = [(k, classify_vector(q, v, model)) for q, k, v in vectors]
-        results[folder] = dict(
-            test=len(questions),
-            correct=sum(a == b and a is not None for a, b in comparisons),
-            wrong=sum(
+        results[folder] = {
+            "test": len(questions),
+            "correct": sum(a == b and a is not None for a, b in comparisons),
+            "wrong": sum(
                 a != b and a is not None and b is not None for a, b in comparisons
             ),
-            abstained=sum(a is not None and b is None for a, b in comparisons),
-            outside=len(other),
-            outside_rejected=comparisons.count((None, None)),
-        )
+            "abstained": sum(a is not None and b is None for a, b in comparisons),
+            "outside": len(other),
+            "outside_rejected": comparisons.count((None, None)),
+        }
     print(results)
     (Path("build") / filename).write_text(json.dumps(results, indent=2))
 

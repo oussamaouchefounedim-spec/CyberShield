@@ -1,10 +1,19 @@
-﻿from pathlib import Path
-import tempfile,hashlib,os,json,sqlite3,time,sys,importlib.util,base64
-from cryptography.fernet import Fernet,InvalidToken
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from intel import Ledger,train
-from privacy21 import backup
+﻿import base64
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
 import bridge4
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from intel import Ledger, train
+from privacy21 import backup
+
+
 def check(name,condition):
     if not condition:raise AssertionError(name)
     print(name,'OK',flush=True)
@@ -64,8 +73,8 @@ def main(root):
     key=Ed25519PrivateKey.generate()
     (profile/'trust.pub').write_bytes(key.public_key().public_bytes_raw())
     def packet(v):
-        raw=json.dumps(dict(version=v,license='CC0-1.0',hashes=[],domains=['audit21.example'])).encode()
-        return json.dumps(dict(payload=base64.b64encode(raw).decode(),signature=base64.b64encode(key.sign(raw)).decode())).encode()
+        raw=json.dumps({'version': v,'license': 'CC0-1.0','hashes': [],'domains': ['audit21.example']}).encode()
+        return json.dumps({'payload': base64.b64encode(raw).decode(),'signature': base64.b64encode(key.sign(raw)).decode()}).encode()
     journal.install(packet(1))
     journal.install(packet(2))
     journal.activate(1)

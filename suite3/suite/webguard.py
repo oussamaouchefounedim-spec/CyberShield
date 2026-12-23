@@ -98,7 +98,7 @@ def analyse(text):
         flags.append("Connexion HTTP non chiffrée")
     if len(parts.path) + len(parts.query) > 200:
         flags.append("Chemin ou paramètres très longs")
-    if re.search(r"https?%3a|https?://", parts.query, re.I):
+    if re.search(r"https?%3a|https?://", parts.query, re.IGNORECASE):
         flags.append("Autre adresse dans les paramètres")
     if not ip and score(host) >= model()["threshold"]:
         flags.append("Profil de domaine atypique selon le modèle")

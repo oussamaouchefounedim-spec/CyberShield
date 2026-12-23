@@ -1,18 +1,23 @@
+import functools
+import os
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
 from playwright.sync_api import sync_playwright
-from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
-import os,threading,functools,sys
+
+
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=os.environ['DOCS']))
 threading.Thread(target=server.serve_forever,daemon=True).start()
-root=os.environ.get('LIVE', 'http://127.0.0.1:%d/'%server.server_port)
+root=os.environ.get('LIVE',f'http://127.0.0.1:{server.server_port}/')
 with sync_playwright() as pw:
  for name in ['chrome','msedge','firefox']:
   b=pw.firefox.launch() if name=='firefox' else pw.chromium.launch(channel=name)
   p=b.new_page(color_scheme='dark',reduced_motion='reduce')
   p.set_default_timeout(12000)
   errors=[]
-  p.on('pageerror',lambda e:errors.append(str(e)))
+  p.on('pageerror',lambda e,errors=errors:errors.append(str(e)))
   for path in ['','ar/','es/','en/']:
    for doc in ('','guide.html'):
     p.goto(root+path+doc+'?v=guide')
@@ -20,7 +25,7 @@ with sync_playwright() as pw:
     assert p.locator('.social').count()==2
     assert p.evaluate('Array.from(document.images).every(i=>i.naturalWidth>0)')
     for width in [1380,390,320]:
-     p.set_viewport_size(dict(width=width,height=860))
+     p.set_viewport_size({'width': width,'height': 860})
      assert p.evaluate('document.documentElement.scrollWidth <= innerWidth'),(name,path,width,doc)
      if name=='chrome' and not path and width!=320:p.screenshot(path=f'evidence/guide{width}{doc}.png')
     old=p.locator('#theme').get_attribute('aria-pressed')

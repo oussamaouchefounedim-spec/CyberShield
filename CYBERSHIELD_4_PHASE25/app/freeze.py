@@ -1,5 +1,7 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
-import subprocess, sys, os
 
 root = Path.cwd()
 sys.path.insert(0, str(root / "legacy"))
@@ -62,6 +64,7 @@ subprocess.run(
 
 
 import shutil
+
 shutil.copy2('dist/CyberShieldLink'+('.exe' if os.name=='nt' else ''),'dist/CyberShield')
 shutil.copytree('extensions','dist/CyberShield/extensions',dirs_exist_ok=True)
 

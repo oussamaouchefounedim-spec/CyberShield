@@ -1,8 +1,17 @@
-import json, hashlib, base64, sqlite3, time, uuid, math, statistics, re
-from pathlib import Path
+import base64
+import json
+import math
+import re
+import sqlite3
+import time
+import uuid
 from contextlib import contextmanager
-import core4, webguard
+from pathlib import Path
+
+import core4
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+import webguard
 
 
 class Ledger:
@@ -225,13 +234,13 @@ def train(rows):
             diff = 1 / (1 + np.exp(-z @ w - b)) - y
             w -= 0.05 * (z.T @ diff / len(y) + penalty * w)
             b -= 0.05 * diff.mean()
-        m = dict(
-            schema=1,
-            center=center.tolist(),
-            scale=scale.tolist(),
-            weights=w.tolist(),
-            bias=float(b),
-        )
+        m = {
+            "schema": 1,
+            "center": center.tolist(),
+            "scale": scale.tolist(),
+            "weights": w.tolist(),
+            "bias": float(b),
+        }
         candidates.append(
             (
                 sum(

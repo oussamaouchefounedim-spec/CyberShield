@@ -44,7 +44,7 @@ if topics.is_file():
     try:
         parsed = json.loads(raw)
         print(f"json_valid=True json_type={type(parsed).__name__}")
-    except Exception as error:
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
         print(f"json_valid=False json_error={error}")
 else:
     print(f"path={topics}")
@@ -57,7 +57,7 @@ try:
     print(f"manifest_path={manifest_path}")
     print(f"expected_sha256={expected if expected is not None else 'missing'}")
     print(f"manifest_valid=True manifest_key_present={expected is not None}")
-except Exception as error:
+except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
     print(f"manifest_valid=False manifest_error={error}")
 
 print("=== Git HEAD topics.json ===")

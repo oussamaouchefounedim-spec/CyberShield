@@ -117,6 +117,7 @@ def heuristics(r):
 
 def ember(b, r):
     import numpy as np
+
     import offline
 
     v = offline.temporal_features(b)

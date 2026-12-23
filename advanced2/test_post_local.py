@@ -1,14 +1,22 @@
-import tempfile,unittest,time,shutil,threading,os
-from pathlib import Path
-from unittest.mock import patch
+import os
+import shutil
+import tempfile
+import threading
+import time
+import unittest
 from collections import deque
+from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
+
 import psutil
-from post_local import Group,validate,apply,init,archive
-from app import App,QApplication
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QTableWidget,QLineEdit,QComboBox
 import win32file
+from post_local import Group, apply, archive, init, validate
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QLineEdit, QTableWidget
+
+from app import App, QApplication
+
 
 class Post(unittest.TestCase):
     def setUp(self):
@@ -24,8 +32,8 @@ class Post(unittest.TestCase):
     def test_multi(self):
         for bad in (self.base,self.root,self.folder):
             with self.assertRaises(ValueError):validate(bad,self.base,[self.folder])
-        with patch("post_local.os.scandir",side_effect=PermissionError()):
-            with self.assertRaises(PermissionError):validate(self.folder,self.base,[])
+        with patch("post_local.os.scandir",side_effect=PermissionError()),self.assertRaises(PermissionError):
+            validate(self.folder,self.base,[])
         win=SimpleNamespace(store=SimpleNamespace(base=self.base),watch=None,status=SimpleNamespace(setText=lambda s:None))
         init(win)
         second=self.root/'second'
@@ -66,8 +74,19 @@ class Post(unittest.TestCase):
         locked.write_text('closed')
         handle=win32file.CreateFile(str(locked),win32file.GENERIC_READ,0,None,win32file.OPEN_EXISTING,0,None)
         self.addCleanup(handle.Close)
-        time.sleep(1.7)
-        paths,_=g.drain()
+        expected = {sub / "end", big, locked}
+        observed = []
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            ready, _ = g.drain()
+            for path in ready:
+                if path not in observed:
+                    observed.append(path)
+            if expected.issubset(observed):
+                break
+            time.sleep(0.025)
+        paths = observed
+        self.assertTrue(expected.issubset(observed), f"watcher missed {expected.difference(observed)}")
         self.assertCountEqual(paths,[sub/'end',big,locked])
         self.assertFalse(g.drain()[0])
         for kind in ('created','modified','moved','deleted'):
@@ -77,7 +96,7 @@ class Post(unittest.TestCase):
         self.addCleanup(store.db.close)
         sid=store.scan(self.folder,threading.Event(),targets=paths,source='Surveillance')
         rows=store.db.execute("SELECT path,score FROM results WHERE scan=?",(sid,)).fetchall()
-        self.assertEqual(len(set(x[0] for x in rows)),len(rows))
+        self.assertEqual(len({x[0] for x in rows}),len(rows))
         self.assertEqual(len(rows),3)
         self.assertTrue(all(score!=0 for path,score in rows if Path(path) in (locked,big)))
         print("events",len(events),"paths",len(paths),"cpu_seconds",round(time.process_time()-t,3),"rss_delta",proc.memory_info().rss-rss)

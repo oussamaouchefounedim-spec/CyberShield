@@ -48,7 +48,7 @@ from design import (
     icon,
     label,
 )
-from engine import IncidentWriter, Store, regular
+from engine import IncidentWriter, Store
 from security_core import Core, State, health
 from url_dialog import URLDialog
 

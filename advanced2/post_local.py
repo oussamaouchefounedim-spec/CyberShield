@@ -1,14 +1,27 @@
 import json
-import uuid
 import os
 import sqlite3
 import time
+import uuid
 from collections import deque
 from contextlib import closing
 from pathlib import Path
-from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QComboBox,QLineEdit,
-    QTableWidget,QTableWidgetItem,QPushButton,QLabel,QAbstractItemView,QFileDialog,QListWidget)
-from PySide6.QtCore import Qt
+
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+)
+
 from protection import Watch
 
 

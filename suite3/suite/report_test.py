@@ -1,7 +1,10 @@
-import tempfile,json
-from unittest.mock import patch
+import json
+import tempfile
 from pathlib import Path
+from unittest.mock import patch
+
 import main as m
+
 app=m.QApplication([])
 with tempfile.TemporaryDirectory() as td:
  path=Path(td);w=m.UI(path/'profile');w.show()

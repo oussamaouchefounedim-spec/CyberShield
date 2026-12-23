@@ -1,7 +1,17 @@
-import json,os,sys,sqlite3,tempfile,time,subprocess,hashlib
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
-import local_console as c,endpoint_v2 as v,advanced as a
+
+import advanced as a
+import endpoint_v2 as v
+import local_console as c
+
 stage=int(sys.argv[1])
 temp=tempfile.TemporaryDirectory()
 root=Path(temp.name)
@@ -22,15 +32,15 @@ assert c.analyze(f,c.protection.Pack(),{c.engine.TEST:'Test'})['Verdict']=='sign
 assert v.signature(f)!='trusted_cache'
 with subprocess.Popen([sys.executable,'-I','-c','import sys;sys.stdin.read()'],stdin=subprocess.PIPE) as proc:
     key=next(x['Ref'] for x in c.sample() if x['PID']==proc.pid)
-    v.mark_process(dict(ref=key,action='observe'))
-    case=v.mark_process(dict(ref=key,action='flag'))[0]
-    inspected=a.process_detail(dict(ref=key))[0]
-    assert inspected['Signature'] and len(v.related(dict(ref=key)))>=3
-    refused(lambda:v.mark_process(dict(ref=key,action='stop')))
+    v.mark_process({'ref': key,'action': 'observe'})
+    case=v.mark_process({'ref': key,'action': 'flag'})[0]
+    inspected=a.process_detail({'ref': key})[0]
+    assert inspected['Signature'] and len(v.related({'ref': key}))>=3
+    refused(lambda:v.mark_process({'ref': key,'action': 'stop'}))
     print('WinVerifyTrust',inspected['Signature'])
 c.sample()
-assert any(x.get('Event')=='exit' for x in v.related(dict(ref=key)))
-refused(lambda:v.related(dict(ref=None)))
+assert any(x.get('Event')=='exit' for x in v.related({'ref': key}))
+refused(lambda:v.related({'ref': None}))
 events=v.event_log({})
 print('Event Log',events[0].get('Status','available') if events else 'empty')
 passed(2,'child process, observation, case, signature, timeline, exit and rejected action')
@@ -65,7 +75,7 @@ response=a.amsi({'sample':True})[0]
 assert 'AMSI' in response and response['Status']=='no_indicator'
 with patch.object(a,'amsi_scan',side_effect=OSError):
     assert v.script_evidence(b'ordinary',True)['Status']=='unavailable'
-with patch.object(a,'amsi_scan',return_value=dict(AMSI=32768,Detected=True,Policy=False)):
+with patch.object(a,'amsi_scan',return_value={'AMSI': 32768,'Detected': True,'Policy': False}):
     test=v.script_evidence(b'ordinary',True)
     assert c.records('case')[0]['Case']==test['Case']
 assert 'ordinary' not in str(v.script_history({}))
@@ -73,11 +83,12 @@ passed(4,'AMSI synthetic text, provider error and mocked detection branch, no co
 
 
 import socket
+
 with socket.socket() as sock:
     sock.bind(('127.0.0.1',0))
     sock.listen()
     assert any(vv['PID']==os.getpid() and str(sock.getsockname()[1]) in vv['Local'] for vv in c.network({}))
-row=dict(Ref='7@7',Scope='IP publique',Remote='192.0.2.1:8000',Local='loop',Protocol='TCP',State='test',Observation='')
+row={'Ref': '7@7','Scope': 'IP publique','Remote': '192.0.2.1:8000','Local': 'loop','Protocol': 'TCP','State': 'test','Observation': ''}
 v.observe_network([row])
 count=len(c.records('socket'))
 v.observe_network([row])
@@ -86,12 +97,12 @@ for i in range(4):
     row['Local']=str(i)
     v.observe_network([row])
 assert row['Count']==5 and row['Observation']=='5+ / 60s'
-refused(lambda:v.limits(dict(network=1)))
-assert v.limits(dict(files=100,sockets=10,interval=10,network=0))['interval']==10
+refused(lambda:v.limits({'network': 1}))
+assert v.limits({'files': 100,'sockets': 10,'interval': 10,'network': 0})['interval']==10
 passed(5,'loopback, deduplication, synthetic repeat window, persisted limits')
 
 
-entry=dict(Product='Example',Version='1',Publisher='Local',Date='2025-01-01',Source='test',Note='sample',Advice='test')
+entry={'Product': 'Example','Version': '1','Publisher': 'Local','Date': '2025-01-01','Source': 'test','Note': 'sample','Advice': 'test'}
 catalog=root/'catalog.json'
 catalog.write_text(json.dumps([entry]))
 with patch.object(c,'picker',return_value=[catalog]):assert v.bulletins({})==1
@@ -118,20 +129,20 @@ assert all(x.get('Case')==incident['Case'] for x in result['facts'])
 assert v.investigate({'id':case['Case']})['analysis']['SHA256']==inspected['SHA256']
 for op in ('delete','restore'):
     uid=a.example({})['ID']
-    req=dict(id=uid,confirm=uid,action=op)
-    refused(lambda:a.exercise(dict(req,confirm='no')))
+    req={'id': uid,'confirm': uid,'action': op}
+    refused(lambda req=req:a.exercise(dict(req,confirm='no')))
     assert a.exercise(req)[0]['Match']
-    refused(lambda:a.exercise(req))
+    refused(lambda req=req:a.exercise(req))
 uid=a.example({})['ID']
 target=a.examples[uid][0]/'note.txt'
 target.write_bytes(b'other')
-refused(lambda:a.exercise(dict(id=uid,confirm=uid,action='restore')))
+refused(lambda:a.exercise({'id': uid,'confirm': uid,'action': 'restore'}))
 assert target.read_bytes()==b'other'
 assert c.archive({'kind':'vault'})==[]
-assert v.lookup(dict(term='burst'))
-refused(lambda:v.profile_scan(dict(profile='full')))
+assert v.lookup({'term': 'burst'})
+refused(lambda:v.profile_scan({'profile': 'full'}))
 tomorrow=(v.datetime.now()+v.timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
-assert v.jobs(dict(mode='quick',confirmed=True,due=tomorrow,days=0))
+assert v.jobs({'mode': 'quick','confirmed': True,'due': tomorrow,'days': 0})
 with c.db() as d:d.execute("update tasks_v2 set due='2020-01-01'")
 with patch.object(v,'quick_dirs',return_value=[f,f]):
     v.job_tick()
@@ -142,9 +153,10 @@ passed(8,'isolated investigation, vault actions/replay/conflict, lookup, plan, d
 
 
 import concurrent.futures
+
 started=time.perf_counter()
 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-    list(pool.map(lambda i:c.record('stress',dict(Seq=i)),range(200)))
+    list(pool.map(lambda i:c.record('stress',{'Seq': i}),range(200)))
 assert sorted(x['Seq'] for x in c.records('stress'))==list(range(200))
 print('200 rows / 8 threads seconds',round(time.perf_counter()-started,3))
 with c.db() as d:

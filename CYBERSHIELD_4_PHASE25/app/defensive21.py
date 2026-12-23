@@ -1,9 +1,18 @@
-﻿from pathlib import Path
-import tempfile,sys,json,time,struct,os,subprocess
+﻿import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import bridge4
+from cryptography.fernet import Fernet
 from intel import Ledger
 from watch4 import Monitor
-from cryptography.fernet import Fernet
-import bridge4
+
+
 def check(n,ok):
  if not ok:raise AssertionError(n)
  print(n,'OK',flush=True)
@@ -34,7 +43,7 @@ def main(p):
  env=dict(os.environ,HOME=str(p),USERPROFILE=str(p))
  cmd=[sys.executable,'-B','bridge4.py']
  def run(origin,msg):
-    return subprocess.run(cmd+[origin],input=msg,stdout=subprocess.PIPE,timeout=12,env=env)
+    return subprocess.run(cmd+[origin],input=msg,stdout=subprocess.PIPE,timeout=12,env=env,check=False)
  check('origin',run('chrome-extension://invalid/',b'').returncode==2)
  check('oversize',run(bridge4.ORIGIN,struct.pack('<I',257)).returncode==1)
  for event,expected in [('status',True),('invalid',False)]:

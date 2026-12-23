@@ -1,32 +1,38 @@
-import multiprocessing, sys, os
+import multiprocessing
+import sys
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-import tempfile, json, time, queue, threading
+import json
+import queue
+import tempfile
+import threading
+import time
 from pathlib import Path
-from PySide6.QtWidgets import (
-    QApplication,
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QLineEdit,
-    QListWidget,
-    QPlainTextEdit,
-    QFileDialog,
-    QInputDialog,
-    QMessageBox,
-    QSystemTrayIcon,
-    QSplitter,
-    QProgressBar,
-)
-from PySide6.QtGui import QIcon
-from PySide6.QtCore import QTimer
-from rules24 import RuleLedger as Ledger
-from watch4 import Monitor
+
 from investigate import answer, inventory, notices
 from privacy21 import backup as vault
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QMessageBox,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QSplitter,
+    QSystemTrayIcon,
+    QVBoxLayout,
+    QWidget,
+)
+from rules24 import RuleLedger as Ledger
+from watch4 import Monitor
 
 
 class Window(QWidget):
@@ -122,14 +128,14 @@ class Window(QWidget):
     def safe(self, f):
         try:
             f()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             self.result.setPlainText(type(e).__name__ + " • " + str(e))
 
     def async_task(self, f):
         def job():
             try:
                 self.tasks.put(f())
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 self.tasks.put(str(e) or type(e).__name__)
 
         self.result.setPlainText("Traitement local en cours…")
@@ -219,9 +225,9 @@ class Window(QWidget):
         def inspect():
             p, d, s = Monitor(self.db).snapshot()
             return json.dumps(
-                dict(
-                    volumes=d, connections=list(s.values()), processes=list(p.values())
-                ),
+                {
+                    "volumes": d, "connections": list(s.values()), "processes": list(p.values())
+                },
                 ensure_ascii=False,
                 indent=2,
             )
@@ -232,11 +238,11 @@ class Window(QWidget):
         def collect():
             products = inventory()
             return json.dumps(
-                dict(
-                    source="Correspondances exactes avec les avis signés disponibles uniquement",
-                    advisories=notices(self.db, products),
-                    software=sorted(products),
-                ),
+                {
+                    "source": "Correspondances exactes avec les avis signés disponibles uniquement",
+                    "advisories": notices(self.db, products),
+                    "software": sorted(products),
+                },
                 indent=2,
                 ensure_ascii=False,
             )
@@ -350,7 +356,7 @@ if __name__ == "__main__":
             f.write_bytes(b"CyberShield harmless test")
             report = win.db.scan(f)
             win.refresh()
-            from tests4 import synthetic_pe, elf
+            from tests4 import elf, synthetic_pe
 
             details = {}
             for name, data in [

@@ -1,12 +1,19 @@
 """Read-only USB inventory. Only the local console database receives writes."""
-import hashlib,json,os,secrets,threading,time
-from pathlib import Path
-from datetime import datetime,UTC
-from collections import deque
 import ctypes as ct
-import psutil,pythoncom
-from win32com.client import GetObject
+import hashlib
+import json
+import os
+import secrets
+import threading
+import time
+from collections import deque
+from datetime import UTC, datetime
+from pathlib import Path
+
 import advanced as adv
+import psutil
+import pythoncom
+from win32com.client import GetObject
 
 lock=threading.RLock()
 attached={}
@@ -40,7 +47,7 @@ def preferences(q):
         return json.loads(row[0]) if row else defaults.copy()
 
 def signal(tag,drive):
-    with lock:messages.append(dict(id=secrets.token_hex(8),tag=tag,drive=drive,time=now()))
+    with lock:messages.append({'id': secrets.token_hex(8),'tag': tag,'drive': drive,'time': now()})
 
 def classify(x,p):
     if x.get('Mounted') is False:return 'unknown'
@@ -53,7 +60,6 @@ def classify(x,p):
 
 def wmi():
     """Join storage namespaces by disk number. Only accept unambiguous counter matches."""
-    import win32com.client
     pythoncom.CoInitialize()
     try:
         return query_devices()
@@ -68,9 +74,9 @@ def query_devices():
     disks={}
     for v in query(store,'MSFT_Disk'):
         if v.BusType!=7 or v.IsSystem or v.IsBoot:continue
-        disks[v.Number]=dict(Model=v.FriendlyName,HardwareSerial=(v.SerialNumber or '').strip(),USB=True,
-            DiskHealth=v.HealthStatus,ReadOnly=v.IsReadOnly,Capacity=int(v.Size or 0),Partitions=v.NumberOfPartitions,
-            Identifier=v.UniqueId,Offline=v.IsOffline)
+        disks[v.Number]={'Model': v.FriendlyName,'HardwareSerial': (v.SerialNumber or '').strip(),'USB': True,
+            'DiskHealth': v.HealthStatus,'ReadOnly': v.IsReadOnly,'Capacity': int(v.Size or 0),'Partitions': v.NumberOfPartitions,
+            'Identifier': v.UniqueId,'Offline': v.IsOffline}
     for x in query(win,'Win32_DiskDrive'):
         if x.Index in disks:
             m=x.Manufacturer or ''
@@ -94,7 +100,7 @@ def query_devices():
                     for prop in ['Temperature','PowerOnHours','ReadErrorsUncorrected','WriteErrorsUncorrected']:
                         value=getattr(k,prop,None)
                         if value is not None:disk[prop]=int(value)
-    volumes={v.DriveLetter:dict(Format=v.FileSystem,Health=v.HealthStatus) for v in query(store,'MSFT_Volume') if v.DriveLetter}
+    volumes={v.DriveLetter:{'Format': v.FileSystem,'Health': v.HealthStatus} for v in query(store,'MSFT_Volume') if v.DriveLetter}
     for v in query(win,'Win32_LogicalDisk'):
         if v.DriveType in (2,3) and v.DeviceID:
             volumes.setdefault(ord(v.DeviceID[0]),{}).update(Dirty=v.VolumeDirty,Format=v.FileSystem)
@@ -220,7 +226,7 @@ def media(q):
                     j['elapsed']=round(time.monotonic()-j['clock'],1)
                     x['Current']=j
                 result.append(x)
-        return dict(drives=result,messages=list(messages))
+        return {'drives': result,'messages': list(messages)}
 
 def visits(q):
     with c.db() as db:
@@ -251,13 +257,13 @@ def details(q):
             key=q['run']
         if not isinstance(key,str) or not key or len(key)>64:raise ValueError()
         records=d.execute("select detail from events where kind='scan' and "+where+" order by id desc limit 20000",(key,))
-        return [{k:v.get(k) for k in ('File','Type','Bytes','SHA256','Result','Score','Details','Engine','Verdict','Advice','Signature')} for v in map(lambda x:json.loads(x[0]),records)]
+        return [{k:v.get(k) for k in ('File','Type','Bytes','SHA256','Result','Score','Details','Engine','Verdict','Advice','Signature')} for v in (json.loads(x[0]) for x in records)]
 
 def worker():
     while not exit_event.is_set():
         try:
             refresh()
             c.health.pop('usb',None)
-        except Exception as exc:c.health['usb']=type(exc).__name__
+        except Exception as exc:c.health['usb']=type(exc).__name__  # noqa: BLE001
         exit_event.wait(4)
 

@@ -1,6 +1,9 @@
-﻿from importlib.metadata import distributions
+﻿import csv
+import os
+import sys
+from importlib.metadata import distributions
 from pathlib import Path
-import csv,os,sys
+
 sys.path.insert(0,str(Path(__file__).parent/'.deps'))
 with open('../proofs/deps-'+os.name+'.csv','w',encoding='utf-8-sig',newline='') as f:
  w=csv.writer(f)

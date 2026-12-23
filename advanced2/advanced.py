@@ -1,8 +1,16 @@
 """Local measurements and opt-in investigations. No direct process control."""
-from collections import defaultdict,deque,Counter
-from datetime import datetime,UTC
+import hashlib
+import json
+import os
+import secrets
+import stat
+import threading
+import time
+from collections import Counter, defaultdict, deque
+from datetime import UTC, datetime
 from pathlib import Path
-import hashlib,os,time,threading,psutil,json,sys,stat,secrets
+
+import psutil
 
 commands={}
 def endpoint(fn):
@@ -41,7 +49,7 @@ def correlate(previous,now):
             q.append(t)
             if len(q)>=5:flags.append('5+ / 30s')
             if flags:
-                c.record('alert',dict(Ref=row['Ref'],Path=row['Path'],Signal=' · '.join(flags)))
+                c.record('alert',{'Ref': row['Ref'],'Path': row['Path'],'Signal': ' · '.join(flags)})
                 if len(flags)>=2:c.endpoint_v2.create_case('process',row['Ref'],Name=row['Name'],PID=row['PID'],Signal=' · '.join(flags))
         row['Observation']=' · '.join(flags)
         row['Risk']=min(100,25*len(flags)) if row.get('Path') else None
@@ -84,7 +92,7 @@ def process_detail(q):
     known=[v for v in c.records('inspection') if v.get('Path')==str(f)]
     result['Previous']=known[0]['SHA256'] if known else None
     if known and result['Previous']!=result['SHA256']:
-        c.record('alert',dict(Ref=ref,Signal='SHA-256 Δ',Path=str(f)))
+        c.record('alert',{'Ref': ref,'Signal': 'SHA-256 Δ','Path': str(f)})
     c.record('inspection',result)
     return [result]
 
@@ -92,7 +100,7 @@ def process_detail(q):
 def open_case(q):
     ref=q['ref']
     proc=live(ref)
-    case=dict(Ref=ref,PID=proc.pid,Name=proc.name(),Case=secrets.token_hex(8),Action='Observation')
+    case={'Ref': ref,'PID': proc.pid,'Name': proc.name(),'Case': secrets.token_hex(8),'Action': 'Observation'}
     c.record('case',case)
     return [case]
 
@@ -128,16 +136,18 @@ def watcher(path,base):
     return Observed()
 
 def burst_summary(rows):
-    if not rows:return dict(Risk=0)
+    if not rows:return {'Risk': 0}
     filtered=[v for v in rows if rows[-1][0]-v[0]<=5]
     unique={r[2] for r in filtered}
     types=Counter((k,n) for _,k,n,_ in filtered)
     counts=Counter(k for k,n in types)
     changed=len({n for _,_,n,diff in filtered if diff})
     risk=3 if changed>=15 and counts['deleted']>=10 else 2 if max(counts['deleted'],counts['moved'],changed)>=15 or len(unique)>=40 else int(len(unique)>=8)
-    return dict(Risk=risk,Evidence=json.dumps(dict(counts,extensions=changed)),Files=' · '.join(sorted(unique)[:15]),PID=None,WindowSeconds=5,Confidence='heuristic',Operations=len(filtered),Unique=len(unique))
+    return {'Risk': risk,'Evidence': json.dumps(dict(counts,extensions=changed)),'Files': ' · '.join(sorted(unique)[:15]),'PID': None,'WindowSeconds': 5,'Confidence': 'heuristic','Operations': len(filtered),'Unique': len(unique)}
 
 import ctypes as ct
+
+
 def amsi_scan(data):
     if not 0<len(data)<=1048576:raise ValueError()
     library=ct.WinDLL('amsi.dll',winmode=0x800)
@@ -153,7 +163,7 @@ def amsi_scan(data):
         value=ct.c_ulong()
         if scan(handle,data,len(data),'CyberShield-script',None,ct.byref(value))!=0:raise OSError()
         n=value.value
-        return dict(AMSI=n,Detected=n>=32768,Policy=16384<=n<=20479)
+        return {'AMSI': n,'Detected': n>=32768,'Policy': 16384<=n<=20479}
     finally:end(handle)
 
 @endpoint
@@ -192,8 +202,8 @@ def volumes(q):
     for f in c.usb({}):
         try:
             serial,label=volume_info(f)
-            result.append(dict(Volume=f,Serial=serial,Label=label))
-        except OSError:result.append(dict(Volume=f))
+            result.append({'Volume': f,'Serial': serial,'Label': label})
+        except OSError:result.append({'Volume': f})
     return result
 
 @endpoint
@@ -201,7 +211,9 @@ def volume_report(q):
     return [x for x in c.records('scan',5000) if x.get('Serial')==q['serial']][:500]
 
 def pe_report(data):
-    import pefile,re
+    import re
+
+    import pefile
     out={'Format':'MZ' if data.startswith(b'MZ') else '—'}
     words=re.findall(rb'[A-Za-z][A-Za-z ]{5,42}\x00',data[:65536])
     out['Strings']= ' · '.join(x[:-1].decode() for x in words if x[:-1].lower() in (b'microsoft',b'windows',b'copyright',b'cybershield',b'python'))[:256]
@@ -232,7 +244,7 @@ def posture(q):
     result=[]
     for name,value in c.windows_status({}).items():
         if isinstance(value,bool) or value is None:
-            result.append(dict(Component=name,Status=value,Severity='review' if value is False else '—'))
+            result.append({'Component': name,'Status': value,'Severity': 'review' if value is False else '—'})
     return result
 
 last_tick=0
@@ -253,7 +265,7 @@ def component_scan(root):
             if c.check(p).stat().st_size>150*1024**2:raise ValueError()
             with p.open('rb') as f:actual=hashlib.file_digest(f,'sha256').hexdigest()
         except (ValueError,OSError):actual=None
-        result.append(dict(Component=name,SHA256=actual,Match=want==actual))
+        result.append({'Component': name,'SHA256': actual,'Match': want==actual})
     return result
 
 @endpoint
@@ -262,7 +274,7 @@ def components(q):
     with integrity_lock:
         rows=component_scan(c.ROOT)
         delta=[r['Component'] for r in rows if not r['Match']]
-        if delta!=last_integrity:c.record('component',dict(Modified=', '.join(delta) or 'OK'))
+        if delta!=last_integrity:c.record('component',{'Modified': ', '.join(delta) or 'OK'})
         last_integrity=delta
         last_tick=time.monotonic()
         return rows
@@ -275,8 +287,8 @@ extra_tasks.append(guard_tick)
 def lifecycle(event):
     old=c.records('lifecycle',1)
     if event=='start' and old and old[0]['Event']=='start':
-        c.record('component',dict(Modified='Previous session incomplete'))
-    c.record('lifecycle',dict(Event=event))
+        c.record('component',{'Modified': 'Previous session incomplete'})
+    c.record('lifecycle',{'Event': event})
 
 @endpoint
 def component_events(q):return c.records('component')
@@ -303,10 +315,10 @@ def investigate(q):
         for i,t,k,raw in d.execute("select id,at,kind,detail from events where kind in ('process','case','socket','inspection','alert') and json_extract(detail,'$.Ref')=? order by id desc limit 200",(case['Ref'],)):
             timeline.append(dict(json.loads(raw),UTC=t,EventID=i,Kind=k))
     checks=[v for v in timeline if v['Kind']=='inspection']
-    return dict(facts=timeline[::-1],analysis={'MiniLM':c.offline.classify('comment analyser un fichier'),
+    return {'facts': timeline[::-1],'analysis': {'MiniLM':c.offline.classify('comment analyser un fichier'),
         'SHA256':checks[0]['SHA256'] if checks else None,'Details':checks[0]['Details'] if checks else None,
         'Confidence':'partial' if not checks or checks[0]['Result']!='complete' else 'observed',
-        'Alerts':sum(v['Kind']=='alert' for v in timeline)})
+        'Alerts':sum(v['Kind']=='alert' for v in timeline)}}
 
 lab_lock=threading.Lock()
 examples={}
@@ -327,7 +339,7 @@ def example(q):
             uid=store.db.execute('select id from vault').fetchone()[0]
         finally:store.db.close()
         examples[uid]=(base,sha)
-        return dict(ID=uid,SHA256=sha)
+        return {'ID': uid,'SHA256': sha}
 @endpoint
 def exercise(q):
     with lab_lock:
@@ -351,7 +363,7 @@ def exercise(q):
             if restore and hashlib.sha256(c.check(f).read_bytes()).hexdigest()!=sha:raise ValueError()
             if not restore and os.path.lexists(f):raise ValueError()
             del examples[uid]
-            evidence=dict(ID=uid,Action=q['action'],SHA256=sha,Match=True)
+            evidence={'ID': uid,'Action': q['action'],'SHA256': sha,'Match': True}
             c.record('exercise',evidence)
             return [evidence]
         finally:store.db.close()
@@ -370,8 +382,8 @@ def storage_info():
     pythoncom.CoInitialize()
     try:
         w=GetObject(r'winmgmts:\\.\root\Microsoft\Windows\Storage')
-        disks={d.Number:dict(Model=d.FriendlyName,USB=d.BusType==7,ReadOnly=d.IsReadOnly,
-                             DiskHealth=d.HealthStatus) for d in w.ExecQuery('select * from MSFT_Disk')}
+        disks={d.Number:{'Model': d.FriendlyName,'USB': d.BusType==7,'ReadOnly': d.IsReadOnly,
+                             'DiskHealth': d.HealthStatus} for d in w.ExecQuery('select * from MSFT_Disk')}
         partitions={v.DriveLetter:v.DiskNumber for v in w.ExecQuery('select * from MSFT_Partition') if v.DriveLetter}
         return {chr(v.DriveLetter):dict(disks.get(partitions.get(v.DriveLetter),{}),
                     Health=v.HealthStatus,Format=v.FileSystem)

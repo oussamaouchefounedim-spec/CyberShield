@@ -5,6 +5,7 @@ import os
 import sqlite3
 import sys
 from pathlib import Path
+
 from native_bridge import NAME, ORIGIN
 
 BASE = Path.home() / ".cybershield"
@@ -54,13 +55,13 @@ def register(enabled):
                 "Connecteur introuvable. Vérifiez le dossier de l’application."
             )
         BASE.mkdir(exist_ok=True, mode=0o700)
-        config = dict(
-            name=NAME,
-            description="CyberShield local",
-            path=str(exe),
-            type="stdio",
-            allowed_origins=[ORIGIN],
-        )
+        config = {
+            "name": NAME,
+            "description": "CyberShield local",
+            "path": str(exe),
+            "type": "stdio",
+            "allowed_origins": [ORIGIN],
+        }
         MANIFEST.write_text(json.dumps(config), encoding="utf-8")
     for path in KEYS:
         if enabled:

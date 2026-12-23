@@ -1,5 +1,8 @@
+import os
+import shutil
+import subprocess
+import zipfile
 from pathlib import Path
-import subprocess, os, zipfile, shutil
 
 os.chdir("mobile")
 bt = Path(os.environ["LOCALAPPDATA"]) / "Android/Sdk/build-tools/36.0.0"

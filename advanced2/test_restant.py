@@ -6,9 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from app import activate_incident
 import test_final_local as previous
-from vault_review import review_offline, digest
+from vault_review import digest, review_offline
+
+from app import activate_incident
 
 
 class Images(unittest.TestCase):

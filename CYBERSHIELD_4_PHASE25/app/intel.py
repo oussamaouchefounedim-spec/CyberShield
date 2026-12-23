@@ -1,17 +1,20 @@
-import json, hashlib, base64, sqlite3, time, uuid, math, statistics, re
+import base64
+import json
+import math
+import re
 from pathlib import Path
-from contextlib import contextmanager
-import core4, webguard
+
+import core4
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-
-
 from privacy21 import Journal
+
+import webguard
+
 
 class Ledger(Journal):
     def verify(self, raw):
         if len(raw) > 4 * 1024**2:
             raise ValueError("taille")
-        import yara
 
         blob = json.loads(raw)
         payload = base64.b64decode(blob["payload"], validate=True)
@@ -48,7 +51,7 @@ class Ledger(Journal):
             for k in ("domains", "urls", "hashes")
         ):
             raise ValueError("indicateurs")
-        if not isinstance(d.get("advisories",[]),list):raise ValueError("avis")
+        if not isinstance(d.get("advisories",[]),list):raise TypeError("avis")
         for a in d.get("advisories",[]):
             if not isinstance(a,dict) or not all(isinstance(a.get(k),str) and a[k] for k in ("product","version","id","source")):raise ValueError("avis")
         if "behavior" in d:
@@ -185,13 +188,13 @@ def train(rows):
             diff = 1 / (1 + np.exp(-z @ w - b)) - y
             w -= 0.05 * (z.T @ diff / len(y) + penalty * w)
             b -= 0.05 * diff.mean()
-        m = dict(
-            schema=1,
-            center=center.tolist(),
-            scale=scale.tolist(),
-            weights=w.tolist(),
-            bias=float(b),
-        )
+        m = {
+            "schema": 1,
+            "center": center.tolist(),
+            "scale": scale.tolist(),
+            "weights": w.tolist(),
+            "bias": float(b),
+        }
         candidates.append(
             (
                 sum(

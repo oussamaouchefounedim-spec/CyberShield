@@ -1,8 +1,15 @@
 """Opt-in service for an isolated Windows lab account."""
 
-import json, os, sys, multiprocessing
+import json
+import multiprocessing
+import os
+import sys
 from pathlib import Path
-import win32service, win32serviceutil, win32event, servicemanager
+
+import servicemanager
+import win32event
+import win32service
+import win32serviceutil
 from rules24 import RuleLedger as Ledger
 from watch4 import Monitor
 

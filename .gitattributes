@@ -16,3 +16,6 @@ models/NOTICE.txt text eol=lf
 extension/*.txt text eol=lf
 advanced2/** -text
 suite3/** -text
+advanced2/** whitespace=cr-at-eol
+suite3/** whitespace=cr-at-eol
+CYBERSHIELD_4_PHASE25/** whitespace=cr-at-eol

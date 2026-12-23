@@ -1,10 +1,10 @@
 """Local native messaging host. No document text, URLs, paths or executable commands."""
 
 import json
+import os
 import sqlite3
 import struct
 import sys
-import os
 from pathlib import Path
 
 ORIGIN = "chrome-extension://nmcebcffcahaefcgifmdfhohoalamjgc/"

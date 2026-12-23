@@ -1,10 +1,14 @@
 ﻿"""Fresh, signed definitions for the desktop and the experimental service."""
-import base64, hashlib, json, time
-from pathlib import Path
-from intel import Ledger
-from update23 import fields
-from privacy21 import no_links
+import base64
+import hashlib
+import json
+import time
+
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from intel import Ledger
+from privacy21 import no_links
+from update23 import fields
+
 
 class RuleLedger(Ledger):
     def verify(self, raw):

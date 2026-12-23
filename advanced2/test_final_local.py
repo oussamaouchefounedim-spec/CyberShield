@@ -3,13 +3,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from PySide6.QtCore import QTimer
+import test_d6_notifications as base
 from cryptography.fernet import Fernet
+from PySide6.QtCore import QTimer
+from vault_review import digest, review_offline
 
 import app
-import test_d6_notifications as base
-from engine import Store, TEST
-from vault_review import review_offline, digest
+from engine import TEST, Store
 
 
 class Vault(unittest.TestCase):

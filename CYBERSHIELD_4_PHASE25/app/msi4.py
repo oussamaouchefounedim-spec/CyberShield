@@ -1,4 +1,7 @@
-import uuid, subprocess, xml.etree.ElementTree as E, os
+import os
+import subprocess
+import uuid
+import xml.etree.ElementTree as E
 from pathlib import Path
 
 d = Path("dist/CyberShield").absolute()

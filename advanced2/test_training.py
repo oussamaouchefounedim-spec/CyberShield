@@ -1,10 +1,11 @@
 import base64
 import csv
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+
 from protection import Pack
-import importlib.util
 
 
 class TrainingTests(unittest.TestCase):

@@ -10,10 +10,12 @@ import lzma
 import stat
 import tarfile
 import tempfile
+import time
 import unittest
 import warnings
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 import archive_security
 
@@ -224,7 +226,9 @@ class ArchiveSecurityTests(unittest.TestCase):
     def test_timeout_is_partial(self):
         path = self.root / "slow.zip"
         make_zip(path, [("file.txt", b"content")])
-        result = self.scan(path, max_seconds=1e-12)
+        expired = time.monotonic() + 1.0
+        with patch("archive_security.time.monotonic", return_value=expired):
+            result = self.scan(path, max_seconds=1e-12)
         self.assertFalse(result.complete)
         self.assertTrue(any("Temps maximal" in reason for reason in result.reasons))
 

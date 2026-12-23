@@ -1,6 +1,14 @@
-import local_console as c,advanced as a,tempfile,os,sys,hashlib,subprocess,time,json
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
-from unittest.mock import patch
+
+import advanced as a
+import local_console as c
+
 tmp=tempfile.TemporaryDirectory()
 root=Path(tmp.name)
 c.DATA=root/'data'
@@ -18,8 +26,8 @@ def done(stage,detail):
 with subprocess.Popen([sys.executable,'-I','-c','import sys;sys.stdin.read()'],stdin=subprocess.PIPE) as child:
     row=next(x for x in a.processes({}) if x['PID']==child.pid)
     ref=row['Ref']
-    assert a.open_case(dict(ref=ref))
-    assert a.process_detail(dict(ref=ref))[0]['SHA256']==hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest()
+    assert a.open_case({'ref': ref})
+    assert a.process_detail({'ref': ref})[0]['SHA256']==hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest()
     denied(lambda:a.live(str(child.pid)+'@0'))
 c.sample()
 assert any(x.get('Ref')==ref and x['Event']=='exit' for x in c.timeline({}))
@@ -30,29 +38,29 @@ assert a.burst_summary(rows)['Risk']==2
 assert a.burst_summary(rows+[(1,'deleted',str(i),False) for i in range(10)])['Risk']==3
 assert c.simulation({})['Burst']
 done('C','renames and synthetic deletions, Windows temporary simulation')
-result=a.amsi(dict(sample=True))[0]
+result=a.amsi({'sample': True})[0]
 assert isinstance(result['AMSI'],int)
 denied(lambda:a.amsi_scan(b''))
 done('D',str(result))
 import socket
+
 with socket.socket() as sock:
     sock.bind(('127.0.0.1',0))
     sock.listen()
     assert any(v['PID']==os.getpid() and str(sock.getsockname()[1]) in v['Local'] for v in c.network({}))
 assert a.socket_history({})
 assert isinstance(a.volumes({}),list)
-c.record('scan',dict(Serial='test',File='safe'))
-assert a.volume_report(dict(serial='test'))[0]['File']=='safe'
+c.record('scan',{'Serial': 'test','File': 'safe'})
+assert a.volume_report({'serial': 'test'})[0]['File']=='safe'
 done('E','loopback + synthetic USB history. Physical USB BLOCKED')
 pe=a.pe_report(Path(sys.executable).read_bytes())
 assert pe['Format'] in ('PE32','PE64') and pe['Imports'] and pe['Sections']
 assert a.pe_report(b'MZ')['Format']=='MZ ?'
-entry=dict(Product='Example',Version='1',Note='unit',Severity='low')
+entry={'Product': 'Example','Version': '1','Note': 'unit','Severity': 'low'}
 assert ('Example','2') not in a.notes([entry])
 denied(lambda:a.notes([entry,entry]))
 assert a.posture({})
 done('F','PE imports, sections, invalid MZ, exact version, posture')
-import shutil
 g=root/'components'
 g.mkdir()
 item=g/'file'
@@ -67,16 +75,16 @@ assert a.component_events({})
 a.lifecycle('stop')
 done('G','file delta, incomplete session, clean stop')
 case=a.cases({})[0]
-assert a.investigate(dict(id=case['Case']))['analysis']['SHA256']
+assert a.investigate({'id': case['Case']})['analysis']['SHA256']
 for op in ('restore','delete'):
     uid=a.example({})['ID']
-    request=dict(id=uid,confirm=uid,action=op)
-    denied(lambda:a.exercise(dict(request,confirm='no')))
+    request={'id': uid,'confirm': uid,'action': op}
+    denied(lambda request=request:a.exercise(dict(request,confirm='no')))
     assert a.exercise(request)[0]['Match']
-    denied(lambda:a.exercise(request))
+    denied(lambda request=request:a.exercise(request))
 uid=a.example({})['ID']
 f=a.examples[uid][0]/'note.txt'
 f.write_bytes(b'other')
-denied(lambda:a.exercise(dict(id=uid,confirm=uid,action='restore')))
+denied(lambda:a.exercise({'id': uid,'confirm': uid,'action': 'restore'}))
 assert f.read_bytes()==b'other'
 done('H','case timeline, synthetic restore/delete, replay denied, conflict intact')

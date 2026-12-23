@@ -65,13 +65,13 @@ def secure(page):
             f'<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
             '<meta name="referrer" content="no-referrer">\n'
             '<meta name="color-scheme" content="light">')
-    html = re.sub(r'<meta charset="utf-8">.*?(?=<meta name="viewport")', meta, html, count=1, flags=re.S)
+    html = re.sub(r'<meta charset="utf-8">.*?(?=<meta name="viewport")', meta, html, count=1, flags=re.DOTALL)
     expected = []
     for name, digest in hashes.items():
         url = prefix + name + "?v=" + hashlib.sha256((DOCS / name).read_bytes()).hexdigest()[:16]
         expected.append(url)
         pattern = r'((?:src|href)=")' + re.escape(prefix + name) + r'(?:\?v=[\w.-]+)?"(?: integrity="[^"]*")?'
-        html = re.sub(pattern, lambda m: m[1]+url+'" integrity="'+digest+'"', html)
+        html = re.sub(pattern, lambda m, url=url, digest=digest: m[1]+url+'" integrity="'+digest+'"', html)
     audit = Audit()
     audit.feed(html)
     if audit.packages != DOWNLOADS or sorted(audit.assets) != sorted(expected) or meta not in html:

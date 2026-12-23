@@ -1,8 +1,8 @@
 """Audit an offline SQLite image in memory. No path, export or key lookup."""
 import hashlib
 import os
-import stat
 import sqlite3
+import stat
 from contextlib import closing
 
 from cryptography.fernet import InvalidToken

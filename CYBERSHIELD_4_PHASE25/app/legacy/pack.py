@@ -5,8 +5,10 @@ import base64
 import getpass
 import json
 from pathlib import Path
+
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from protection import Pack
 
 
@@ -16,12 +18,12 @@ def encode(data):
 
 def build(key, version, hashes="", rules="", model=b""):
     if not isinstance(key, Ed25519PrivateKey):
-        raise ValueError("Clé Ed25519 requise")
+        raise TypeError("Clé Ed25519 requise")
     payload = json.dumps(
-        dict(schema=1, version=version, hashes=hashes, rules=rules, model=encode(model))
+        {"schema": 1, "version": version, "hashes": hashes, "rules": rules, "model": encode(model)}
     ).encode()
     raw = json.dumps(
-        dict(payload=encode(payload), signature=encode(key.sign(payload)))
+        {"payload": encode(payload), "signature": encode(key.sign(payload))}
     ).encode()
     Pack.verify(raw, key.public_key().public_bytes_raw())
     return raw

@@ -1,5 +1,9 @@
-import uuid,subprocess,xml.etree.ElementTree as E,os
+import os
+import subprocess
+import uuid
+import xml.etree.ElementTree as E
 from pathlib import Path
+
 d=Path("suite/dist/CyberShield3").absolute()
 assert (d/"CyberShield3.exe").is_file()
 root = E.Element("Wix", xmlns="http://schemas.microsoft.com/wix/2006/wi")

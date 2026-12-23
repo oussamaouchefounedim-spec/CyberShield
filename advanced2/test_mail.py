@@ -1,11 +1,12 @@
 import json
-from pathlib import Path
 import tempfile
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
-from mail_scan import scan_mail, LIMIT
-from native_bridge import handle
+
 from browser_link import counters
+from mail_scan import LIMIT, scan_mail
+from native_bridge import handle
 
 
 class MailTests(TestCase):

@@ -1,7 +1,12 @@
-import local_console as c, tempfile,threading,sys,os
+import sys
+import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import patch
+
+import local_console as c
 from playwright.sync_api import sync_playwright
+
 with tempfile.TemporaryDirectory() as work:
     c.DATA=Path(work)/'console'
     c.PROFILE=Path(work)/'mock'
@@ -36,7 +41,7 @@ with tempfile.TemporaryDirectory() as work:
                 p.select_option('#lang',lang)
                 p.wait_for_selector('.drive progress')
                 assert p.locator('.drive progress').first.evaluate('e=>e.value')>=0
-            p.set_viewport_size(dict(width=390,height=844))
+            p.set_viewport_size({'width': 390,'height': 844})
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert not errors,errors
             print('PASS dashboard, USB, simulated removal, reconnection, four languages, mobile, stale serial rejected',sys.argv[1])
@@ -51,7 +56,7 @@ with tempfile.TemporaryDirectory() as work:
         assert c.busy.acquire(timeout=10)
         c.busy.release()
         assert c.job['done']==1 and c.job['alerts']==0 and c.job['state']=='done',c.job
-        with patch.object(c.advanced,'volumes',return_value=[dict(Volume=str(folder),Serial='TEST')]):
+        with patch.object(c.advanced,'volumes',return_value=[{'Volume': str(folder),'Serial': 'TEST'}]):
             assert c.advanced.usb_status({})[0]['Scan']['done']==1
     print('PASS synthetic summary read from isolated SQLite')
 

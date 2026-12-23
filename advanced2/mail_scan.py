@@ -1,14 +1,15 @@
 """Bounded offline .eml inspection. Never renders HTML or opens attachments."""
 
+import re
 from email import policy
 from email.parser import BytesParser
 from email.utils import parseaddr
 from html.parser import HTMLParser
-import re
+
 from webguard import analyse
 
 LIMIT = 5 * 1024 * 1024
-LINK = re.compile(r"https?://[^\s<>\"']{1,8193}", re.I)
+LINK = re.compile(r"https?://[^\s<>\"']{1,8193}", re.IGNORECASE)
 
 
 class Body(HTMLParser):
@@ -66,7 +67,7 @@ def scan_mail(raw):
             if re.search(
                 r"\.(exe|com|bat|cmd|scr|vbs|js|ps1|lnk|msi|iso|docm|xlsm)$",
                 fn or "",
-                re.I,
+                re.IGNORECASE,
             ):
                 findings.add("Pièce jointe potentiellement exécutable ou avec macros.")
             continue
@@ -95,13 +96,13 @@ def scan_mail(raw):
                     break
     text = " ".join(texts)
     if re.search(
-        "urgent|immédiatement|suspendu|dernier rappel|immediately|suspended", text, re.I
+        "urgent|immédiatement|suspendu|dernier rappel|immediately|suspended", text, re.IGNORECASE
     ):
         findings.add("Pression ou urgence dans le texte.")
     if re.search(
         "mot de passe|password|carte bancaire|code de vérification|virement|bank account",
         text,
-        re.I,
+        re.IGNORECASE,
     ):
         findings.add("Mention de données sensibles ou d’un paiement.")
     partial |= len(links) > 50

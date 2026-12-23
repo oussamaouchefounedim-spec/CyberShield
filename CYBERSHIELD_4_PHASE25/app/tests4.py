@@ -86,9 +86,10 @@ def elf():
 
 
 def main(tmp):
-    import offline
     import pip
     import psutil
+
+    import offline
 
     out = Path(__file__).resolve().parent.parent / "CYBERSHIELD_4_PHASE2_RESULTS"
     out.mkdir(exist_ok=True)
@@ -308,6 +309,7 @@ def main(tmp):
 
     unit("pipeline", training)
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
     from pack import build
 
     key = Ed25519PrivateKey.generate()

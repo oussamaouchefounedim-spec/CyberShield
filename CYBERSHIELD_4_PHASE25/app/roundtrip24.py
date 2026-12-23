@@ -1,17 +1,19 @@
 ﻿"""Isolated publisher-to-reader compatibility, using a fresh key in memory."""
-import tempfile,time,json
+import tempfile
 from pathlib import Path
+
+from build_definitions24 import encode
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from build_definitions24 import encode
 from rules24 import RuleLedger
+
 with tempfile.TemporaryDirectory() as d:
     key=Ed25519PrivateKey.generate()
     local=Fernet.generate_key()
     store=RuleLedger(Path(d),lab_key=local)
     (store.home/'trust.pub').write_bytes(key.public_key().public_bytes_raw())
     for version in [1,2]:
-        packet=encode(dict(version=version,hashes=[],license='CC0-1.0',domains=['test.invalid']),'fixture',key)
+        packet=encode({'version': version,'hashes': [],'license': 'CC0-1.0','domains': ['test.invalid']},'fixture',key)
         store.install(packet)
     reopened=RuleLedger(Path(d),lab_key=local)
     assert reopened.policy()['version']==2

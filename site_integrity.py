@@ -14,7 +14,7 @@ DOCS = ROOT / "docs"
 # Importing this checker must not create bytecode in the publishable docs/ tree.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(DOCS))
-import build_site  # noqa: E402
+import build_site
 
 
 class PageAudit(HTMLParser):

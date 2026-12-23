@@ -1,11 +1,17 @@
-import tempfile,unittest,os,json
-from unittest.mock import patch,Mock
+import json
+import os
+import tempfile
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
 import desktop_toast as toast
 import post_local as folders
 from PySide6.QtWidgets import QApplication
+
 from app import App
+
 
 class Complete(unittest.TestCase):
     @classmethod
@@ -69,6 +75,9 @@ class Complete(unittest.TestCase):
         bad.write_bytes(bytes([255])*32)
         for key in (self.uid,self.uid,self.key):
             toast.forward(self.base,key)
+        same_mtime = 1_700_000_000_000_000_000
+        for path in self.base.glob("*.activate"):
+            os.utime(path, ns=(same_mtime,same_mtime))
         tick()
         self.assertEqual(win.open_notification.call_args.args[0],self.key)
         count=win.open_notification.call_count

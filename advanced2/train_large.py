@@ -4,9 +4,11 @@ import csv
 import gzip
 import hashlib
 import json
-from pathlib import Path
 import struct
+from pathlib import Path
+
 import numpy as np
+
 from offline import FIELDS
 
 BUILD = Path("build")
@@ -47,7 +49,7 @@ def load():
                 vector = struct.pack("<28f", *(float(r[k]) for k in FIELDS))
                 rows[vector] = rows.get(vector, 0) | (1 << y) | (4 if not index else 0)
                 eligible += 1
-        counts[file] = dict(total=count, eligible=eligible)
+        counts[file] = {"total": count, "eligible": eligible}
     counts["conflicting"] = sum((v & 3) == 3 for v in rows.values())
     counts["duplicate_rows"] = sum(counts[f]["eligible"] for f, _ in DATA) - len(rows)
     # Group records that differ only by sizes, entry point or load address.
@@ -95,16 +97,16 @@ def metrics(y, scores, t):
     fp = int(sum(pred & (y == 0)))
     fn = int(sum(~pred & (y == 1)))
     tn = int(sum(~pred & (y == 0)))
-    return dict(
-        tp=tp,
-        fp=fp,
-        fn=fn,
-        tn=tn,
-        precision=tp / max(1, tp + fp),
-        recall=tp / (tp + fn),
-        f1=2 * tp / (2 * tp + fp + fn),
-        false_positive_rate=fp / (fp + tn),
-    )
+    return {
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "tn": tn,
+        "precision": tp / max(1, tp + fp),
+        "recall": tp / (tp + fn),
+        "f1": 2 * tp / (2 * tp + fp + fn),
+        "false_positive_rate": fp / (fp + tn),
+    }
 
 
 def predict(raw, x):

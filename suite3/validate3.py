@@ -1,5 +1,6 @@
+import json
 from pathlib import Path
-import json,hashlib
+
 root=Path(__file__).parent
 d=json.loads((root/'suite/shared.json').read_text('utf8'))
 for key,vals in d.items():

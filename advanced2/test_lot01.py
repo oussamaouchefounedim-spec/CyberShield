@@ -158,7 +158,7 @@ class Lot01(unittest.TestCase):
         self.assertNotIn("private-name", text)
         self.assertIn("2 incomplets", json.loads(text)["bilan"])
         self.assertIn("non exécuté", text)
-        qt = app.QApplication.instance() or app.QApplication([])
+        app.QApplication.instance() or app.QApplication([])
         pdf = self.root / "report.pdf"
         app.export_report(self.s.db, sid, pdf, "pdf")
         pdf_bytes = pdf.read_bytes()

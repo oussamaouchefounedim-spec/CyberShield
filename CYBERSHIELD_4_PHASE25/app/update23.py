@@ -1,8 +1,13 @@
 """Offline release verifier. Trust roots are supplied by the administrator, never by a download."""
+import hashlib
+import json
+import sqlite3
+import time
+from contextlib import closing, contextmanager
 from pathlib import Path
-from contextlib import contextmanager, closing
-import json,time,hashlib,sqlite3
+
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
 
 def fields(items):
  if len(items)!=len(dict(items)):raise ValueError('duplicate key')
@@ -18,12 +23,12 @@ class Catalog:
    conn.execute('CREATE TABLE IF NOT EXISTS release(kind TEXT, version INTEGER, manifest BLOB, signature BLOB, active INTEGER, PRIMARY KEY(kind,version))')
  @contextmanager
  def connection(self):
-  with closing(sqlite3.connect(self.home/'catalog.sqlite',timeout=3)) as db:
-   with db:yield db
+  with closing(sqlite3.connect(self.home/'catalog.sqlite',timeout=3)) as db,db:
+   yield db
  def verify(self,manifest,signature):
   if not 0<len(manifest)<=8192 or len(signature)!=64:raise ValueError('bounds')
   row=json.loads(manifest.decode('utf8'),object_pairs_hook=fields)
-  if type(row)!=dict or set(row)!=set('kind version target key issued expires size sha256 source license'.split()):raise ValueError('schema')
+  if type(row)!=dict or set(row)!={'kind', 'version', 'target', 'key', 'issued', 'expires', 'size', 'sha256', 'source', 'license'}:raise ValueError('schema')
   if any(type(row[k])!=str or not row[k].strip() or not row[k].isprintable() for k in ('kind','target','key','sha256','source','license')):raise ValueError('metadata')
   if row['key'] not in self.keys:raise ValueError('unknown signer')
   self.keys[row['key']].verify(signature,b'CyberShield23\0'+manifest)
@@ -42,7 +47,8 @@ class Catalog:
    if hashlib.file_digest(f,'sha256').hexdigest()!=row['sha256']:raise ValueError('corruption')
   return p
  def stage(self,manifest,signature,file):
-  import tempfile,os
+  import os
+  import tempfile
   row=self.verify(manifest,signature)
   with self.connection() as conn:
    conn.execute('BEGIN IMMEDIATE')

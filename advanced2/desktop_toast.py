@@ -1,11 +1,11 @@
 """Per-user Windows toast activation. No URI data is interpreted as code or a path."""
 import os
 import re
-import sys
 import time
 import uuid
 from pathlib import Path
-from PySide6.QtCore import QProcess, QTimer, Qt
+
+from PySide6.QtCore import QProcess, Qt, QTimer
 
 PROD = ".cybershield-D"
 LAB = ".cybershield-D-notification-tests"
@@ -98,7 +98,7 @@ def forward(base, uid):
     if not HEX.fullmatch(uid):
         raise ValueError("Invalid activation")
     # Keep the 32-hex filename format. Break equal filesystem timestamps.
-    name = f"{time.time_ns():016x}" + uuid.uuid4().hex[:16]
+    name = f"{time.time_ns():016x}{time.perf_counter_ns():016x}"
     tmp = base/(name+".part")
     with tmp.open("x",encoding="ascii") as f:
         f.write(uid)
@@ -127,7 +127,8 @@ def listen(win, uid, args):
                 value=path.read_text("ascii")
                 if not HEX.fullmatch(value):
                     raise ValueError
-                queue.append((path.stat().st_mtime_ns,path,value))
+                # Wall time preserves cross-restart order; the monotonic suffix breaks timestamp ties.
+                queue.append((path.stem[:16],path,value))
             except FileNotFoundError:
                 continue
             except (OSError, ValueError):

@@ -1,17 +1,18 @@
-from PySide6.QtCore import Qt, QSize, QRectF, QPointF
+import math
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
-    QPainter,
-    QPen,
-    QLinearGradient,
-    QRadialGradient,
-    QPainterPath,
     QIcon,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
     QPixmap,
+    QRadialGradient,
 )
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QFrame, QPushButton, QLabel, QHBoxLayout, QVBoxLayout
-import math
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 BLUE = "#799bff"
 MINT = "#47e4bf"

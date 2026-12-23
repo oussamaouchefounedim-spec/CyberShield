@@ -1,7 +1,16 @@
 """CyberShield D, console locale. No public assets served from the repository."""
-import json, os, sqlite3, secrets, threading, time, webbrowser, stat, contextlib
-from pathlib import Path
+import contextlib
+import json
+import os
+import secrets
+import sqlite3
+import stat
+import threading
+import time
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
 import offline
 
 ROOT=Path(__file__).parent.resolve()
@@ -72,7 +81,7 @@ def engines():
     result={}
     for name,run in [('MiniLM',lambda:offline.classify('comment analyser un fichier')),('EMBER PE32 / PE64',offline.check_ember)]:
         try:run();result[name]='OK'
-        except Exception as exc:result[name]=type(exc).__name__
+        except Exception as exc:result[name]=type(exc).__name__  # noqa: BLE001
     return result
 
 models={}
@@ -98,7 +107,7 @@ def dashboard(q):
         series=d.execute("with recursive n(i) as (values(13) union all select i-1 from n where i>0) select date('now','-'||i||' day') from n").fetchall()
         counts=d.execute("select count(*),coalesce(sum(json_extract(detail,'$.Score')>=40),0),max(at) from events where kind='scan'").fetchone()
         for day,n in d.execute("select date(at),count(*) from events where kind='job' group by 1"):days[day]=days.get(day,0)+n
-    return dict(stats=stats,console=counts,days=[[x,days.get(x,0)] for x, in series],models=models,sqlite=status,last=last,rules=rules,watch=len(watches))
+    return {'stats': stats,'console': counts,'days': [[x,days.get(x,0)] for x, in series],'models': models,'sqlite': status,'last': last,'rules': rules,'watch': len(watches)}
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
@@ -138,7 +147,7 @@ class Handler(BaseHTTPRequestHandler):
                 if len(self.headers.get_all('X-Session',[]))!=1 or not secrets.compare_digest(key,s.token):return self.reply(403,{})
             if op!='media':s.expiry=time.monotonic()+3600
             data=routes[op](req)
-        except Exception as ex:return self.reply(400,{'error':type(ex).__name__})
+        except Exception as ex:return self.reply(400,{'error':type(ex).__name__})  # noqa: BLE001
         self.reply(200,data)
 
 class Local(ThreadingHTTPServer):
@@ -175,7 +184,13 @@ def main():
         try:server.serve_forever()
         except KeyboardInterrupt:pass
 
-import engine,protection,subprocess,sys,hashlib
+import hashlib
+import subprocess
+import sys
+
+import engine
+import protection
+
 busy=threading.Lock()
 cancel=threading.Event()
 job={}
@@ -213,7 +228,7 @@ def analyze(f,pack,signatures):
     allowed(f)
     st=f.stat()
     (digest,score,reason,entropy),status=engine._inspect(f,signatures,pack)
-    return endpoint_v2.enrich(dict(File=f.name,Path=str(f),Bytes=st.st_size,Type=f.suffix,SHA256=digest,Score=score if score>=0 else None,Result=status,Details=reason,Entropy=entropy),f,signatures)
+    return endpoint_v2.enrich({'File': f.name,'Path': str(f),'Bytes': st.st_size,'Type': f.suffix,'SHA256': digest,'Score': score if score>=0 else None,'Result': status,'Details': reason,'Entropy': entropy},f,signatures)
 def run(paths,serial=None):
     try:
         pack=protection.Pack()
@@ -223,7 +238,7 @@ def run(paths,serial=None):
                 pack=protection.current(d)
                 signatures.update({x:'SHA-256 local' for x, in d.execute('select sha from signatures')})
                 signatures.update({x:'Pack' for x in pack.signatures})
-        except Exception as exc:job['rules']=type(exc).__name__+' · base only'
+        except Exception as exc:job['rules']=type(exc).__name__+' · base only'  # noqa: BLE001
         endpoint_v2.add_hashes(signatures)
         files=[]
         unique_paths=set()
@@ -241,9 +256,9 @@ def run(paths,serial=None):
             if cancel.is_set():break
             if serial:advanced.check_media(paths[0],serial)
             try:r=analyze(f,pack,signatures)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 job['skipped']+=1
-                r=dict(File=f.name,Path=str(f),Type=f.suffix,Result='incomplete',Verdict='impossible',Advice='repeat_scan',Details=type(exc).__name__)
+                r={'File': f.name,'Path': str(f),'Type': f.suffix,'Result': 'incomplete','Verdict': 'impossible','Advice': 'repeat_scan','Details': type(exc).__name__}
                 if serial:
                     job['errors']+=1
                     if type(exc) is ValueError:
@@ -268,7 +283,7 @@ def run(paths,serial=None):
             job['done']+=1
         if serial:advanced.check_media(paths[0],serial)
         job['state']='cancelled' if cancel.is_set() else ('incomplete' if job['skipped'] or job.get('limit') or job.get('rules') else 'done')
-    except Exception as ex:job.update(state='error',reason=type(ex).__name__)
+    except Exception as ex:job.update(state='error',reason=type(ex).__name__)  # noqa: BLE001
     finally:
         if serial:
             job['elapsed']=round(time.monotonic()-job['clock'],2)
@@ -277,7 +292,7 @@ def run(paths,serial=None):
             if job.get('unplug'):job['state']='disconnected'
 
         try:record('job',{k:v for k,v in job.items() if k!='clock'})
-        except Exception:job.update(state='database error')
+        except Exception:job.update(state='database error')  # noqa: BLE001
         finally:
             outcome=job['state']
             busy.release()
@@ -306,6 +321,8 @@ def stop(q):cancel.set();return True
 def history(q):return records('scan')
 
 from topics import TOPICS
+
+
 @route
 def ask(q):
     text=q['text'].strip()
@@ -323,7 +340,10 @@ def report(q):
     with db() as d:
         return [dict(json.loads(x),UTC=t) for x,t in d.execute("select detail,at from events where kind=? and at>=datetime('now',?) order by id desc limit 1000",(kind,f'-{days} days'))]
 
-import psutil,activity
+import psutil
+
+import activity
+
 processes={}
 monitor_lock=threading.Lock()
 def snapshot():
@@ -332,7 +352,7 @@ def snapshot():
         info=proc.info
         key=(proc.pid,info['create_time'])
         path=info['exe'] or ''
-        result[key]=dict(Ref=advanced.identity(key),Start=advanced.utc(info['create_time']),CPU=info['cpu_percent'],Status=info['status'],PID=proc.pid,Parent=info['ppid'],Name=info['name'],Path=path,RAM=round(info['memory_percent'] or 0,2),Observation='Temp' if '\\temp\\' in path.lower() else '')
+        result[key]={'Ref': advanced.identity(key),'Start': advanced.utc(info['create_time']),'CPU': info['cpu_percent'],'Status': info['status'],'PID': proc.pid,'Parent': info['ppid'],'Name': info['name'],'Path': path,'RAM': round(info['memory_percent'] or 0,2),'Observation': 'Temp' if '\\temp\\' in path.lower() else ''}
     return result
 def sample():
     global processes
@@ -356,20 +376,23 @@ def services(q):
 def periodic():
     while True:
         try:delay=endpoint_v2.limits({})['interval']
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             health['limits']=type(exc).__name__
             delay=5
         time.sleep(delay)
         for task in tasks:
             try:task()
-            except Exception as exc:health[task.__name__]=type(exc).__name__
+            except Exception as exc:health[task.__name__]=type(exc).__name__  # noqa: BLE001
             else:health.pop(task.__name__,None)
 tasks=[sample]
 health={}
 @route
 def healthcheck(q):return health.copy()
 
-import tempfile,post_local
+import tempfile
+
+import post_local
+
 watch_lock=threading.Lock()
 def watch_tick():
     with watch_lock:
@@ -377,7 +400,7 @@ def watch_tick():
             ready,(burst,overflow)=w.drain()
             if burst or overflow:endpoint_v2.behavior(path,w,overflow)
             elif w.summary.get('Risk')==1:record('watch',dict(Path=path,**w.summary))
-            if ready:record('watch',dict(Path=path,Count=len(ready),Files=' · '.join(x.name for x in ready[:10])))
+            if ready:record('watch',{'Path': path,'Count': len(ready),'Files': ' · '.join(x.name for x in ready[:10])})
 tasks.append(watch_tick)
 @route
 def watch(q):
@@ -406,17 +429,21 @@ def simulation(q):
                 time.sleep(.1)
                 if w.burst:break
             _,(burst,overflow)=w.drain()
-            return dict(Simulation=True,Burst=burst,Signal=w.pattern,Overflow=overflow)
+            return {'Simulation': True,'Burst': burst,'Signal': w.pattern,'Overflow': overflow}
         finally:w.close()
 
-import webguard,re
+import re
+
+import webguard
+
+
 @route
 def web(q):
     text=q['text']
     if not isinstance(text,str) or not text.strip() or len(text)>4096:raise ValueError()
     host,flags=webguard.analyse(text)
     flags.extend(endpoint_v2.lexical(host,text))
-    return dict(Domain=host,Signals=' · '.join(flags) or '—')
+    return {'Domain': host,'Signals': ' · '.join(flags) or '—'}
 @route
 def links(q):
     f=allowed(picker(False)[0])
@@ -425,20 +452,22 @@ def links(q):
         data=stream.read(1024**2)
     result=[]
     for url in dict.fromkeys(re.findall(r"""https?://[^\s<>"']+""",data.decode('utf8','ignore'))[:100]):
-        try:result.append(web(dict(text=url)))
-        except ValueError:result.append(dict(Signals='Invalid'))
+        try:result.append(web({'text': url}))
+        except ValueError:result.append({'Signals': 'Invalid'})
     return result
 @route
 def network(q):
     rows=[]
     for exe,name,pid,proto,local,remote,state,scope in activity.sockets():
         hint='Temp + public' if scope=='IP publique' and '\\temp\\' in exe.lower() else ''
-        rows.append(dict(Process=name,PID=pid,Protocol=proto,Local=local,Remote=remote,State=state,Scope=scope,Observation=hint))
+        rows.append({'Process': name,'PID': pid,'Protocol': proto,'Local': local,'Remote': remote,'State': state,'Scope': scope,'Observation': hint})
     advanced.connections(rows)
-    record('network',dict(Connections=len(rows),Observations=sum(bool(x['Observation']) for x in rows)))
+    record('network',{'Connections': len(rows),'Observations': sum(bool(x['Observation']) for x in rows)})
     return rows
 
 import winreg
+
+
 def registry(path):
     for hive in (winreg.HKEY_CURRENT_USER,winreg.HKEY_LOCAL_MACHINE):
         for view in (winreg.KEY_WOW64_32KEY,winreg.KEY_WOW64_64KEY):
@@ -459,7 +488,7 @@ def inventory(q):
     entries=refs[0]['items'] if refs else []
     lookup=advanced.notes(entries)
     result=endpoint_v2.match(products,lookup)
-    record('inventory',dict(Products=len(result),Matches=sum(x['Match'] for x in result)))
+    record('inventory',{'Products': len(result),'Matches': sum(x['Match'] for x in result)})
     return result
 @route
 def catalog(q):
@@ -470,16 +499,18 @@ def catalog(q):
         items=json.loads(stream.read(1048577))
     if not isinstance(items,list) or len(items)>5000:raise ValueError()
     advanced.notes(items)
-    record('catalog',dict(items=items))
+    record('catalog',{'items': items})
     return len(items)
 @route
 def startup(q):
     result=set()
     for key in registry(r'SOFTWARE\Microsoft\Windows\CurrentVersion\Run'):
         for i in range(winreg.QueryInfoKey(key)[1]):result.add(winreg.EnumValue(key,i)[0])
-    return [dict(Name=v) for v in sorted(result)]
+    return [{'Name': v} for v in sorted(result)]
 
 import ctypes
+
+
 def static_file(f):
     r=analyze(f,protection.Pack(),{engine.TEST:'Test CyberShield',engine.EICAR:'Test EICAR'})
     with allowed(f).open('rb') as stream:
@@ -491,7 +522,7 @@ def static_file(f):
     strings=re.findall(rb'[ -~]{6,100}',data[:65536])
     r['StringCount']=len(strings)
     r['EMBER']=('partial' if r['Result']!='complete' else ('indicator' if 'EMBER' in r['Details'] else 'no_indicator')) if r['PE'] else 'not_evaluated'
-    r['Libraries']=' · '.join(sorted(set(x.decode('ascii') for x in re.findall(rb'[\w.-]{2,64}\.dll',data[:1048576],re.I)))[:40])
+    r['Libraries']=' · '.join(sorted({x.decode('ascii') for x in re.findall(rb'[\w.-]{2,64}\.dll',data[:1048576],re.IGNORECASE)})[:40])
     return r
 @route
 def static(q):return [static_file(picker(False)[0])]
@@ -522,15 +553,16 @@ def archive(q):
 def explain(q):
     row=next(x for x in archive({'kind':'incidents'}) if x['ID']==q['id'])
     advice=ask({'text':row['Event'][:500]})
-    return dict(Event=row['Event'],UTC=row['UTC'],Topic=advice['MiniLM'],Advice=advice['Conseil'],Confidence='Classification thématique uniquement')
+    return {'Event': row['Event'],'UTC': row['UTC'],'Topic': advice['MiniLM'],'Advice': advice['Conseil'],'Confidence': 'Classification thématique uniquement'}
 
 @route
 def alerts(q):return records('alert')
-from datetime import datetime,timedelta
+from datetime import datetime, timedelta
+
 plan_lock=threading.Lock()
 def schedules(d):
     d.execute('create table if not exists plans(id integer primary key,path text,stamp text,due text,period integer,enabled integer)')
-    return [dict(ID=i,Path=p,Due=t,Days=n,Enabled=on) for i,p,t,n,on in d.execute('select id,path,due,period,enabled from plans')]
+    return [{'ID': i,'Path': p,'Due': t,'Days': n,'Enabled': on} for i,p,t,n,on in d.execute('select id,path,due,period,enabled from plans')]
 def pin(p):
     stat=allowed(p).stat()
     if not p.is_dir() or p.parent==p:raise ValueError()
@@ -556,25 +588,25 @@ def tick():
         now=datetime.now()
         row=d.execute('select * from plans where enabled=1 and due<=? order by due limit 1',(now.isoformat(),)).fetchone()
         if not row:return
-        i,f,stamp,due,n,on=row
+        i,f,stamp,_due,n,_on=row
         state='started'
         try:
             if pin(Path(f))!=stamp:raise ValueError()
             launch([Path(f)])
         except (ValueError,OSError) as exc:state=type(exc).__name__
         d.execute('update plans set enabled=?,due=? where id=?',(int(bool(n) and state=='started'),(now+timedelta(days=n)).isoformat(),i))
-        d.execute("insert into events(kind,detail) values('plan',?)",(json.dumps(dict(Plan=i,Status=state)),))
+        d.execute("insert into events(kind,detail) values('plan',?)",(json.dumps({'Plan': i,'Status': state}),))
 tasks.append(tick)
 @route
 def settings(q):
     if 'lang' in q:
         if q['lang'] not in ['fr','ar','es','en'] or type(q['dark'])!=bool:raise ValueError()
-        record('prefs',dict(lang=q['lang'],dark=q['dark']))
+        record('prefs',{'lang': q['lang'],'dark': q['dark']})
     return next(iter(records('prefs',1)),{})
 @route
 def windows_status(q):
     import pythoncom
-    from win32com.client import GetObject,Dispatch
+    from win32com.client import Dispatch, GetObject
     pythoncom.CoInitialize()
     try:
         result={}
@@ -609,7 +641,10 @@ def charts(q):
 
 @route
 def planlog(q):return records('plan')
-import advanced,usb_health,endpoint_v2
+import advanced
+import endpoint_v2
+import usb_health
+
 endpoint_v2.install(sys.modules[__name__])
 tasks.extend([endpoint_v2.network_tick,endpoint_v2.job_tick])
 usb_health.install(sys.modules[__name__])

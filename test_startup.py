@@ -1,11 +1,11 @@
 """Exercise the actual entry point in a temporary profile."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 
 class StartupTest(unittest.TestCase):
@@ -30,7 +30,7 @@ QWidget.show = show
 runpy.run_path("app.py", run_name="__main__")
 """
             proc = subprocess.run(
-                [sys.executable, "-c", script], env=env, capture_output=True, timeout=30
+                [sys.executable, "-c", script], check=False, env=env, capture_output=True, timeout=30
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn(b"started", proc.stdout)

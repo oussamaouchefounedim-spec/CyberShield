@@ -1,13 +1,28 @@
-import json,os,sys,sqlite3,time,hashlib,tempfile,queue,threading,traceback
+import hashlib
+import json
+import os
+import queue
+import sqlite3
+import sys
+import threading
+import time
+from collections import deque
 from pathlib import Path
 from types import SimpleNamespace
-from collections import deque
-from PySide6.QtWidgets import *
-from PySide6.QtCore import Qt,QTimer,QSaveFile,QIODevice
+
+import amsi
+import psutil
+import yara
+from PySide6.QtCore import QIODevice, QSaveFile, Qt, QTimer
 from PySide6.QtGui import QIcon
-import engine,webguard,offline,psutil,yara,amsi
-from watchdog.observers import Observer
+from PySide6.QtWidgets import *
 from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
+
+import engine
+import offline
+import webguard
+
 R=Path(__file__).resolve().parent
 S=json.loads((R/'shared.json').read_text('utf8'))
 K=['home','scan','events','system','settings']
@@ -65,7 +80,7 @@ class UI(QMainWindow):
   self.running=True;self.draw()
   def work():
    try:self.q.put((*fn(),True))
-   except Exception:self.q.put(('error','','scan',True))
+   except Exception:self.q.put(('error','','scan',True))  # noqa: BLE001
   threading.Thread(target=work,daemon=True).start()
  def poll(self):
   if self.q.empty():return
@@ -85,7 +100,7 @@ class UI(QMainWindow):
  def isolate(self):
   if not self.last or not self.confirm('ask'):return
   try:self.v.isolate(*self.last,'CyberShield 3');self.last=None;self.msg('done')
-  except Exception:self.msg('error')
+  except Exception:self.msg('error')  # noqa: BLE001
   self.draw()
  def restore(self):
   try:
@@ -93,23 +108,23 @@ class UI(QMainWindow):
    if not rows:return self.msg('empty')
    uid,ok=QInputDialog.getItem(self,self.t('restore'),'ID',list(rows),0,False)
    if ok and self.confirm(self.t('restore')+'\n'+rows[uid]):self.v.release(uid,True);self.msg('done')
-  except Exception:self.msg('error')
+  except Exception:self.msg('error')  # noqa: BLE001
  def report(self):
   name=QFileDialog.getSaveFileName(self,self.t('report'),'CyberShield.json')[0]
   if not name:return
   try:
-   data=json.dumps([dict(utc=u,state=s,sha256=h,kind=k,label=self.t(s)) for u,s,h,k in self.db.execute('select utc,state,sha,kind from events')],ensure_ascii=False).encode()
+   data=json.dumps([{'utc': u,'state': s,'sha256': h,'kind': k,'label': self.t(s)} for u,s,h,k in self.db.execute('select utc,state,sha,kind from events')],ensure_ascii=False).encode()
    f=QSaveFile(name)
    if not f.open(QIODevice.WriteOnly) or f.write(data)!=len(data) or not f.commit():raise OSError()
    self.msg('done')
-  except Exception:self.msg('error')
+  except Exception:self.msg('error')  # noqa: BLE001
  def watch(self):
   if self.obs:self.obs.stop();self.obs.join();self.obs=None
   else:
    n=QFileDialog.getExistingDirectory(self,self.t('watch'))
    if not n:return
    try:o=Observer();o.schedule(Burst(self.q),n,recursive=True);o.start();self.obs=o
-   except Exception:self.msg('error')
+   except Exception:self.msg('error')  # noqa: BLE001
   self.draw()
  def closeEvent(self,e):
   if self.obs:self.obs.stop();self.obs.join()
