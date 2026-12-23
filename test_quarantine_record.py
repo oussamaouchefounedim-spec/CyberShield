@@ -1,8 +1,6 @@
-from dataclasses import FrozenInstanceError
 import hashlib
 import json
 import os
-from pathlib import Path
 import sqlite3
 import subprocess
 import sys
@@ -10,6 +8,8 @@ import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import FrozenInstanceError
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -81,6 +81,46 @@ class QuarantineRecordTests(unittest.TestCase):
             ["RESTORING", "RESTORED"],
         )
 
+    def test_restore_refuses_existing_destination_without_overwrite(self):
+        uid = self.isolate()
+        existing = b"pre-existing user destination"
+        self.file.write_bytes(existing)
+        with self.assertRaisesRegex(FileExistsError, "Destination occupée"):
+            self.store.release(uid, True, consent_confirmed=True)
+        self.assertEqual(self.file.read_bytes(), existing)
+        self.assertEqual(self.store.quarantine_record(uid).state, QuarantineState.ISOLATED)
+        self.assertEqual(
+            self.store.db.execute("SELECT count(*) FROM vault WHERE id=?", (uid,)).fetchone()[0],
+            1,
+        )
+
+    def test_twenty_concurrent_restorations_have_one_winner(self):
+        uid = self.isolate()
+        base = self.root / "profile"
+        barrier = threading.Barrier(20)
+
+        def attempt(_):
+            store = Store(base)
+            try:
+                barrier.wait(timeout=10)
+                try:
+                    store.release(uid, True, consent_confirmed=True)
+                    return True
+                except (OSError, ValueError, sqlite3.Error):
+                    return False
+            finally:
+                store.db.close()
+
+        with ThreadPoolExecutor(max_workers=20) as workers:
+            results = list(workers.map(attempt, range(20)))
+        self.assertEqual(sum(results), 1)
+        self.assertEqual(self.file.read_bytes(), self.data)
+        self.assertEqual(self.store.quarantine_record(uid).state, QuarantineState.RESTORED)
+        self.assertEqual(
+            self.store.db.execute("SELECT count(*) FROM vault WHERE id=?", (uid,)).fetchone()[0],
+            0,
+        )
+
     def test_explicit_purge_is_recorded(self):
         uid = self.isolate()
         self.store.release(uid, False, consent_confirmed=True)
@@ -145,9 +185,11 @@ class QuarantineRecordTests(unittest.TestCase):
             ),
         )
         self.store.db.commit()
-        with patch("engine.uuid.uuid4", return_value=SimpleNamespace(hex=uid)):
-            with self.assertRaisesRegex(ValueError, "Collision"):
-                self.isolate()
+        with (
+            patch("engine.uuid.uuid4", return_value=SimpleNamespace(hex=uid)),
+            self.assertRaisesRegex(ValueError, "Collision"),
+        ):
+            self.isolate()
         self.assertTrue(self.file.exists())
         self.assertEqual(
             self.store.db.execute("SELECT count(*) FROM quarantine_records").fetchone()[0],

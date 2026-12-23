@@ -116,6 +116,8 @@ def rollback(db):
 
 
 class Watch(FileSystemEventHandler):
+    MAX_PENDING = 4096
+
     def __init__(self, folder, base):
         self.base = base
         self.folder = Path(folder)
@@ -126,6 +128,15 @@ class Watch(FileSystemEventHandler):
         }
         self.signals = {}
         self.dropped = 0
+        self.total_dropped = 0
+        self.received = 0
+        self.processed = 0
+        self.coalesced = 0
+        self.latency_samples_ms: list[int] = []
+        self.signal_latency_samples_ms: list[int] = []
+        self.closed = False
+        self.degraded = False
+        self.degraded_reason = ""
         self.pattern = ""
         self.burst = self.overflow = False
         self.observer = Observer()
@@ -145,6 +156,7 @@ class Watch(FileSystemEventHandler):
             return
         with self.lock:
             now = time.monotonic()
+            self.received += 1
             kind = (
                 event.event_type
                 if event.event_type in ("moved", "deleted")
@@ -161,6 +173,10 @@ class Watch(FileSystemEventHandler):
             window[path] = now
             if len(window) >= limit:
                 self.signals[description] = self.signals.get(description, 0) + limit
+                self.signal_latency_samples_ms.append(
+                    max(0, round((now - min(window.values())) * 1000))
+                )
+                self.signal_latency_samples_ms = self.signal_latency_samples_ms[-64:]
                 self.burst = True
                 window.clear()
             if event.event_type == "deleted":
@@ -170,19 +186,39 @@ class Watch(FileSystemEventHandler):
             ):
                 self.pending.pop(Path(event.src_path), None)
             if event.event_type != "deleted":
-                if path in self.pending or len(self.pending) < 4096:
+                if path in self.pending:
+                    self.coalesced += 1
+                    self.pending[path] = now
+                elif len(self.pending) < self.MAX_PENDING:
                     self.pending[path] = now
                 else:
                     self.overflow = True
                     self.dropped += 1
+                    self.total_dropped += 1
+                    self.degraded = True
+                    self.degraded_reason = "File d'événements saturée; des fichiers n'ont pas été analysés"
+
+    @property
+    def health(self):
+        if self.closed:
+            return "OFF"
+        if not self.observer.is_alive() or not self.folder.is_dir():
+            return "ERROR"
+        return "DEGRADED" if self.degraded else "ON"
 
     def drain(self, take_files=True):
         with self.lock:
+            now = time.monotonic()
             ready = (
-                [p for p, t in self.pending.items() if time.monotonic() - t >= 1][:256]
+                [p for p, t in self.pending.items() if now - t >= 1][:256]
                 if take_files
                 else []
             )
+            self.latency_samples_ms.extend(
+                max(0, round((now - self.pending[path]) * 1000)) for path in ready
+            )
+            self.latency_samples_ms = self.latency_samples_ms[-256:]
+            self.processed += len(ready)
             for p in ready:
                 del self.pending[p]
             self.pattern = " · ".join(
@@ -196,6 +232,29 @@ class Watch(FileSystemEventHandler):
             self.burst = self.overflow = False
             return ready, flags
 
+    def metrics(self):
+        with self.lock:
+            latencies = sorted(self.latency_samples_ms)
+            signals = sorted(self.signal_latency_samples_ms)
+            return {
+                "state": self.health,
+                "events_received": self.received,
+                "paths_processed": self.processed,
+                "coalesced_events": self.coalesced,
+                "events_dropped_total": self.total_dropped,
+                "latency_p95_ms": (
+                    latencies[max(0, (len(latencies) * 95 + 99) // 100 - 1)]
+                    if latencies
+                    else None
+                ),
+                "alert_latency_p95_ms": (
+                    signals[max(0, (len(signals) * 95 + 99) // 100 - 1)]
+                    if signals
+                    else None
+                ),
+            }
+
     def close(self):
+        self.closed = True
         self.observer.stop()
         self.observer.join()

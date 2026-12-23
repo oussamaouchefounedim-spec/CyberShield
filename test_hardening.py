@@ -104,8 +104,15 @@ class Hardening(unittest.TestCase):
         gui = App(self.root / "gui")
         self.addCleanup(lambda: (gui.close(), qt.processEvents()))
         gui.show_page(2)
-        gui.watch = Mock(pattern="Renommages en série")
+        gui.watch = Mock(pattern="Renommages en série", degraded=False)
         gui.watch.drain.return_value = ([], (True, False))
+        gui.watch.metrics.return_value = {
+            "state": "ON",
+            "events_received": 15,
+            "paths_processed": 0,
+            "events_dropped_total": 0,
+            "alert_latency_p95_ms": 800,
+        }
         gui.poll()
         gui.watch = None
         gui.show_page(11)

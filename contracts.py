@@ -1,12 +1,12 @@
 """Versioned records for scan inputs and persisted, factual scan outcomes."""
 
-from dataclasses import asdict, dataclass, replace
-from enum import StrEnum
 import hashlib
 import json
+from dataclasses import asdict, dataclass, replace
+from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, ClassVar
-from datetime import datetime, timezone
 
 
 class EngineStatus(StrEnum):
@@ -121,7 +121,7 @@ class QuarantineRecord:
             created = datetime.fromisoformat(self.created_at)
         except ValueError as exc:
             raise ValueError("Date de quarantaine invalide") from exc
-        if created.tzinfo != timezone.utc:
+        if created.tzinfo != UTC:
             raise ValueError("Date de quarantaine non UTC")
         for field_name, digest in (
             ("sha256", self.sha256),
@@ -158,7 +158,7 @@ class QuarantineRecord:
                 raise ValueError("Référence PolicySnapshot incomplète")
         elif (
             self.policy_id != "cybershield.local.scan"
-            or self.policy_version not in (1, 2)
+            or self.policy_version not in (1, 2, 3)
             or self.policy_fingerprint is None
         ):
             raise ValueError("Référence PolicySnapshot invalide")
@@ -200,7 +200,7 @@ class QuarantineRecord:
                 restored = datetime.fromisoformat(self.restored_at)
             except ValueError as exc:
                 raise ValueError("Date de restauration invalide") from exc
-            if restored.tzinfo != timezone.utc:
+            if restored.tzinfo != UTC:
                 raise ValueError("Date de restauration non UTC")
 
     def transition(self, state: QuarantineState, **changes: Any) -> "QuarantineRecord":
@@ -245,6 +245,15 @@ _POLICY_SETTING_TYPES = {
     "scan.format_scope": str,
     "filesystem.follow_symlinks": bool,
     "archives.decompress": bool,
+    "archives.max_archive_bytes": int,
+    "archives.max_member_bytes": int,
+    "archives.max_total_bytes": int,
+    "archives.max_entries": int,
+    "archives.max_depth": int,
+    "archives.timeout_seconds": int,
+    "archives.max_ratio": int,
+    "archives.max_central_directory_bytes": int,
+    "archives.xz_memory_bytes": int,
     "yara.timeout_seconds": int,
     "engines.ember.scope": str,
     "engines.pack_onnx.scope": str,
@@ -281,13 +290,13 @@ class PolicySnapshot:
     def __post_init__(self) -> None:
         if self.policy_id != "cybershield.local.scan":
             raise ValueError("Identifiant de politique non pris en charge")
-        if self.policy_version not in (1, 2) or self.schema_version != 1:
+        if self.policy_version not in (1, 2, 3) or self.schema_version != 1:
             raise ValueError("Version de politique non prise en charge")
         try:
             created = datetime.fromisoformat(self.created_at)
         except ValueError as exc:
             raise ValueError("Date de politique invalide") from exc
-        if created.tzinfo != timezone.utc:
+        if created.tzinfo != UTC:
             raise ValueError("Date de politique non UTC")
         known_engines = {
             "SHA-256",
@@ -297,6 +306,8 @@ class PolicySnapshot:
             "EMBER",
             "Pack ONNX",
         }
+        if self.policy_version == 3:
+            known_engines.add("Archives")
         names = [engine.name for engine in self.engines]
         if len(names) != len(set(names)) or set(names) != known_engines:
             raise ValueError("Liste de moteurs de politique invalide")
@@ -307,6 +318,7 @@ class PolicySnapshot:
             "YARA": "Every readable regular file; active local pack; 2 s timeout",
             "EMBER": "PE candidates when the verified local model can infer",
             "Pack ONNX": "Non-MZ files when the active pack contains a model",
+            "Archives": "ZIP/TAR/GZIP/BZIP2/XZ; bounded recursive member inspection",
         }
         if any(
             engine.scope != scopes[engine.name]
@@ -314,7 +326,6 @@ class PolicySnapshot:
             for engine in self.engines
         ):
             raise ValueError("Portée ou autorisation moteur incohérente")
-        required = {"SHA-256", "Signatures locales", "Heuristiques", "YARA"}
         if any(not engine.authorized for engine in self.engines):
             raise ValueError("La politique ne peut pas désactiver un moteur autorisé")
         setting_names = [setting.name for setting in self.settings]
@@ -332,11 +343,29 @@ class PolicySnapshot:
                     raise ValueError("Limite de fichier hors bornes")
                 if value != 64 * 1024**2:
                     raise ValueError("La limite doit correspondre au moteur existant")
-            if setting.name == "scan.max_entries":
-                if not isinstance(value, int) or not 1 <= value <= 100_000:
-                    raise ValueError("Limite d'entrees de scan hors bornes")
+            if setting.name == "scan.max_entries" and (
+                not isinstance(value, int) or not 1 <= value <= 100_000
+            ):
+                raise ValueError("Limite d'entrees de scan hors bornes")
             if setting.name == "scan.max_entries" and self.policy_version == 1:
                 raise ValueError("Cette limite requiert la version 2 de la politique")
+            if setting.name.startswith("archives.") and setting.name != "archives.decompress":
+                if self.policy_version != 3:
+                    raise ValueError("Les limites d'archives requièrent la version 3")
+                bounds = {
+                    "archives.max_archive_bytes": (1, 64 * 1024**2),
+                    "archives.max_member_bytes": (1, 64 * 1024**2),
+                    "archives.max_total_bytes": (1, 64 * 1024**2),
+                    "archives.max_entries": (1, 4096),
+                    "archives.max_depth": (0, 8),
+                    "archives.timeout_seconds": (1, 60),
+                    "archives.max_ratio": (1, 10_000),
+                    "archives.max_central_directory_bytes": (1, 8 * 1024**2),
+                    "archives.xz_memory_bytes": (1, 256 * 1024**2),
+                }
+                low, high = bounds[setting.name]
+                if not isinstance(value, int) or not low <= value <= high:
+                    raise ValueError(f"Limite d'archive hors bornes: {setting.name}")
             if setting.name == "scan.file_workers" and value != 1:
                 raise ValueError("Concurrence de scan non prise en charge")
             exact_values = {
@@ -347,7 +376,11 @@ class PolicySnapshot:
                     "Programmes réseau",
                     "Surveillance",
                 ),
-                "scan.format_scope": "regular files; maximum size applies; no archive expansion",
+                "scan.format_scope": (
+                    "regular files; maximum size applies; no archive expansion"
+                    if self.policy_version < 3
+                    else "regular files; maximum size applies; ZIP/TAR/GZIP/BZIP2/XZ expansion is bounded"
+                ),
                 "engines.ember.scope": "PE candidates only",
                 "engines.pack_onnx.scope": "non-MZ when configured",
                 "errors.file_errors": "record-and-continue",
@@ -372,17 +405,23 @@ class PolicySnapshot:
                 raise ValueError(f"Nombre de signatures excessif: {setting.name}")
             if setting.name in {
                 "filesystem.follow_symlinks",
-                "archives.decompress",
                 "privacy.remote_upload",
                 "privacy.export_paths",
             } and value:
                 raise ValueError(f"Option interdite par la politique: {setting.name}")
-            if setting.name in {"rules.active_pack_sha256", "signatures.local_sha256",
-                                "signatures.applied_sha256", "models.temporal_expected_sha256"}:
-                if not isinstance(value, str) or len(value) != 64 or any(
-                    c not in "0123456789abcdef" for c in value
-                ):
-                    raise ValueError(f"Empreinte invalide pour {setting.name}")
+            if setting.name == "archives.decompress" and value != (self.policy_version == 3):
+                raise ValueError("Politique d'analyse des archives incohérente")
+            if setting.name in {
+                "rules.active_pack_sha256",
+                "signatures.local_sha256",
+                "signatures.applied_sha256",
+                "models.temporal_expected_sha256",
+            } and (
+                not isinstance(value, str)
+                or len(value) != 64
+                or any(c not in "0123456789abcdef" for c in value)
+            ):
+                raise ValueError(f"Empreinte invalide pour {setting.name}")
             if setting.name in {
                 "exclusions.global",
                 "exclusions.request",
@@ -402,6 +441,12 @@ class PolicySnapshot:
         required_settings = set(_POLICY_SETTING_TYPES)
         if self.policy_version == 1:
             required_settings.remove("scan.max_entries")
+        if self.policy_version < 3:
+            required_settings.difference_update(
+                {name for name in required_settings if name.startswith("archives.max_")}
+            )
+            required_settings.discard("archives.timeout_seconds")
+            required_settings.discard("archives.xz_memory_bytes")
         if set(setting_names) != required_settings:
             missing = sorted(required_settings - set(setting_names))
             raise ValueError("Paramètres de politique absents: " + ", ".join(missing))
@@ -500,7 +545,7 @@ class ScanRequest:
         if self.schema_version == 2:
             if (
                 self.policy_id != "cybershield.local.scan"
-                or self.policy_version not in (1, 2)
+                or self.policy_version not in (1, 2, 3)
                 or not self.policy_fingerprint
                 or len(self.policy_fingerprint) != 64
                 or any(c not in "0123456789abcdef" for c in self.policy_fingerprint)

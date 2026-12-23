@@ -19,6 +19,7 @@ from types import MappingProxyType
 import yara  # type: ignore[import-not-found]
 from cryptography.fernet import Fernet
 
+import archive_security
 import offline
 import protection
 from contracts import (
@@ -98,6 +99,7 @@ def _aggregate_engine_runs(runs, *, fatal=False):
         "EMBER",
         "MiniLM",
         "Pack ONNX",
+        "Archives",
     )
     order = {name: index for index, name in enumerate(names)}
     result = []
@@ -138,9 +140,94 @@ def _aggregate_engine_runs(runs, *, fatal=False):
     return sorted(result, key=lambda item: order[item["name"]])
 
 
-def _inspect(path, signatures, pack, telemetry=None):
+def _archive_limits_from_policy(snapshot):
+    values = {setting.name: setting.value for setting in snapshot.settings}
+    if snapshot.policy_version < 3:
+        return archive_security.ArchiveLimits(max_entries=archive_security.DEFAULT_LIMITS.max_entries)
+    limits = archive_security.ArchiveLimits(
+        max_archive_bytes=values["archives.max_archive_bytes"],
+        max_member_bytes=values["archives.max_member_bytes"],
+        max_total_bytes=values["archives.max_total_bytes"],
+        max_entries=values["archives.max_entries"],
+        max_depth=values["archives.max_depth"],
+        max_seconds=values["archives.timeout_seconds"],
+        max_ratio=values["archives.max_ratio"],
+        max_central_directory_bytes=values["archives.max_central_directory_bytes"],
+        xz_memory_bytes=values["archives.xz_memory_bytes"],
+    )
+    return limits
+
+
+def _inspect(
+    path,
+    signatures,
+    pack,
+    telemetry=None,
+    *,
+    analyze_archive=True,
+    archive_limits=archive_security.DEFAULT_LIMITS,
+):
+    path = Path(path)
     with snapshot_file(path, LIMIT, copy_for_yara=pack is not None) as evidence:
-        return _inspect_evidence(path, signatures, pack, telemetry, evidence)
+        result, status = _inspect_evidence(path, signatures, pack, telemetry, evidence)
+        if not analyze_archive:
+            return result, status
+
+        archive_format = archive_security.identify_format(evidence.sample, path.name)
+        if archive_format is None:
+            _engine_event(telemetry, "Archives", "SKIPPED", "Format non identifié")
+            return result, status
+
+        archive = archive_security.scan_archive(
+            path,
+            lambda member: _inspect(
+                member,
+                signatures,
+                pack,
+                analyze_archive=False,
+            ),
+            limits=archive_limits,
+        )
+        if archive.source_sha256 != evidence.sha256:
+            archive_complete = False
+            archive_reasons = (*archive.reasons, "Archive modifiée entre les snapshots")
+        else:
+            archive_complete = archive.complete
+            archive_reasons = archive.reasons
+
+        if archive.format == "unsupported":
+            archive_complete = False
+            archive_reasons = (*archive_reasons, "Format d'archive non pris en charge")
+            _engine_event(
+                telemetry,
+                "Archives",
+                "NOT_AVAILABLE",
+                "; ".join(dict.fromkeys(archive_reasons)),
+            )
+        else:
+            _engine_event(
+                telemetry,
+                "Archives",
+                "EXECUTED" if archive_complete else "FAILED",
+                "; ".join(dict.fromkeys(archive_reasons))
+                or f"{archive.entries} entrées · {archive.decompressed_bytes} octets décompressés",
+                f"archives-1/{archive.format}",
+            )
+
+        combined_reasons = list(filter(None, (result[2],)))
+        combined_reasons.extend(archive.findings)
+        combined_reasons.extend(archive_reasons)
+        result = (
+            result[0],
+            max(result[1], archive.score),
+            ", ".join(dict.fromkeys(combined_reasons)),
+            result[3],
+        )
+        if not archive_complete:
+            if result[1] <= 0:
+                result = (result[0], -1, result[2], result[3])
+            status = "partial"
+        return result, status
 
 
 def _inspect_evidence(path, signatures, pack, telemetry, evidence):
@@ -421,10 +508,19 @@ class Store:
                 PolicySetting("scan.file_only_sources", tuple(sorted(FILE_ONLY_SOURCES))),
                 PolicySetting(
                     "scan.format_scope",
-                    "regular files; maximum size applies; no archive expansion",
+                    "regular files; maximum size applies; ZIP/TAR/GZIP/BZIP2/XZ expansion is bounded",
                 ),
                 PolicySetting("filesystem.follow_symlinks", False),
-                PolicySetting("archives.decompress", False),
+                PolicySetting("archives.decompress", True),
+                PolicySetting("archives.max_archive_bytes", archive_security.DEFAULT_LIMITS.max_archive_bytes),
+                PolicySetting("archives.max_member_bytes", archive_security.DEFAULT_LIMITS.max_member_bytes),
+                PolicySetting("archives.max_total_bytes", archive_security.DEFAULT_LIMITS.max_total_bytes),
+                PolicySetting("archives.max_entries", archive_security.DEFAULT_LIMITS.max_entries),
+                PolicySetting("archives.max_depth", archive_security.DEFAULT_LIMITS.max_depth),
+                PolicySetting("archives.timeout_seconds", int(archive_security.DEFAULT_LIMITS.max_seconds)),
+                PolicySetting("archives.max_ratio", archive_security.DEFAULT_LIMITS.max_ratio),
+                PolicySetting("archives.max_central_directory_bytes", archive_security.DEFAULT_LIMITS.max_central_directory_bytes),
+                PolicySetting("archives.xz_memory_bytes", archive_security.DEFAULT_LIMITS.xz_memory_bytes),
                 PolicySetting("yara.timeout_seconds", 2),
                 PolicySetting("engines.ember.scope", "PE candidates only"),
                 PolicySetting("engines.pack_onnx.scope", "non-MZ when configured"),
@@ -479,10 +575,15 @@ class Store:
                     True,
                     "Non-MZ files when the active pack contains a model",
                 ),
+                EngineAuthorization(
+                    "Archives",
+                    True,
+                    "ZIP/TAR/GZIP/BZIP2/XZ; bounded recursive member inspection",
+                ),
             )
             snapshot = PolicySnapshot(
                 policy_id="cybershield.local.scan",
-                policy_version=2,
+                policy_version=3,
                 schema_version=1,
                 created_at=datetime.now(UTC).isoformat(),
                 engines=engines,
@@ -647,7 +748,14 @@ class Store:
                             raise ValueError("Le fichier a été remplacé par un dossier")
                         directory_stack.append((path, iter(path.iterdir())))
                         continue
-                    result, status = _inspect(path, sig, pack, telemetry)
+                    result, status = _inspect(
+                        path,
+                        sig,
+                        pack,
+                        telemetry,
+                        analyze_archive=policy_snapshot.policy_version >= 3,
+                        archive_limits=_archive_limits_from_policy(policy_snapshot),
+                    )
                     if pack is None and status == "complete":
                         result = (
                             result[0],
@@ -751,6 +859,7 @@ class Store:
                     "EMBER",
                     "MiniLM",
                     "Pack ONNX",
+                    "Archives",
                 ):
                     engine_runs.setdefault(engine_name, []).append(
                         {

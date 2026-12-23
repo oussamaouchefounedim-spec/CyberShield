@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import yara
+
 from contracts import EngineStatus, ScanReport, ScanState
 from engine import Store
 
@@ -46,9 +47,11 @@ class ScanContractTests(unittest.TestCase):
         self.assertTrue(ember.reason)
 
     def test_fatal_scan_failure_is_failed_and_persisted(self):
-        with patch("engine._inspect", side_effect=RuntimeError("unexpected engine bug")):
-            with self.assertRaisesRegex(RuntimeError, "unexpected engine bug"):
-                self.scan()
+        with (
+            patch("engine._inspect", side_effect=RuntimeError("unexpected engine bug")),
+            self.assertRaisesRegex(RuntimeError, "unexpected engine bug"),
+        ):
+            self.scan()
         # Fatal failure still leaves the identifier available in SQLite.
         sid = self.store.db.execute("SELECT max(id) FROM scans").fetchone()[0]
         report = self.report(sid)
@@ -71,8 +74,8 @@ class ScanContractTests(unittest.TestCase):
         stop = threading.Event()
         original_inspect = engine._inspect
 
-        def finish_then_cancel(*args):
-            result = original_inspect(*args)
+        def finish_then_cancel(*args, **kwargs):
+            result = original_inspect(*args, **kwargs)
             stop.set()
             return result
 
@@ -281,8 +284,9 @@ class ScanContractTests(unittest.TestCase):
         self.assertGreater(pdf_path.stat().st_size, 500)
 
     def test_ui_summary_matches_persisted_report(self):
-        from app import App, QApplication
         from PySide6.QtWidgets import QLabel
+
+        from app import App, QApplication
 
         qt = QApplication.instance() or QApplication([])
         app = App(self.root / "ui-profile")

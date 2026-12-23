@@ -1,15 +1,14 @@
-from dataclasses import FrozenInstanceError, replace
 import hashlib
 import json
-from pathlib import Path
 import sqlite3
 import tempfile
 import threading
 import unittest
+from dataclasses import FrozenInstanceError, replace
+from pathlib import Path
 from unittest.mock import patch
 
 from contracts import (
-    EngineAuthorization,
     PolicySetting,
     PolicySnapshot,
     ScanReport,
@@ -52,13 +51,18 @@ class PolicySnapshotTests(unittest.TestCase):
         snapshot = self.capture()
         values = {setting.name: setting.value for setting in snapshot.settings}
         self.assertEqual(snapshot.policy_id, "cybershield.local.scan")
-        self.assertEqual(snapshot.policy_version, 2)
+        self.assertEqual(snapshot.policy_version, 3)
         self.assertEqual(values["scan.max_file_bytes"], 64 * 1024**2)
         self.assertEqual(values["scan.max_entries"], 100_000)
         self.assertEqual(values["yara.timeout_seconds"], 2)
         self.assertEqual(values["scan.file_workers"], 1)
         self.assertFalse(values["filesystem.follow_symlinks"])
-        self.assertFalse(values["archives.decompress"])
+        self.assertTrue(values["archives.decompress"])
+        self.assertEqual(values["archives.max_archive_bytes"], 64 * 1024**2)
+        self.assertEqual(values["archives.max_member_bytes"], 16 * 1024**2)
+        self.assertEqual(values["archives.max_total_bytes"], 64 * 1024**2)
+        self.assertEqual(values["archives.max_entries"], 1024)
+        self.assertEqual(values["archives.max_depth"], 3)
         self.assertNotIn("MiniLM", {engine.name for engine in snapshot.engines})
         self.assertEqual(len(snapshot.fingerprint), 64)
 
@@ -82,17 +86,27 @@ class PolicySnapshotTests(unittest.TestCase):
 
     def test_unknown_policy_version_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Version"):
-            replace(self.capture(), policy_version=3)
+            replace(self.capture(), policy_version=4)
 
     def test_legacy_policy_snapshot_remains_readable(self):
         snapshot = self.capture()
         legacy = replace(
             snapshot,
             policy_version=1,
+            engines=tuple(item for item in snapshot.engines if item.name != "Archives"),
             settings=tuple(
-                setting
+                replace(setting, value=False)
+                if setting.name == "archives.decompress"
+                else replace(
+                    setting,
+                    value="regular files; maximum size applies; no archive expansion",
+                )
+                if setting.name == "scan.format_scope"
+                else setting
                 for setting in snapshot.settings
                 if setting.name != "scan.max_entries"
+                and not setting.name.startswith("archives.max_")
+                and setting.name not in {"archives.timeout_seconds", "archives.xz_memory_bytes"}
             ),
         )
         self.assertEqual(PolicySnapshot.from_json(legacy.to_json()), legacy)
@@ -226,10 +240,10 @@ class PolicySnapshotTests(unittest.TestCase):
 
         original_inspect = engine._inspect
 
-        def mutate_policy_during_file_scan(*args):
+        def mutate_policy_during_file_scan(*args, **kwargs):
             self.store.db.execute("INSERT INTO exclusions VALUES(?)", (str(self.root),))
             self.store.db.commit()
-            return original_inspect(*args)
+            return original_inspect(*args, **kwargs)
 
         with patch("engine._inspect", side_effect=mutate_policy_during_file_scan):
             sid = self.scan_with(snapshot)
@@ -354,9 +368,11 @@ class PolicySnapshotTests(unittest.TestCase):
             return db
 
         try:
-            with patch("engine.sqlite3.connect", side_effect=connect_with_mid_migration_denial):
-                with self.assertRaises(sqlite3.DatabaseError):
-                    Store(self.profile)
+            with (
+                patch("engine.sqlite3.connect", side_effect=connect_with_mid_migration_denial),
+                self.assertRaises(sqlite3.DatabaseError),
+            ):
+                Store(self.profile)
             self.assertEqual(alterations, 2)
             db = connections[0]
             columns = {row[1] for row in db.execute("PRAGMA table_info(scan_contracts)")}

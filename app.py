@@ -133,7 +133,7 @@ def export_report(db, sid, path, ext):
     page_height = pdf.height()
     bottom = page_height - 48
 
-    def header():
+    def header(painter):
         painter.setFont(QFont("Sans Serif", 18, QFont.Weight.Bold))
         painter.drawText(32, 48, "CyberShield    /    Rapport local")
         painter.setFont(QFont("Sans Serif", 10))
@@ -167,13 +167,13 @@ def export_report(db, sid, path, ext):
         return y_status + 12
 
     try:
-        y = header()
+        y = header(painter)
         for index, (score, sha, entropy) in enumerate(rows, 1):
             item = public_entries[index - 1]
             if y + 32 > bottom:
                 if not pdf.newPage():
                     raise OSError("Impossible de cr\u00e9er une page PDF")
-                y = header()
+                y = header(painter)
             painter.setFont(QFont("Sans Serif", 9))
             painter.drawText(
                 32,
@@ -410,6 +410,7 @@ class App(QWidget):
         files = health(
             watch.observer if watch else None,
             failed=self.watch_failed or bool(watch and not watch.folder.is_dir()),
+            degraded=bool(watch and watch.degraded),
         )
         install = health(
             self.installer,
@@ -435,6 +436,8 @@ class App(QWidget):
             text = "Surveillance en erreur"
         elif State.LOADING in (files, install):
             text = "Transition en cours"
+        elif files == State.DEGRADED:
+            text = "Surveillance dégradée · analyse complète conseillée"
         elif files == install == State.ON:
             text = "Fichiers et installations actifs"
         elif files == State.ON:
@@ -768,6 +771,14 @@ class App(QWidget):
                 ],
             ):
                 if flag:
+                    metrics = self.watch.metrics()
+                    reason += (
+                        f" · état {metrics['state']} · événements reçus {metrics['events_received']}"
+                        f" · chemins analysés {metrics['paths_processed']}"
+                        f" · perdus cumulés {metrics['events_dropped_total']}"
+                    )
+                    if metrics["alert_latency_p95_ms"] is not None:
+                        reason += f" · latence alerte p95 {metrics['alert_latency_p95_ms']} ms"
                     if not self.incident_writer.submit("Surveillance · " + reason):
                         reason += f" · {self.incident_writer.last_refusal} · refus nº {self.incident_writer.refused}"
                     now = time.monotonic()

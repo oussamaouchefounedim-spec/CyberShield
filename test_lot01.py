@@ -40,6 +40,18 @@ class Lot01(unittest.TestCase):
         self.s.isolate(self.p, engine.TEST, "demo", consent_confirmed=True)
         return next(self.s.vault_rows())[0]
 
+    @staticmethod
+    def mock_watch(pattern="Renommages en série"):
+        watch = Mock(pattern=pattern, degraded=False)
+        watch.metrics.return_value = {
+            "state": "ON",
+            "events_received": 15,
+            "paths_processed": 0,
+            "events_dropped_total": 0,
+            "alert_latency_p95_ms": 800,
+        }
+        return watch
+
     def test_d1_no_inference(self):
         for name, data in [
             ("partial.exe", b"MZ" + bytes(500)),
@@ -185,7 +197,7 @@ class Lot01(unittest.TestCase):
         gui.show_page(11)
         gui.search.setText("série")
         gui.notifications = True
-        gui.watch = Mock(pattern="Renommages en série")
+        gui.watch = self.mock_watch()
         gui.watch.drain.return_value = ([], (True, False))
         with (
             patch("app.QSystemTrayIcon.supportsMessages", return_value=True),
@@ -252,7 +264,7 @@ class Lot01(unittest.TestCase):
     def test_d5_live_lock_no_duplicate(self):
         gui = self.gui()
         gui.show_page(11)
-        gui.watch = Mock(pattern="Renommages en série")
+        gui.watch = self.mock_watch()
         gui.watch.drain.return_value = ([], (True, False))
         self.s.db.execute("BEGIN IMMEDIATE")
         try:
@@ -277,7 +289,7 @@ class Lot01(unittest.TestCase):
     def test_d7_notifications_grouped_without_losing_log(self):
         gui = self.gui()
         gui.notifications = True
-        gui.watch = Mock(pattern="Renommages en série")
+        gui.watch = self.mock_watch()
         gui.watch.drain.return_value = ([], (True, False))
         with (
             patch("app.QSystemTrayIcon.supportsMessages", return_value=True),

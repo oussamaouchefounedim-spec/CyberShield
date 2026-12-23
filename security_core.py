@@ -13,13 +13,14 @@ from pathlib import Path
 
 class State(Enum):
     ON = "Active"
+    DEGRADED = "Surveillance dégradée"
     OFF = "Désactivée"
     ERROR = "En erreur"
     UNSUPPORTED = "Non prise en charge"
     LOADING = "En cours"
 
 
-def health(worker, *, ready=True, failed=False, supported=True):
+def health(worker, *, ready=True, failed=False, degraded=False, supported=True):
     if not supported:
         return State.UNSUPPORTED
     if failed:
@@ -28,6 +29,8 @@ def health(worker, *, ready=True, failed=False, supported=True):
         return State.OFF
     if not worker.is_alive():
         return State.ERROR
+    if degraded:
+        return State.DEGRADED
     return State.ON if ready else State.LOADING
 
 
@@ -176,6 +179,7 @@ class Core:
             "error",
             "on",
             "off",
+            "degraded",
             "loading",
             "unsupported",
         ):
