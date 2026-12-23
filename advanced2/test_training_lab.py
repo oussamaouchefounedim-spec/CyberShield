@@ -1,5 +1,4 @@
 import json
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +14,20 @@ class TrainingLabTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        shutil.copytree("training/fixtures", self.root, dirs_exist_ok=True)
+        rows = {
+            "early_train.json": [
+                [1, 0, *range(1, 24)],
+                [2, 1, *range(24, 47)],
+                [45, 0, *range(47, 70)],
+                [51, 1, *range(70, 93)],
+            ],
+            "future_test.json": [
+                [52, 0, *range(93, 116)],
+                [63, 1, *range(116, 139)],
+            ],
+        }
+        for name, records in rows.items():
+            (self.root / name).write_text(json.dumps(records))
         self.file = self.root / "early_train.json"
 
     def manifest(self):

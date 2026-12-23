@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 from PySide6.QtWidgets import QApplication, QWidget
 
 from assistant_ai import Assistant, context, local_advice
+from offline import ROOT as MODEL_ROOT
 from topics import TOPICS
 
 
@@ -96,6 +97,8 @@ class AssistantTests(unittest.TestCase):
         self.assertFalse(self.assistant.findChildren(QLineEdit))
 
     def test_real_private_question(self):
+        if not (MODEL_ROOT / "language.onnx").is_file():
+            self.skipTest("Local language model is not installed")
         self.assistant.question.setPlainText("Que signifie entropie élevée ?")
         self.assistant.local.click()
         self.wait_for_task(timeout=30)

@@ -14,10 +14,42 @@ from training_provenance import (
 
 
 def sources():
-    return {
-        entry["file"]: entry
-        for entry in json.loads((TRAINING / "sources.json").read_bytes())
-    }
+    entries = (
+        {
+            "file": "build/headers.csv",
+            "source": "synthetic regression fixture",
+            "license": "NOASSERTION",
+            "label": "harmless synthetic data",
+            "version": "fixture-1",
+            "acquired_local": "test only",
+            "models": ["models/pe.onnx"],
+            "sha256": "0" * 64,
+            "status": "historical-only",
+        },
+        {
+            "file": "build/large.csv.gz",
+            "source": "synthetic regression fixture",
+            "license": "NOASSERTION",
+            "label": "harmless synthetic data",
+            "version": "fixture-1",
+            "acquired_local": "test only",
+            "models": ["models/pe.onnx"],
+            "sha256": "1" * 64,
+            "status": "historical-only",
+        },
+        {
+            "file": "build/temporal.json",
+            "source": "synthetic regression fixture",
+            "license": "CC0-1.0",
+            "label": "harmless synthetic data",
+            "version": "fixture-1",
+            "acquired_local": "test only",
+            "models": ["models/temporal.onnx"],
+            "sha256": "2" * 64,
+            "status": "documented",
+        },
+    )
+    return {entry["file"]: dict(entry) for entry in entries}
 
 
 class TestProvenance(unittest.TestCase):

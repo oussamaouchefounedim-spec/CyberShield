@@ -37,6 +37,8 @@ class LocalModels(unittest.TestCase):
 
     @patch("socket.socket.connect", side_effect=AssertionError("Unwanted online call"))
     def test_private_question(self, remote):
+        if not (offline.ROOT / "language.onnx").is_file():
+            self.skipTest("Local language model is not installed")
         qt = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as d:
             w = App(Path(d))

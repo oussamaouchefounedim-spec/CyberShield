@@ -17,6 +17,7 @@ class Complete(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         home=Path(tmp.name).resolve()
         self.enterContext(patch.object(Path,'home',return_value=home))
+        self.enterContext(patch.dict(os.environ, {'LOCALAPPDATA': str(home/'localappdata')}))
         self.base=home/toast.PROD
         self.base.mkdir()
         self.uid='a'*32

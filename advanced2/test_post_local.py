@@ -15,6 +15,7 @@ class Post(unittest.TestCase):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root=Path(tmp.name).resolve()
+        self.enterContext(patch.dict(os.environ, {'LOCALAPPDATA': str(self.root/'localappdata')}))
         self.base=self.root/'profile'
         self.folder=self.root/'watched'
         self.base.mkdir()

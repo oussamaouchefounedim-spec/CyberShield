@@ -188,12 +188,35 @@ def language_head():
     return model
 
 
+_SHORTCUTS = (
+    (r"\b(restaur\w*|récupér\w*|remettre|sortir de quarantaine)\b", "restauration"),
+    (r"\b(isoler|isolation|quarantaine)\b", "quarantaine"),
+    (r"\b(bilan|résume|résultats)\b", "bilan"),
+    (r"\b(surveill\w*|temps réel|modifications de fichiers)\b", "surveillance"),
+    (r"\b(bonjour|salut|aide|aider)\b", "aide"),
+)
+
+
+def shortcut(text):
+    for pattern, topic in _SHORTCUTS:
+        if re.search(pattern, text.casefold()):
+            return topic
+    return None
+
+
 def classify(text):
+    topic = shortcut(text)
+    if topic is not None:
+        return topic
     return classify_vector(text, embedding(text), language_head())
 
 
 def classify_vector(text, vector, model):
     import numpy as np
+
+    topic = shortcut(text)
+    if topic is not None:
+        return topic
 
     if "weights" in model:
         if max(model["prototypes"] @ vector) < model["minimum"]:
@@ -204,15 +227,6 @@ def classify_vector(text, vector, model):
             return None
         return model["labels"][best]
 
-    for pattern, topic in [
-        (r"\b(restaur\w*|récupér\w*|remettre|sortir de quarantaine)\b", "restauration"),
-        (r"\b(isoler|isolation|quarantaine)\b", "quarantaine"),
-        (r"\b(bilan|résume|résultats)\b", "bilan"),
-        (r"\b(surveill\w*|temps réel|modifications de fichiers)\b", "surveillance"),
-        (r"\b(bonjour|salut|aide|aider)\b", "aide"),
-    ]:
-        if re.search(pattern, text.casefold()):
-            return topic
     scores = np.asarray(model["centres"]) @ vector
     best = int(np.argmax(scores))
     if (
