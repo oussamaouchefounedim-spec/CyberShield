@@ -12,7 +12,8 @@ import desktop_toast
 import post_local
 import psutil
 from cryptography.fernet import InvalidToken
-from PySide6.QtCore import QLockFile, QStandardPaths, QTimer
+from PySide6.QtCore import QBuffer, QIODevice, QLockFile, QStandardPaths, QTimer
+from PySide6.QtGui import QFont, QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -26,7 +27,6 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QWidget,
 )
-from reportlab.pdfgen.canvas import Canvas
 
 import activity
 import offline
@@ -103,28 +103,46 @@ def export_report(db, sid, path, ext):
                 )
             f.write(b"]}")
         else:
-            c = Canvas(f)
+            buffer = QBuffer()
+            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+            pdf = QPdfWriter(buffer)
+            pdf.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+            pdf.setResolution(72)
+            painter = QPainter(pdf)
+            if not painter.isActive():
+                buffer.close()
+                raise OSError("Impossible d'initialiser le générateur PDF")
+            page_width = pdf.width()
+            page_height = pdf.height()
 
             def header():
-                c.setFont("Helvetica-Bold", 18)
-                c.drawString(32, 790, "CyberShield    /    Rapport local")
-                c.setFont("Helvetica", 11)
-                c.drawString(32, 760, summary)
-                c.drawString(32, 740, counts)
+                painter.setFont(QFont("Sans Serif", 18, QFont.Weight.Bold))
+                painter.drawText(32, 48, "CyberShield    /    Rapport local")
+                painter.setFont(QFont("Sans Serif", 10))
+                painter.drawText(32, 76, summary[: page_width // 5])
+                painter.drawText(32, 94, counts[: page_width // 5])
+                return 112
 
-            header()
-            y = 706
-            for s, h, e, r in rows:
-                if y < 65:
-                    c.showPage()
-                    header()
-                    y = 706
-                c.setFont("Helvetica", 10)
-                c.drawString(32, y, f"{s}   {r[:84]}")
-                c.setFont("Courier", 9)
-                c.drawString(32, y - 13, h)
-                y -= 34
-            c.save()
+            try:
+                y = header() + 16
+                for s, h, _e, r in rows:
+                    if y + 32 > page_height - 48:
+                        if not pdf.newPage():
+                            raise OSError("Impossible de créer une page PDF")
+                        y = header() + 16
+                    painter.setFont(QFont("Sans Serif", 9))
+                    painter.drawText(32, y, f"{s}   {r[:84]}")
+                    painter.setFont(QFont("Monospace", 8))
+                    painter.drawText(32, y + 13, h)
+                    y += 34
+            finally:
+                painter.end()
+
+            del painter
+            del pdf
+            pdf_bytes = bytes(buffer.data())
+            buffer.close()
+            f.write(pdf_bytes)
 
 
 class IncidentTray(QSystemTrayIcon):

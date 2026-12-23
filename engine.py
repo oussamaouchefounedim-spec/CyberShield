@@ -1,7 +1,6 @@
 import hashlib
 import json
 import mimetypes
-import math
 import os
 import re
 import sqlite3
@@ -10,7 +9,6 @@ import threading
 import time
 import uuid
 from collections.abc import Iterator
-from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -31,6 +29,7 @@ from contracts import (
     QuarantineState,
     ScanReport,
 )
+from scan_io import snapshot_file
 
 LIMIT = 64 * 1024**2
 MAX_SCAN_ENTRIES = 100_000
@@ -140,30 +139,16 @@ def _aggregate_engine_runs(runs, *, fatal=False):
 
 
 def _inspect(path, signatures, pack, telemetry=None):
-    s = regular(path)
-    if not stat.S_ISREG(s.st_mode) or s.st_size > LIMIT:
-        raise ValueError("Type spécial ou taille > 64 Mio")
-    with path.open("rb") as f:
-        if not os.path.samestat(s, os.fstat(f.fileno())):
-            raise ValueError("Fichier remplacé")
-        data = f.read(min(s.st_size, LIMIT) + 1)
-        if len(data) != s.st_size:
-            raise ValueError("Taille modifiée")
-    sample = data[:65536]
-    if s != regular(path) or s.st_mtime_ns != path.stat().st_mtime_ns:
-        # Ignore access-time changes caused by reading the file.
-        after = regular(path)
-        if (s.st_ino, s.st_size, s.st_mtime_ns) != (
-            after.st_ino,
-            after.st_size,
-            after.st_mtime_ns,
-        ):
-            raise ValueError("Fichier modifié")
-    sha = hashlib.sha256(data).hexdigest()
+    with snapshot_file(path, LIMIT, copy_for_yara=pack is not None) as evidence:
+        return _inspect_evidence(path, signatures, pack, telemetry, evidence)
+
+
+def _inspect_evidence(path, signatures, pack, telemetry, evidence):
+    sample = evidence.sample
+    sha = evidence.sha256
+    size = evidence.size
     _engine_event(telemetry, "SHA-256", "EXECUTED", "Empreinte du contenu lu")
-    entropy = -sum(
-        (n / len(sample)) * math.log2(n / len(sample)) for n in Counter(sample).values()
-    )
+    entropy = evidence.entropy
     reasons = []
     score = 0
     _engine_event(
@@ -223,15 +208,19 @@ def _inspect(path, signatures, pack, telemetry=None):
             reasons.append("Modèle EMBER indisponible")
             _engine_event(telemetry, "EMBER", "FAILED", f"{type(exc).__name__}: {exc}")
         try:
-            for rule in pack.rules.match(data=data, timeout=2):
+            if evidence.yara_path is None:
+                raise OSError(evidence.yara_error or "Snapshot temporaire inaccessible")
+            for rule in pack.rules.match(filepath=str(evidence.yara_path), timeout=2):
                 reasons.append("YARA · " + rule.rule)
                 score = max(score, 85)
-            _engine_event(telemetry, "YARA", "EXECUTED", "Règles locales exécutées", f"pack-{pack.version}")
+            _engine_event(
+                telemetry, "YARA", "EXECUTED", "Règles locales exécutées", f"pack-{pack.version}"
+            )
         except yara.TimeoutError as exc:
             incomplete = True
             reasons.append("Contrôle YARA interrompu")
             _engine_event(telemetry, "YARA", "TIMEOUT", str(exc) or "Délai YARA dépassé", f"pack-{pack.version}")
-        except yara.Error as exc:
+        except (yara.Error, OSError) as exc:
             incomplete = True
             reasons.append("Contrôle YARA interrompu")
             _engine_event(telemetry, "YARA", "FAILED", f"{type(exc).__name__}: {exc}", f"pack-{pack.version}")
@@ -241,7 +230,7 @@ def _inspect(path, signatures, pack, telemetry=None):
             _engine_event(telemetry, "Pack ONNX", "SKIPPED", "Moteur du paquet réservé aux fichiers non PE", f"pack-{pack.version}")
         if pack.session and not sample.startswith(b"MZ"):
             try:
-                risk = pack.predict([s.st_size, entropy, 0, len(path.suffixes)])
+                risk = pack.predict([size, entropy, 0, len(path.suffixes)])
                 if not 0 <= risk <= 1:
                     raise ValueError("Score invalide")
                 if risk >= 0.8:

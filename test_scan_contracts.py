@@ -153,24 +153,24 @@ class ScanContractTests(unittest.TestCase):
         self.assertTrue(any("read denied" in item for item in report.limits))
 
     def test_file_modified_during_read_is_partial_error(self):
-        import engine
+        import scan_io
 
         target = self.root / "racing.txt"
         target.write_bytes(b"original contents")
-        original_regular = engine.regular
+        original_regular = scan_io._regular_state
         calls = 0
 
         def mutate_at_post_read_check(path):
             nonlocal calls
             if Path(path) == target:
                 calls += 1
-                if calls == 3:
+                if calls == 2:
                     target.write_bytes(b"changed contents")
             return original_regular(path)
 
-        with patch("engine.regular", side_effect=mutate_at_post_read_check):
+        with patch("scan_io._regular_state", side_effect=mutate_at_post_read_check):
             report = self.report(self.scan(target))
-        self.assertGreaterEqual(calls, 3)
+        self.assertEqual(calls, 2)
         self.assertEqual(report.state, ScanState.PARTIAL)
         self.assertEqual(report.errors, 1)
         self.assertIn("Fichier modifié", report.entries[0].reason)
