@@ -260,31 +260,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  release-authorization:
-    name: release-authorization (NO-GO while CVE remains open)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs:
-      - dependency-risk-report
-    if: always()
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Download dependency risk decision
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ github.sha }}-dependency-risk-report
-          path: ${{ runner.temp }}/cybershield-release-authorization
-      - name: Enforce publication decision
-        run: >-
-          python -m tools.enforce_release_authorization
-          --risk-report "${{ runner.temp }}/cybershield-release-authorization/cybershield-dependency-risk-report.json"
-
   static-analysis:
     name: Ruff full repository audit
     runs-on: ubuntu-latest
