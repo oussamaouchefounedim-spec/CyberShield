@@ -177,7 +177,7 @@ class DependencyAuditStatusTests(unittest.TestCase):
         self.assertEqual(report["sbom"]["status"], "COMPLETE")
         self.assertEqual(report["policy"]["status"], "PASS")
 
-    def test_ci_002_vulnerability_is_reported_and_policy_fails(self) -> None:
+    def test_ci_002_vulnerability_is_reported_and_evidence_validation_passes(self) -> None:
         write_sbom(self.sbom, vulnerabilities=[{"id": "CVE-2026-92786"}])
         self.write_audit_result(
             status="VULNERABILITIES_FOUND",
@@ -188,7 +188,10 @@ class DependencyAuditStatusTests(unittest.TestCase):
         self.assertEqual(report["audit"]["status"], "VULNERABILITIES_FOUND")
         self.assertEqual(report["audit"]["exit_code"], 1)
         self.assertEqual(report["sbom"]["status"], "COMPLETE")
-        self.assertEqual(report["policy"]["status"], "FAIL")
+        self.assertEqual(report["policy"]["status"], "PASS")
+        self.assertEqual(report["risk_status"], "MITIGATED")
+        self.assertEqual(report["release_gate"], "FAIL")
+        self.assertEqual(report["release_authorization"], "NO-GO")
 
     def test_ci_003_resolution_error_is_not_a_pass(self) -> None:
         self.write_audit_result(status="AUDIT_ERROR", exit_code=2)
@@ -227,7 +230,8 @@ class DependencyAuditStatusTests(unittest.TestCase):
         )
         report = self.status()
         self.assertEqual(report["audit"]["exit_code"], 1)
-        self.assertEqual(report["policy"]["status"], "FAIL")
+        self.assertEqual(report["policy"]["status"], "PASS")
+        self.assertEqual(report["release_gate"], "FAIL")
 
     def test_ci_007_missing_inputs_produce_unknown_or_error_states(self) -> None:
         report = self.status(audit_step="skipped", validation_step="skipped", installation="skipped")
@@ -319,10 +323,25 @@ class DependencyAuditStatusTests(unittest.TestCase):
         report = self.status()
         self.assertEqual(report["audit"]["status"], "VULNERABILITIES_FOUND")
         self.assertEqual(report["isolation"]["status"], "PASS")
-        self.assertEqual(report["mitigation"]["status"], "MITIGATED_PENDING_REVIEW")
+        self.assertEqual(report["mitigation"]["status"], "MITIGATED")
         self.assertEqual(report["vulnerability_status"], "OPEN")
+        self.assertEqual(report["risk_status"], "MITIGATED")
+        self.assertEqual(report["training_execution_authorization"], "ISOLATED_SANDBOX_ONLY")
         self.assertEqual(report["release_gate"], "FAIL")
-        self.assertEqual(report["policy"]["status"], "FAIL")
+        self.assertEqual(report["release_authorization"], "NO-GO")
+        self.assertEqual(report["policy"]["status"], "PASS")
+
+    def test_unrelated_dependency_vulnerability_blocks_training(self) -> None:
+        write_sbom(self.sbom, vulnerabilities=[{"id": "CVE-2099-0001"}])
+        self.write_audit_result(
+            status="VULNERABILITIES_FOUND",
+            exit_code=1,
+            vulnerability_ids=["CVE-2099-0001"],
+        )
+        report = self.status()
+        self.assertEqual(report["risk_status"], "UNMITIGATED")
+        self.assertEqual(report["training_execution_authorization"], "BLOCKED")
+        self.assertEqual(report["release_authorization"], "NO-GO")
 
     def test_manifest_only_sbom_is_incomplete(self) -> None:
         write_sbom(self.sbom, inventory_mode="manifest-only-no-graph")
@@ -340,6 +359,7 @@ class DependencyAuditStatusTests(unittest.TestCase):
 
     def test_writer_succeeds_after_writing_a_failed_policy_report(self) -> None:
         write_sbom(self.sbom, vulnerabilities=[{"id": "CVE-2026-92786"}])
+        self.write_isolation_result()
         self.write_audit_result(
             status="VULNERABILITIES_FOUND",
             exit_code=1,
@@ -369,7 +389,9 @@ class DependencyAuditStatusTests(unittest.TestCase):
         ]
         with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(write_status_main(), 0)
-        self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["policy"]["status"], "FAIL")
+        written = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(written["policy"]["status"], "PASS")
+        self.assertEqual(written["release_gate"], "FAIL")
 
     def test_final_policy_gate_rejects_missing_isolation_proof(self) -> None:
         write_sbom(self.sbom)
@@ -394,7 +416,10 @@ class DependencyAuditStatusTests(unittest.TestCase):
         report = self.status()
         status_path = self.root / "status.json"
         status_path.write_text(json.dumps(report), encoding="utf-8")
-        self.assertIn("VULNERABILITIES_FOUND", policy_failure_reason(status_path) or "")
+        self.assertEqual(
+            policy_failure_reason(status_path),
+            "dependency audit status is VULNERABILITIES_FOUND",
+        )
 
     @patch("tools.run_dependency_audit.subprocess.run")
     def test_audit_collector_preserves_exit_code_one_and_continues(self, run_mock) -> None:

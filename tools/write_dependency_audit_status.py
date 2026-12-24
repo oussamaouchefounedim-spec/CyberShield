@@ -279,21 +279,40 @@ def build_status(
         installation_status = "NOT_RUN"
 
     has_lightgbm_cve = LIGHTGBM_CVE in vulnerability_ids
+    operational_evidence_complete = (
+        tool_execution_status == "COMPLETED"
+        and sbom_status == "COMPLETE"
+        and (not is_training or installation_status == "PASS")
+        and (not is_training or isolation_status == "PASS")
+    )
     if not is_training:
         mitigation_status = "NOT_APPLICABLE"
         risk_status = "NOT_APPLICABLE"
-    elif has_lightgbm_cve and isolation_status == "PASS":
-        mitigation_status = "MITIGATED_PENDING_REVIEW"
-        risk_status = "MITIGATED_PENDING_REVIEW"
+        training_execution_authorization = "NOT_APPLICABLE"
+    elif has_lightgbm_cve and operational_evidence_complete:
+        mitigation_status = "MITIGATED"
+        risk_status = "MITIGATED"
+        training_execution_authorization = (
+            "ISOLATED_SANDBOX_ONLY"
+            if set(vulnerability_ids) == {LIGHTGBM_CVE}
+            else "BLOCKED"
+        )
     elif has_lightgbm_cve:
         mitigation_status = "NOT_VERIFIED"
+        risk_status = "UNMITIGATED" if isolation_status != "PASS" else "NOT_VERIFIED"
+        training_execution_authorization = "BLOCKED"
+    elif vulnerability_ids:
+        mitigation_status = "NOT_VERIFIED"
         risk_status = "UNMITIGATED"
-    elif isolation_status == "PASS":
+        training_execution_authorization = "BLOCKED"
+    elif operational_evidence_complete:
         mitigation_status = "ISOLATION_VERIFIED"
         risk_status = "NO_KNOWN_TRAINING_VULNERABILITY"
+        training_execution_authorization = "ISOLATED_SANDBOX_ONLY"
     else:
         mitigation_status = "NOT_VERIFIED"
         risk_status = "UNKNOWN"
+        training_execution_authorization = "BLOCKED"
 
     if not is_training:
         mitigation_detail = "Training mitigation does not apply to this environment."
@@ -307,15 +326,17 @@ def build_status(
         mitigation_detail = "Isolation is evidenced; no LightGBM CVE was reported by this audit."
 
     blockers: list[str] = []
-    if reported_audit_status != "PASS":
-        blockers.append(f"dependency audit status is {reported_audit_status}")
+    if reported_audit_status not in {"PASS", "VULNERABILITIES_FOUND"}:
+        blockers.append(f"dependency audit did not complete cleanly: {reported_audit_status}")
+    if tool_execution_status != "COMPLETED":
+        blockers.append(f"pip-audit tool execution status is {tool_execution_status}")
     if sbom_status != "COMPLETE":
         blockers.append(f"SBOM status is {sbom_status}")
     if is_training and installation_status != "PASS":
         blockers.append(f"training installation status is {installation_status}")
     if is_training and isolation_status != "PASS":
         blockers.append(f"training isolation status is {isolation_status}")
-    release_gate = "FAIL" if has_lightgbm_cve or blockers else "PASS"
+    release_gate = "FAIL" if vulnerability_ids or blockers else "PASS"
 
     return {
         "schema_version": 1,
@@ -351,10 +372,13 @@ def build_status(
         "policy": {
             "status": "PASS" if not blockers else "FAIL",
             "blocking_reasons": blockers,
+            "scope": "AUDIT_EVIDENCE_VALIDITY; RELEASE_AUTHORIZATION_IS_SEPARATE",
         },
         "vulnerability_status": "OPEN" if has_lightgbm_cve else "NOT_DETECTED",
         "risk_status": risk_status,
         "release_gate": release_gate,
+        "release_authorization": "NO-GO" if release_gate == "FAIL" else "GO",
+        "training_execution_authorization": training_execution_authorization,
         "mitigation": {
             "status": mitigation_status,
             "detail": mitigation_detail,

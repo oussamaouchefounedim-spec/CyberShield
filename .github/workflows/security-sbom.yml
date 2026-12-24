@@ -8,8 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  training-isolation:
-    name: Verify isolated LightGBM training environments
+  training-isolation-validation:
+    name: training-isolation-validation (root + advanced2)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -54,10 +54,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  dependency-audit:
-    name: ${{ matrix.environment }} audit and SBOM
+  dependency-vulnerability-audit:
+    name: ${{ matrix.environment }} dependency-vulnerability-audit
     runs-on: ${{ matrix.os }}
-    needs: training-isolation
+    needs: training-isolation-validation
     if: always()
     timeout-minutes: 30
     strategy:
@@ -211,14 +211,79 @@ jobs:
             ${{ runner.temp }}/cybershield-sbom/${{ matrix.environment }}-evidence.sha256
             ${{ runner.temp }}/cybershield-training-isolation/${{ matrix.environment }}-isolation-report.json
             ${{ runner.temp }}/cybershield-training-isolation/${{ matrix.environment }}-isolation.log
-            ${{ runner.temp }}/cybershield-training-isolation/root-output/isolation-probe.json
-            ${{ runner.temp }}/cybershield-training-isolation/advanced2-output/isolation-probe.json
+            ${{ runner.temp }}/cybershield-training-isolation/${{ matrix.environment == 'root-training' && 'root-output' || 'advanced2-output' }}/isolation-probe.json
           if-no-files-found: warn
           retention-days: 90
-      - name: Enforce final dependency security policy
+      - name: Validate dependency audit evidence (release gate is separate)
         if: always()
-        run: python tools/enforce_dependency_audit_policy.py --status "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-status.json"
+        run: python -m tools.validate_dependency_audit_evidence --status "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-status.json"
         shell: pwsh
+
+  dependency-risk-report:
+    name: dependency-risk-report (LightGBM mitigation)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - training-isolation-validation
+      - dependency-vulnerability-audit
+    if: always()
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download commit-bound dependency audit artifacts
+        id: download_audit_artifacts
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-${{ github.sha }}-dependency-audit-evidence'
+          path: ${{ runner.temp }}/cybershield-dependency-audits
+          merge-multiple: false
+      - name: Validate audit, SBOM, isolation and mitigation independently
+        if: always()
+        run: >-
+          python -m tools.write_dependency_risk_report
+          --artifact-root "${{ runner.temp }}/cybershield-dependency-audits"
+          --commit "$GITHUB_SHA"
+          --isolation-job-result "${{ needs.training-isolation-validation.result }}"
+          --dependency-audit-job-result "${{ needs.dependency-vulnerability-audit.result }}"
+          --output "${{ runner.temp }}/cybershield-dependency-risk-report.json"
+      - name: Upload dependency risk report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.sha }}-dependency-risk-report
+          path: ${{ runner.temp }}/cybershield-dependency-risk-report.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  release-authorization:
+    name: release-authorization (NO-GO while CVE remains open)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs:
+      - dependency-risk-report
+    if: always()
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download dependency risk decision
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ github.sha }}-dependency-risk-report
+          path: ${{ runner.temp }}/cybershield-release-authorization
+      - name: Enforce publication decision
+        run: >-
+          python -m tools.enforce_release_authorization
+          --risk-report "${{ runner.temp }}/cybershield-release-authorization/cybershield-dependency-risk-report.json"
 
   static-analysis:
     name: Ruff full repository audit

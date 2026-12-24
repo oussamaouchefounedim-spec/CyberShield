@@ -71,6 +71,12 @@ jobs:
           -r requirements.txt -r test-requirements.txt onnx
       - name: Check installed dependencies
         run: python -m pip check
+      - name: Install pinned Ruff for macOS qualification
+        if: runner.os == 'macOS'
+        run: 'python -m pip install --only-binary=:all: --disable-pip-version-check --no-input ruff==0.17.8'
+      - name: Run Ruff on macOS
+        if: runner.os == 'macOS'
+        run: python -m ruff check .
       - name: Upload macOS runner and installation diagnostics
         if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

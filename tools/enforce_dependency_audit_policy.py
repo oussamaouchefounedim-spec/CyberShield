@@ -28,7 +28,8 @@ def policy_failure_reason(path: Path) -> str | None:
     installation = report.get("installation")
     isolation = report.get("isolation")
     if not isinstance(audit, dict) or audit.get("status") != "PASS":
-        return "dependency audit status is not PASS"
+        status = audit.get("status", "unknown") if isinstance(audit, dict) else "missing"
+        return f"dependency audit status is {status}"
     if not isinstance(sbom, dict) or sbom.get("status") != "COMPLETE":
         return "CycloneDX SBOM status is not COMPLETE"
     if str(report.get("environment", "")).endswith("-training") and (
