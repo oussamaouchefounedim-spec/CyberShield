@@ -33,6 +33,7 @@ jobs:
             os: windows-latest
             requirements:
               - training-requirements.txt
+            training_requirements: training-requirements.txt
           - environment: advanced2-runtime
             os: windows-latest
             requirements:
@@ -41,6 +42,7 @@ jobs:
             os: windows-latest
             requirements:
               - advanced2/training-requirements.txt
+            training_requirements: advanced2/training-requirements.txt
           - environment: phase25-runtime
             os: windows-latest
             requirements:
@@ -61,7 +63,24 @@ jobs:
         run: python -m pip install --upgrade --disable-pip-version-check --no-input --index-url https://pypi.org/simple pip==26.3.1
       - name: Install pinned audit tool from PyPI
         run: python -m pip install --disable-pip-version-check --no-input --index-url https://pypi.org/simple pip-audit==2.10.1
-      - name: Audit dependencies and produce SBOM
+      - name: Install training dependencies in a fresh venv and run pip check
+        id: training_install
+        if: matrix.environment == 'root-training' || matrix.environment == 'advanced2-training'
+        run: |
+          $venv = Join-Path $env:RUNNER_TEMP 'cybershield-training-env'
+          $log = Join-Path $env:RUNNER_TEMP 'cybershield-training-install.log'
+          $report = Join-Path $env:RUNNER_TEMP 'cybershield-training-install-report.json'
+          python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $trainingPython = Join-Path $venv 'Scripts/python.exe'
+          & $trainingPython -m pip install --disable-pip-version-check --no-input --index-url https://pypi.org/simple --log $log --report $report -r '${{ matrix.training_requirements }}'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $trainingPython -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        shell: pwsh
+      - name: Audit dependencies and produce CycloneDX SBOM
+        id: dependency_audit
+        if: always()
         run: |
           $requirements = '${{ join(matrix.requirements, ',') }}'.Split(',')
           $arguments = @('--environment', '${{ matrix.environment }}', '--output-dir', "$env:RUNNER_TEMP/cybershield-sbom", '--commit', "$env:GITHUB_SHA")
@@ -69,12 +88,28 @@ jobs:
           if ('${{ matrix.require_hashes }}' -eq 'true') { $arguments += '--require-hashes' }
           python -m tools.run_dependency_audit @arguments
         shell: pwsh
+      - name: Write explicit audit, SBOM, policy, and mitigation status
+        id: qualification_status
+        if: always()
+        run: >-
+          python tools/write_dependency_audit_status.py
+          --environment '${{ matrix.environment }}'
+          --commit "$env:GITHUB_SHA"
+          --sbom "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}.cdx.json"
+          --audit-step-outcome '${{ steps.dependency_audit.outcome }}'
+          --installation-step-outcome '${{ steps.training_install.outcome }}'
+          --output "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-status.json"
+        shell: pwsh
       - name: Upload CycloneDX SBOM
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.environment }}-${{ github.sha }}
-          path: ${{ runner.temp }}/cybershield-sbom/${{ matrix.environment }}.cdx.json
+          path: |
+            ${{ runner.temp }}/cybershield-sbom/${{ matrix.environment }}.cdx.json
+            ${{ runner.temp }}/cybershield-sbom/${{ matrix.environment }}-status.json
+            ${{ runner.temp }}/cybershield-training-install.log
+            ${{ runner.temp }}/cybershield-training-install-report.json
           if-no-files-found: warn
           retention-days: 90
 
