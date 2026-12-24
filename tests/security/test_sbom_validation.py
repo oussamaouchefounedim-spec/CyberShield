@@ -99,7 +99,7 @@ class CycloneDXValidationTests(unittest.TestCase):
         self.assertNotIn("dependencies", result)
         self.assertNotIn("vulnerabilities", result)
 
-    def test_hash_lock_resolution_failure_keeps_audit_exit_failure(self):
+    def test_hash_lock_resolution_failure_preserves_exit_for_final_gate(self):
         lock = Path(self.temp.name) / "windows.lock"
         lock.write_text("first_package==1.2.3 --hash=sha256:" + "a" * 64 + "\n", encoding="utf-8")
         output_dir = Path(self.temp.name) / "out"
@@ -109,6 +109,8 @@ class CycloneDXValidationTests(unittest.TestCase):
             "synthetic-lock",
             "--output-dir",
             str(output_dir),
+            "--result-output",
+            str(output_dir / "synthetic-lock-audit-result.json"),
             "--commit",
             "d" * 40,
             "--requirements",
@@ -121,7 +123,7 @@ class CycloneDXValidationTests(unittest.TestCase):
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
         ):
-            self.assertEqual(run_audit(), 3)
+            self.assertEqual(run_audit(), 0)
         document = json.loads(
             (output_dir / "synthetic-lock.cdx.json").read_text(encoding="utf-8")
         )
@@ -130,6 +132,12 @@ class CycloneDXValidationTests(unittest.TestCase):
         }
         self.assertEqual(properties["org.cybershield:audit-status"], "RESOLUTION_FAILED")
         self.assertNotIn("dependencies", document)
+        audit_result = json.loads(
+            (output_dir / "synthetic-lock-audit-result.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(audit_result["audit"]["status"], "AUDIT_ERROR")
+        self.assertEqual(audit_result["audit"]["exit_code"], 3)
+        self.assertEqual(audit_result["sbom"]["status"], "MANIFEST_ONLY")
 
 
 if __name__ == "__main__":
