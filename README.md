@@ -1,34 +1,23 @@
-# CyberShield — Sécurité numérique
+# CyberShield — sécurité numérique
 
-CyberShield est un projet de sécurité numérique privilégiant l’analyse locale, la confidentialité et une interface simple pour comprendre les risques informatiques.
+CyberShield 4.0 privilégie l’analyse locale et affiche les contrôles réalisés ainsi que leurs limites.
 
-## Présentation
+## Compatibilité officielle CyberShield 4.0
 
-**Une vision plus claire de la sécurité numérique.**
+| Plateforme | Statut |
+| --- | --- |
+| Windows 10/11 | Supporté |
+| Ubuntu | Supporté |
+| macOS | Non supporté |
+| Android | Non supporté |
 
-CyberShield rend l’analyse et le suivi des risques plus accessibles grâce à une interface moderne et une approche privilégiant le traitement local. L’application Android reprend l’identité visuelle CyberShield — bleu nuit, turquoise, navigation claire et informations lisibles — sans prétendre fournir une protection permanente.
+La CI exécute les tests Windows et Ubuntu avec Python 3.12 et 3.13. Aucun installateur ou paquet CyberShield 4.0 n’est publié. Le moteur desktop peut inspecter des fichiers APK comme des archives; cela ne fournit pas de client Android.
 
-### Objectifs du projet
+## CyberShield 3.0 Preview 1 — historique
 
-- **Analyse locale** : examiner les fichiers accessibles lorsque les fonctions correspondantes sont disponibles.
-- **Résultats compréhensibles** : présenter les contrôles effectués, les alertes et leurs limites.
-- **Confidentialité** : privilégier le traitement local et limiter les données collectées.
-- **Suivi des événements** : présenter l’activité prise en charge par la version installée.
-- **Expérience unifiée** : retrouver l’identité visuelle CyberShield sur Android, Windows et Linux.
-
-### À propos de la version Android
-
-L’édition Android est expérimentale et en cours de validation. Les fonctions disponibles dépendent de la version publiée, des permissions Android et des capacités du système. L’application vérifie des fichiers choisis par l’utilisateur (jusqu’à 16 Mio) et des liens saisis; elle ne fournit ni surveillance permanente ni protection en temps réel. La présence d’une fonction dans la présentation du projet ne signifie pas qu’elle est opérationnelle sur tous les appareils.
-
-**CyberShield ne remplace pas les protections de sécurité intégrées à Android.**
+Les artefacts v3 et v0.4 documentés dans ce dépôt sont des préversions historiques. Ils ne constituent pas une distribution CyberShield 4.0 ni une déclaration de support actuelle. Le prototype Android et ses outils ont été archivés hors du dépôt avant leur retrait.
 
 ---
-
-## CyberShield 3.0 • Preview 1
-
-[Site et téléchargements](https://oussamaouchefounedim-spec.github.io/CyberShield/) · [Sources, essais et limites](suite3/) · [Empreintes SHA-256](https://github.com/oussamaouchefounedim-spec/CyberShield/releases/download/v3.0.0-preview.1/SHA256SUMS.txt)
-
-Préversion de laboratoire pour Windows x64, Debian 12 amd64 et émulateur Android 15. Le MSI est non signé et l’APK est signé pour les tests. Conserver les protections du système.
 
 # CyberShield Advanced 2.0
 
@@ -108,7 +97,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Sous Linux et macOS, utilisez python3 et .venv/bin/python. Les dépendances natives de Qt doivent être présentes.
+Sous Ubuntu, utilisez python3 et .venv/bin/python. Les dépendances natives de Qt doivent être présentes.
 
 ## Assistant local
 

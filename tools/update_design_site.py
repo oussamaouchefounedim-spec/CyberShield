@@ -9,28 +9,28 @@ PAGES = {
         "<h2>Un style cohérent sur Windows et Linux</h2>"
         "<p>L’application de bureau partage une palette, des composants et une navigation harmonisés sur Windows et Linux. "
         "Les contrôles et les résultats affichés restent liés aux données réelles de CyberShield.</p>"
-        "<p>Android nécessite une édition dédiée adaptée au tactile ; elle n’est pas encore proposée au téléchargement.</p></section>"
+        "<p>Windows 10/11 et Ubuntu sont supportés. macOS et Android ne sont pas supportés.</p></section>"
     ),
     "docs/en/index.html": (
         '<section class="wrap" id="design-system"><span class="tag">CyberShield 4.0 interface</span>'
         "<h2>A consistent look on Windows and Linux</h2>"
         "<p>The desktop app shares a coordinated palette, components and navigation on Windows and Linux. "
         "Displayed controls and results remain connected to real CyberShield data.</p>"
-        "<p>Android requires a dedicated touch-friendly edition; it is not yet available for download.</p></section>"
+        "<p>Windows 10/11 and Ubuntu are supported. macOS and Android are not supported.</p></section>"
     ),
     "docs/es/index.html": (
         '<section class="wrap" id="design-system"><span class="tag">Interfaz CyberShield 4.0</span>'
         "<h2>Un diseño coherente en Windows y Linux</h2>"
         "<p>La aplicación de escritorio comparte una paleta, componentes y navegación armonizados en Windows y Linux. "
         "Los controles y resultados mostrados siguen conectados a datos reales de CyberShield.</p>"
-        "<p>Android requiere una edición específica adaptada al tacto; todavía no está disponible para descargar.</p></section>"
+        "<p>Windows 10/11 y Ubuntu tienen soporte. macOS y Android no tienen soporte.</p></section>"
     ),
     "docs/ar/index.html": (
         '<section class="wrap" id="design-system"><span class="tag">واجهة CyberShield 4.0</span>'
         "<h2>تصميم متناسق على Windows وLinux</h2>"
         "<p>يشترك تطبيق سطح المكتب في الألوان والمكوّنات والتنقّل على Windows وLinux. "
         "وتظل النتائج المعروضة مرتبطة ببيانات CyberShield الفعلية.</p>"
-        "<p>يتطلب Android إصدارًا مستقلًا ملائمًا للمس؛ وهو غير متاح للتنزيل حاليًا.</p></section>"
+        "<p>يدعم CyberShield نظامي Windows 10/11 وUbuntu. ولا يدعم macOS وAndroid.</p></section>"
     ),
 }
 NEEDLE = '<div class="band"><section class="wrap split" id="tour">'

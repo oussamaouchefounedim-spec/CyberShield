@@ -1,5 +1,5 @@
 name: Tests
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -15,13 +15,9 @@ jobs:
             python-version: '3.12'
           - os: ubuntu-latest
             python-version: '3.12'
-          - os: macos-15-intel
-            arch: x86_64
-            python-version: '3.12'
-          - os: macos-15
-            arch: arm64
-            python-version: '3.12'
           - os: windows-latest
+            python-version: '3.13'
+          - os: ubuntu-latest
             python-version: '3.13'
     runs-on: ${{ matrix.os }}
     steps:
@@ -35,24 +31,6 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             test-requirements.txt
-      - name: Verify macOS runner architecture
-        if: runner.os == 'macOS'
-        env:
-          EXPECTED_ARCH: ${{ matrix.arch }}
-        run: |
-          python -c "import os,platform,sys; arch=platform.machine(); print('runner architecture:',arch); sys.exit(0 if arch==os.environ['EXPECTED_ARCH'] else 1)"
-      - name: Record macOS runner diagnostics
-        if: runner.os == 'macOS'
-        run: |
-          {
-            echo "uname: $(uname -a)"
-            echo "macOS: $(sw_vers -productVersion)"
-            echo "architecture: $(uname -m)"
-            echo "CPU count: $(sysctl -n hw.ncpu)"
-            echo "memory bytes: $(sysctl -n hw.memsize)"
-            python --version
-            python -m pip --version
-          } | tee "$RUNNER_TEMP/cybershield-runner-diagnostics.txt"
       - run: python site_integrity.py
       - name: Install Qt runtime libraries
         if: runner.os == 'Linux'
@@ -71,23 +49,6 @@ jobs:
           -r requirements.txt -r test-requirements.txt onnx
       - name: Check installed dependencies
         run: python -m pip check
-      - name: Install pinned Ruff for macOS qualification
-        if: runner.os == 'macOS'
-        run: 'python -m pip install --only-binary=:all: --disable-pip-version-check --no-input ruff==0.17.8'
-      - name: Run Ruff on macOS
-        if: runner.os == 'macOS'
-        run: python -m ruff check .
-      - name: Upload macOS runner and installation diagnostics
-        if: always() && runner.os == 'macOS'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: macos-diagnostics-${{ matrix.os }}-python-${{ matrix.python-version }}-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/cybershield-runner-diagnostics.txt
-            ${{ runner.temp }}/cybershield-pip-install.log
-            ${{ runner.temp }}/cybershield-pip-install-report.json
-          if-no-files-found: ignore
-          retention-days: 30
       - name: Diagnose Windows model checkout
         if: runner.os == 'Windows'
         run: python diagnose_models.py
@@ -106,18 +67,3 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m pytest -q
-
-  android-lab-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build unsigned Android laboratory APK
-        run: |
-          java -version
-          javac -version
-          python tools/build_android_lab.py --output "$RUNNER_TEMP/cybershield-android-lab-unsigned.apk"

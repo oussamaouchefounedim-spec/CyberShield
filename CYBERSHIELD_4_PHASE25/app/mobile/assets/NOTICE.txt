@@ -1,5 +1,0 @@
-Domain model derived from Prasad, A. and Chandra, S. (2024). PhiUSIIL Phishing
-URL (Website) [Dataset]. UCI Machine Learning Repository.
-https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset
-CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
-Changes: domain normalization, lexical features and classification trees.
