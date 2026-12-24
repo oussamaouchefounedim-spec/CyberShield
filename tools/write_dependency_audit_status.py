@@ -9,6 +9,34 @@ from pathlib import Path
 from typing import Any
 
 SUPPORTED_SPEC_VERSIONS = {"1.4", "1.5", "1.6", "1.7"}
+LIGHTGBM_CVE = "CVE-2026-92786"
+REQUIRED_ISOLATION_CHECKS = {
+    "non_root_user",
+    "network_none",
+    "read_only_rootfs",
+    "capabilities_dropped",
+    "no_new_privileges",
+    "memory_limit",
+    "cpu_limit",
+    "pids_limit",
+    "tmp_size_limit",
+    "source_read_only",
+    "inputs_read_only",
+    "outputs_tmpfs",
+    "no_secrets_passed",
+    "docker_socket_absent",
+    "worker_non_root_user",
+    "worker_network_unavailable",
+    "worker_project_read_only",
+    "worker_input_read_only",
+    "worker_home_is_temporary",
+    "worker_pip_check",
+    "worker_lightgbm_version",
+    "worker_git_directory_absent",
+    "worker_qa_directory_absent",
+    "worker_output_writable",
+    "output_allowlist_enforced",
+}
 
 
 def _properties(document: dict[str, Any]) -> dict[str, str]:
@@ -125,6 +153,67 @@ def _read_sbom(
     return "COMPLETE", vulnerability_ids, "Resolved CycloneDX inventory and provenance verified", digest
 
 
+def _read_isolation_result(
+    path: Path | None, environment: str, commit: str
+) -> tuple[str, str, str | None]:
+    if path is None:
+        return "NOT_RUN", "Isolation result path was not supplied", None
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return "NOT_RUN", "Isolation result file is missing", None
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        return "FAIL", f"Isolation result is unreadable: {type(exc).__name__}", None
+    if (
+        not isinstance(report, dict)
+        or report.get("schema_version") != 1
+        or report.get("environment") != environment
+        or report.get("commit") != commit
+        or report.get("operation") != "probe"
+    ):
+        return "FAIL", "Isolation result structure or provenance is invalid", None
+    checks = report.get("checks")
+    cleanup = report.get("cleanup")
+    source_snapshot = report.get("source_snapshot")
+    if (
+        report.get("status") != "PASS"
+        or not isinstance(checks, dict)
+        or not REQUIRED_ISOLATION_CHECKS.issubset(checks)
+        or any(value is not True for value in checks.values())
+        or report.get("container_removed") is not True
+        or not isinstance(cleanup, dict)
+        or cleanup.get("container_removed") is not True
+        or cleanup.get("source_stage_removed") is not True
+        or not isinstance(source_snapshot, dict)
+        or source_snapshot.get("git_directory_mounted") is not False
+        or source_snapshot.get("untracked_qa_staged") is not False
+    ):
+        return "FAIL", "One or more sandbox isolation checks failed or are missing", None
+    worker = report.get("worker_probe")
+    image = report.get("image")
+    output = report.get("output_files")
+    probe_file = output.get("isolation-probe.json") if isinstance(output, dict) else None
+    if (
+        not isinstance(worker, dict)
+        or worker.get("environment") != environment
+        or worker.get("status") != "PASS"
+        or worker.get("lightgbm") != "4.7.0"
+        or not isinstance(image, dict)
+        or image.get("environment") != environment
+        or not isinstance(image.get("base_image"), str)
+        or not image["base_image"].startswith("python:3.12-slim-bookworm@sha256:")
+        or not isinstance(probe_file, dict)
+        or not isinstance(probe_file.get("sha256"), str)
+        or len(probe_file["sha256"]) != 64
+        or any(character not in "0123456789abcdef" for character in probe_file["sha256"].casefold())
+        or not isinstance(probe_file.get("size_bytes"), int)
+        or probe_file["size_bytes"] <= 0
+    ):
+        return "FAIL", "Isolation report lacks a valid worker, image, or output proof", None
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    return "PASS", "Docker configuration and in-container isolation probes verified", digest
+
+
 def build_status(
     *,
     environment: str,
@@ -134,6 +223,7 @@ def build_status(
     audit_step_outcome: str,
     validation_step_outcome: str,
     installation_step_outcome: str,
+    isolation_result: Path | None = None,
 ) -> dict[str, Any]:
     audit_status, exit_code, audit_vulnerability_ids, audit_detail = _read_audit_result(
         audit_result, environment, commit
@@ -141,6 +231,17 @@ def build_status(
     sbom_status, sbom_vulnerability_ids, sbom_detail, sbom_sha256 = _read_sbom(
         sbom, environment, commit
     )
+    is_training = environment.endswith("-training")
+    if is_training:
+        isolation_status, isolation_detail, isolation_sha256 = _read_isolation_result(
+            isolation_result, environment, commit
+        )
+    else:
+        isolation_status, isolation_detail, isolation_sha256 = (
+            "NOT_APPLICABLE",
+            "Training isolation does not apply to this environment.",
+            None,
+        )
     vulnerability_ids = sorted(set(audit_vulnerability_ids) | set(sbom_vulnerability_ids))
     if audit_status == "AUDIT_ERROR":
         reported_audit_status = "AUDIT_ERROR"
@@ -168,19 +269,42 @@ def build_status(
         sbom_detail = f"SBOM validation step outcome was {validation_step_outcome}"
         sbom_sha256 = None
 
-    is_training = environment.endswith("-training")
     if not is_training:
         installation_status = "NOT_APPLICABLE"
-        mitigation_status = "NOT_APPLICABLE"
     elif installation_step_outcome == "success":
         installation_status = "PASS"
-        mitigation_status = "NOT_VERIFIED"
     elif installation_step_outcome == "failure":
         installation_status = "FAIL"
-        mitigation_status = "NOT_VERIFIED"
     else:
         installation_status = "NOT_RUN"
+
+    has_lightgbm_cve = LIGHTGBM_CVE in vulnerability_ids
+    if not is_training:
+        mitigation_status = "NOT_APPLICABLE"
+        risk_status = "NOT_APPLICABLE"
+    elif has_lightgbm_cve and isolation_status == "PASS":
+        mitigation_status = "MITIGATED_PENDING_REVIEW"
+        risk_status = "MITIGATED_PENDING_REVIEW"
+    elif has_lightgbm_cve:
         mitigation_status = "NOT_VERIFIED"
+        risk_status = "UNMITIGATED"
+    elif isolation_status == "PASS":
+        mitigation_status = "ISOLATION_VERIFIED"
+        risk_status = "NO_KNOWN_TRAINING_VULNERABILITY"
+    else:
+        mitigation_status = "NOT_VERIFIED"
+        risk_status = "UNKNOWN"
+
+    if not is_training:
+        mitigation_detail = "Training mitigation does not apply to this environment."
+    elif has_lightgbm_cve and isolation_status == "PASS":
+        mitigation_detail = (
+            "LightGBM remains vulnerable; sandbox isolation is evidenced but does not close the vulnerability or release gate."
+        )
+    elif isolation_status != "PASS":
+        mitigation_detail = "Training isolation proof is missing or failed."
+    else:
+        mitigation_detail = "Isolation is evidenced; no LightGBM CVE was reported by this audit."
 
     blockers: list[str] = []
     if reported_audit_status != "PASS":
@@ -189,6 +313,9 @@ def build_status(
         blockers.append(f"SBOM status is {sbom_status}")
     if is_training and installation_status != "PASS":
         blockers.append(f"training installation status is {installation_status}")
+    if is_training and isolation_status != "PASS":
+        blockers.append(f"training isolation status is {isolation_status}")
+    release_gate = "FAIL" if has_lightgbm_cve or blockers else "PASS"
 
     return {
         "schema_version": 1,
@@ -215,17 +342,22 @@ def build_status(
             "status": installation_status,
             "workflow_step_outcome": installation_step_outcome,
         },
+        "isolation": {
+            "status": isolation_status,
+            "path": isolation_result.name if isolation_result is not None else None,
+            "sha256": isolation_sha256,
+            "detail": isolation_detail,
+        },
         "policy": {
             "status": "PASS" if not blockers else "FAIL",
             "blocking_reasons": blockers,
         },
+        "vulnerability_status": "OPEN" if has_lightgbm_cve else "NOT_DETECTED",
+        "risk_status": risk_status,
+        "release_gate": release_gate,
         "mitigation": {
             "status": mitigation_status,
-            "detail": (
-                "No qualified OS-level isolation or no-network control is evidenced by this audit job."
-                if is_training
-                else "Training mitigation does not apply to this environment."
-            ),
+            "detail": mitigation_detail,
         },
     }
 
@@ -239,6 +371,7 @@ def main() -> int:
     parser.add_argument("--audit-step-outcome", required=True)
     parser.add_argument("--validation-step-outcome", required=True)
     parser.add_argument("--installation-step-outcome", required=True)
+    parser.add_argument("--isolation-result", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     result = build_status(
@@ -249,6 +382,7 @@ def main() -> int:
         audit_step_outcome=args.audit_step_outcome,
         validation_step_outcome=args.validation_step_outcome,
         installation_step_outcome=args.installation_step_outcome,
+        isolation_result=args.isolation_result,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.output.with_name(f"{args.output.name}.tmp")

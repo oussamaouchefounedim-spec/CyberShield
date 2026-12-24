@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import platform
 import tempfile
 import time
@@ -22,7 +23,8 @@ from training_metrics import metrics, predict
 
 
 def dataset():
-    return prepare(Path("build/ember"), json.loads(MANIFEST.read_bytes()))
+    data_root = Path(os.environ.get("CYBERSHIELD_TRAINING_DATA_ROOT", "build"))
+    return prepare(data_root / "ember", json.loads(MANIFEST.read_bytes()))
 
 
 def train(*, pe32=False):
@@ -72,7 +74,7 @@ def train(*, pe32=False):
     model.graph.name = graph_name
     model.opset_import.sort(key=lambda op: (op.domain, op.version))
     raw = model.SerializeToString(deterministic=True)
-    clf.booster_.save_model(str(folder / "checkpoint.txt"))
+    checkpoint_sha256 = digest(clf.booster_.model_to_string().encode("utf-8"))
     tick = time.perf_counter()
     scores = predict(raw, tx)
     latency = (time.perf_counter() - tick) * 1000
@@ -117,7 +119,7 @@ def train(*, pe32=False):
         dataset_version=json.loads(MANIFEST.read_bytes())["version"],
         training_code=digest(Path(__file__).read_bytes()),
         preparation_code=digest(Path("training_lab.py").read_bytes()),
-        checkpoint=digest((folder / "checkpoint.txt").read_bytes()),
+        checkpoint=checkpoint_sha256,
         onnx=digest(raw),
         params=clf.get_params(),
         python=platform.python_version(),

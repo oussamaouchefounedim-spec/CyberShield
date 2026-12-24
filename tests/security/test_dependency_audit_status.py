@@ -54,6 +54,7 @@ class DependencyAuditStatusTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.sbom = self.root / "root-training.cdx.json"
         self.audit_result = self.root / "root-training-audit-result.json"
+        self.isolation_result = self.root / "root-training-isolation-report.json"
 
     def tearDown(self) -> None:
         self.temp.cleanup()
@@ -93,7 +94,16 @@ class DependencyAuditStatusTests(unittest.TestCase):
         audit_step: str = "success",
         validation_step: str = "success",
         installation: str = "success",
+        isolation: str = "pass",
     ) -> dict[str, object]:
+        isolation_path = self.isolation_result
+        if isolation == "missing":
+            isolation_path = self.root / "missing-isolation-report.json"
+        else:
+            self.write_isolation_result(
+                environment=environment,
+                status="FAIL" if isolation == "fail" else "PASS",
+            )
         return build_status(
             environment=environment,
             commit=COMMIT,
@@ -102,7 +112,62 @@ class DependencyAuditStatusTests(unittest.TestCase):
             audit_step_outcome=audit_step,
             validation_step_outcome=validation_step,
             installation_step_outcome=installation,
+            isolation_result=isolation_path,
         )
+
+    def write_isolation_result(self, *, environment: str = "root-training", status: str = "PASS") -> None:
+        checks = {
+            "non_root_user": True,
+            "network_none": True,
+            "read_only_rootfs": True,
+            "capabilities_dropped": True,
+            "no_new_privileges": True,
+            "memory_limit": True,
+            "cpu_limit": True,
+            "pids_limit": True,
+            "tmp_size_limit": True,
+            "source_read_only": True,
+            "inputs_read_only": True,
+            "outputs_tmpfs": True,
+            "no_secrets_passed": True,
+            "docker_socket_absent": True,
+            "worker_non_root_user": True,
+            "worker_network_unavailable": True,
+            "worker_project_read_only": True,
+            "worker_input_read_only": True,
+            "worker_home_is_temporary": True,
+            "worker_pip_check": True,
+            "worker_lightgbm_version": True,
+            "worker_git_directory_absent": True,
+            "worker_qa_directory_absent": True,
+            "worker_output_writable": True,
+            "output_allowlist_enforced": True,
+        }
+        if status != "PASS":
+            checks["network_none"] = False
+        report = {
+            "schema_version": 1,
+            "environment": environment,
+            "commit": COMMIT,
+            "operation": "probe",
+            "status": status,
+            "checks": checks,
+            "container_removed": True,
+            "cleanup": {"container_removed": True, "source_stage_removed": True},
+            "source_snapshot": {
+                "git_directory_mounted": False,
+                "untracked_qa_staged": False,
+            },
+            "image": {
+                "environment": environment,
+                "base_image": "python:3.12-slim-bookworm@sha256:" + "c" * 64,
+            },
+            "worker_probe": {"environment": environment, "status": "PASS", "lightgbm": "4.7.0"},
+            "output_files": {
+                "isolation-probe.json": {"sha256": "b" * 64, "size_bytes": 100}
+            },
+        }
+        self.isolation_result.write_text(json.dumps(report), encoding="utf-8")
 
     def test_ci_001_clean_audit_generates_report_and_passes_policy(self) -> None:
         write_sbom(self.sbom)
@@ -197,7 +262,8 @@ class DependencyAuditStatusTests(unittest.TestCase):
         self.write_audit_result()
         report = self.status(environment="root-training")
         self.assertEqual(report["installation"]["status"], "PASS")
-        self.assertEqual(report["mitigation"]["status"], "NOT_VERIFIED")
+        self.assertEqual(report["isolation"]["status"], "PASS")
+        self.assertEqual(report["mitigation"]["status"], "ISOLATION_VERIFIED")
         self.assertEqual(report["policy"]["status"], "PASS")
 
     def test_ci_010_advanced2_training_is_assessed_independently(self) -> None:
@@ -206,7 +272,57 @@ class DependencyAuditStatusTests(unittest.TestCase):
         report = self.status(environment="advanced2-training")
         self.assertEqual(report["environment"], "advanced2-training")
         self.assertEqual(report["installation"]["status"], "PASS")
+        self.assertEqual(report["isolation"]["status"], "PASS")
         self.assertEqual(report["policy"]["status"], "PASS")
+
+    def test_isolation_failure_blocks_training_policy(self) -> None:
+        write_sbom(self.sbom)
+        self.write_audit_result()
+        report = self.status(isolation="fail")
+        self.assertEqual(report["isolation"]["status"], "FAIL")
+        self.assertEqual(report["policy"]["status"], "FAIL")
+
+    def test_missing_isolation_report_blocks_training_policy(self) -> None:
+        write_sbom(self.sbom)
+        self.write_audit_result()
+        report = self.status(isolation="missing")
+        self.assertEqual(report["isolation"]["status"], "NOT_RUN")
+        self.assertEqual(report["policy"]["status"], "FAIL")
+
+    def test_isolation_report_from_another_commit_is_rejected(self) -> None:
+        write_sbom(self.sbom)
+        self.write_audit_result()
+        self.write_isolation_result()
+        isolated_report = json.loads(self.isolation_result.read_text(encoding="utf-8"))
+        isolated_report["commit"] = "d" * 40
+        self.isolation_result.write_text(json.dumps(isolated_report), encoding="utf-8")
+        report = build_status(
+            environment="root-training",
+            commit=COMMIT,
+            audit_result=self.audit_result,
+            sbom=self.sbom,
+            audit_step_outcome="success",
+            validation_step_outcome="success",
+            installation_step_outcome="success",
+            isolation_result=self.isolation_result,
+        )
+        self.assertEqual(report["isolation"]["status"], "FAIL")
+        self.assertEqual(report["policy"]["status"], "FAIL")
+
+    def test_vulnerability_and_verified_isolation_remain_separate(self) -> None:
+        write_sbom(self.sbom, vulnerabilities=[{"id": "CVE-2026-92786"}])
+        self.write_audit_result(
+            status="VULNERABILITIES_FOUND",
+            exit_code=1,
+            vulnerability_ids=["CVE-2026-92786"],
+        )
+        report = self.status()
+        self.assertEqual(report["audit"]["status"], "VULNERABILITIES_FOUND")
+        self.assertEqual(report["isolation"]["status"], "PASS")
+        self.assertEqual(report["mitigation"]["status"], "MITIGATED_PENDING_REVIEW")
+        self.assertEqual(report["vulnerability_status"], "OPEN")
+        self.assertEqual(report["release_gate"], "FAIL")
+        self.assertEqual(report["policy"]["status"], "FAIL")
 
     def test_manifest_only_sbom_is_incomplete(self) -> None:
         write_sbom(self.sbom, inventory_mode="manifest-only-no-graph")
@@ -246,12 +362,27 @@ class DependencyAuditStatusTests(unittest.TestCase):
             "success",
             "--installation-step-outcome",
             "success",
+            "--isolation-result",
+            str(self.isolation_result),
             "--output",
             str(output),
         ]
         with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(write_status_main(), 0)
         self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["policy"]["status"], "FAIL")
+
+    def test_final_policy_gate_rejects_missing_isolation_proof(self) -> None:
+        write_sbom(self.sbom)
+        self.write_audit_result()
+        report = self.status()
+        report["isolation"]["status"] = "NOT_RUN"
+        report["policy"]["status"] = "PASS"
+        status_path = self.root / "status-missing-isolation.json"
+        status_path.write_text(json.dumps(report), encoding="utf-8")
+        self.assertEqual(
+            policy_failure_reason(status_path),
+            "training isolation validation status is not PASS",
+        )
 
     def test_final_policy_gate_rejects_the_written_vulnerability_report(self) -> None:
         write_sbom(self.sbom, vulnerabilities=[{"id": "CVE-2026-92786"}])

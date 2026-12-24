@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import platform
 import sys
 import tempfile
@@ -14,8 +15,8 @@ import onnxruntime as ort
 import psutil
 from onnx import TensorProto, helper, numpy_helper
 
-MANIFEST = Path("training/ember.json")
-LAB = Path("build/experiments")
+MANIFEST = Path(os.environ.get("CYBERSHIELD_TRAINING_MANIFEST", "training/ember.json"))
+LAB = Path(os.environ.get("CYBERSHIELD_TRAINING_LAB", "build/experiments"))
 SEED = 42
 
 

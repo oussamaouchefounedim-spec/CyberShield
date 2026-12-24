@@ -58,11 +58,20 @@ class LightGBMExposureTests(unittest.TestCase):
                     name = node.func.attr if isinstance(node.func, ast.Attribute) else (
                         node.func.id if isinstance(node.func, ast.Name) else ""
                     )
-                    if name in forbidden_calls:
+                    if name in forbidden_calls or name == "model_from_string":
                         findings.append(f"{path}:{node.lineno}: {name}")
-                    if name == "Booster" and any(keyword.arg == "model_file" for keyword in node.keywords):
-                        findings.append(f"{path}:{node.lineno}: Booster(model_file=...) ")
+                    if name == "Booster" and any(
+                        keyword.arg in {"model_file", "model_str"} for keyword in node.keywords
+                    ):
+                        findings.append(f"{path}:{node.lineno}: Booster serialized-model argument")
         self.assertEqual(findings, [])
+
+    def test_training_keeps_lightgbm_checkpoint_in_memory(self):
+        for path in (ROOT / "train_temporal.py", ROOT / "advanced2" / "train_temporal.py"):
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn("save_model(", source)
+            self.assertNotIn("checkpoint.txt", source)
+            self.assertIn("model_to_string()", source)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ def policy_failure_reason(path: Path) -> str | None:
     audit = report.get("audit")
     sbom = report.get("sbom")
     installation = report.get("installation")
+    isolation = report.get("isolation")
     if not isinstance(audit, dict) or audit.get("status") != "PASS":
         return "dependency audit status is not PASS"
     if not isinstance(sbom, dict) or sbom.get("status") != "COMPLETE":
@@ -34,6 +35,12 @@ def policy_failure_reason(path: Path) -> str | None:
         not isinstance(installation, dict) or installation.get("status") != "PASS"
     ):
         return "training dependency installation status is not PASS"
+    if str(report.get("environment", "")).endswith("-training") and (
+        not isinstance(isolation, dict) or isolation.get("status") != "PASS"
+    ):
+        return "training isolation validation status is not PASS"
+    if report.get("vulnerability_status") == "OPEN" or report.get("release_gate") == "FAIL":
+        return "a known dependency vulnerability keeps the release gate closed"
     return None
 
 

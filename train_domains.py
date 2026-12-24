@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -27,7 +28,8 @@ def compact(node):
 
 
 def train():
-    path = Path("build/urls.zip")
+    data_root = Path(os.environ.get("CYBERSHIELD_TRAINING_DATA_ROOT", "build"))
+    path = data_root / "urls.zip"
     assert (
         hashlib.sha256(path.read_bytes()).hexdigest()
         == "0a639fd03aea6308c5b1c10c92aa23c2ce1505447a9137271865cd0badc9a59a"
@@ -83,7 +85,10 @@ def train():
         threshold=threshold,
         **metrics(ty, pred, threshold),
     )
-    EXT = Path("build/candidates/domains")
+    output_root = Path(
+        os.environ.get("CYBERSHIELD_TRAINING_OUTPUT_ROOT", "build")
+    )
+    EXT = output_root / "candidates" / "domains"
     EXT.mkdir(exist_ok=True, parents=True)
     (EXT / "domain.json").write_text(
         json.dumps({"threshold": threshold, "trees": trees}, separators=(",", ":"))

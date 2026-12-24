@@ -8,9 +8,57 @@ permissions:
   contents: read
 
 jobs:
+  training-isolation:
+    name: Verify isolated LightGBM training environments
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build root-training sandbox
+        run: python tools/build_training_sandbox.py --environment root-training --image cybershield-training-root:test
+      - name: Build advanced2-training sandbox
+        run: python tools/build_training_sandbox.py --environment advanced2-training --image cybershield-training-advanced2:test
+      - name: Run ISO-001 through ISO-020
+        env:
+          CYBERSHIELD_SANDBOX_TESTING: '1'
+        run: python -m unittest tests.security.test_training_isolation -v
+      - name: Produce commit-bound isolation reports
+        env:
+          CYBERSHIELD_SANDBOX_TESTING: '1'
+        run: |
+          set +e
+          proof="$RUNNER_TEMP/cybershield-training-isolation"
+          mkdir -p "$proof/root-input" "$proof/root-output" "$proof/advanced2-input" "$proof/advanced2-output"
+          python tools/run_training_sandbox.py --environment root-training --image cybershield-training-root:test --operation probe --input-dir "$proof/root-input" --output-dir "$proof/root-output" --report "$proof/root-training-isolation-report.json" --log-file "$proof/root-training-isolation.log" --commit "$GITHUB_SHA" --timeout-seconds 120
+          root_status=$?
+          python tools/run_training_sandbox.py --environment advanced2-training --image cybershield-training-advanced2:test --operation probe --input-dir "$proof/advanced2-input" --output-dir "$proof/advanced2-output" --report "$proof/advanced2-training-isolation-report.json" --log-file "$proof/advanced2-training-isolation.log" --commit "$GITHUB_SHA" --timeout-seconds 120
+          advanced_status=$?
+          if [ "$root_status" -ne 0 ] || [ "$advanced_status" -ne 0 ]; then exit 1; fi
+      - name: Upload training isolation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.sha }}-training-isolation
+          path: |
+            ${{ runner.temp }}/cybershield-training-isolation/root-training-isolation-report.json
+            ${{ runner.temp }}/cybershield-training-isolation/root-training-isolation.log
+            ${{ runner.temp }}/cybershield-training-isolation/root-output/isolation-probe.json
+            ${{ runner.temp }}/cybershield-training-isolation/advanced2-training-isolation-report.json
+            ${{ runner.temp }}/cybershield-training-isolation/advanced2-training-isolation.log
+            ${{ runner.temp }}/cybershield-training-isolation/advanced2-output/isolation-probe.json
+          if-no-files-found: warn
+          retention-days: 90
+
   dependency-audit:
     name: ${{ matrix.environment }} audit and SBOM
     runs-on: ${{ matrix.os }}
+    needs: training-isolation
+    if: always()
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -30,19 +78,17 @@ jobs:
               - requirements.txt
               - test-requirements.txt
           - environment: root-training
-            os: windows-latest
+            os: ubuntu-latest
             requirements:
               - training-requirements.txt
-            training_requirements: training-requirements.txt
           - environment: advanced2-runtime
             os: windows-latest
             requirements:
               - advanced2/requirements.txt
           - environment: advanced2-training
-            os: windows-latest
+            os: ubuntu-latest
             requirements:
               - advanced2/training-requirements.txt
-            training_requirements: advanced2/training-requirements.txt
           - environment: phase25-runtime
             os: windows-latest
             requirements:
@@ -59,24 +105,31 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Download training isolation evidence
+        if: always() && (matrix.environment == 'root-training' || matrix.environment == 'advanced2-training')
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ github.sha }}-training-isolation
+          path: ${{ runner.temp }}/cybershield-training-isolation
       - name: Upgrade pip to the audited release
         run: python -m pip install --upgrade --disable-pip-version-check --no-input --index-url https://pypi.org/simple pip==26.3.1
       - name: Install pinned audit tool from PyPI
         run: python -m pip install --disable-pip-version-check --no-input --index-url https://pypi.org/simple pip-audit==2.10.1
-      - name: Install training dependencies in a fresh venv and run pip check
+      - name: Verify training dependencies inside the isolated image
         id: training_install
         if: matrix.environment == 'root-training' || matrix.environment == 'advanced2-training'
         run: |
-          $venv = Join-Path $env:RUNNER_TEMP 'cybershield-training-env'
-          $log = Join-Path $env:RUNNER_TEMP 'cybershield-training-install.log'
-          $report = Join-Path $env:RUNNER_TEMP 'cybershield-training-install-report.json'
-          python -m venv $venv
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $trainingPython = Join-Path $venv 'Scripts/python.exe'
-          & $trainingPython -m pip install --disable-pip-version-check --no-input --index-url https://pypi.org/simple --log $log --report $report -r '${{ matrix.training_requirements }}'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $trainingPython -m pip check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $reportPath = "$env:RUNNER_TEMP/cybershield-training-isolation/${{ matrix.environment }}-isolation-report.json"
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
+            Write-Error 'The isolated training image report is missing'
+            exit 2
+          }
+          $report = Get-Content -Raw -Encoding utf8 $reportPath | ConvertFrom-Json
+          if ($report.status -ne 'PASS' -or $report.environment -ne '${{ matrix.environment }}' -or -not $report.checks.worker_pip_check -or $report.worker_probe.lightgbm -ne '4.7.0') {
+            Write-Error 'The isolated training image installation or pip check failed'
+            exit 2
+          }
+          Write-Output 'Hash-locked training dependencies and pip check were verified in the isolated image.'
         shell: pwsh
       - name: Run pip-audit and capture its result
         id: dependency_audit
@@ -104,28 +157,46 @@ jobs:
       - name: Write explicit audit, SBOM, policy, and mitigation status
         id: qualification_status
         if: always()
-        run: >-
-          python tools/write_dependency_audit_status.py
-          --environment '${{ matrix.environment }}'
-          --commit "$env:GITHUB_SHA"
-          --audit-result "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-audit-result.json"
-          --sbom "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}.cdx.json"
-          --audit-step-outcome '${{ steps.dependency_audit.outcome }}'
-          --validation-step-outcome '${{ steps.sbom_validation.outcome }}'
-          --installation-step-outcome '${{ steps.training_install.outcome }}'
-          --output "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-status.json"
+        run: |
+          $arguments = @(
+            '--environment', '${{ matrix.environment }}',
+            '--commit', "$env:GITHUB_SHA",
+            '--audit-result', "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-audit-result.json",
+            '--sbom', "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}.cdx.json",
+            '--audit-step-outcome', '${{ steps.dependency_audit.outcome }}',
+            '--validation-step-outcome', '${{ steps.sbom_validation.outcome }}',
+            '--installation-step-outcome', '${{ steps.training_install.outcome }}',
+            '--output', "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-status.json"
+          )
+          if ('${{ matrix.environment }}' -eq 'root-training' -or '${{ matrix.environment }}' -eq 'advanced2-training') {
+            $isolationPath = "$env:RUNNER_TEMP/cybershield-training-isolation/${{ matrix.environment }}-isolation-report.json"
+            $arguments += @('--isolation-result', $isolationPath)
+          }
+          python tools/write_dependency_audit_status.py @arguments
         shell: pwsh
       - name: Write dependency-audit evidence manifest
         if: always()
-        run: >-
-          python tools/write_dependency_audit_manifest.py
-          --output "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-evidence.sha256"
-          --file "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}.cdx.json"
-          --file "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-audit-result.json"
-          --file "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-pip-audit.log"
-          --file "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-status.json"
-          --file "$env:RUNNER_TEMP/cybershield-training-install.log"
-          --file "$env:RUNNER_TEMP/cybershield-training-install-report.json"
+        run: |
+          $arguments = @(
+            '--output', "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-evidence.sha256",
+            '--file', "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}.cdx.json",
+            '--file', "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-audit-result.json",
+            '--file', "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-pip-audit.log",
+            '--file', "$env:RUNNER_TEMP/cybershield-sbom/${{ matrix.environment }}-status.json"
+          )
+          $optionalFiles = @(
+            "$env:RUNNER_TEMP/cybershield-training-isolation/${{ matrix.environment }}-isolation-report.json",
+            "$env:RUNNER_TEMP/cybershield-training-isolation/${{ matrix.environment }}-isolation.log"
+          )
+          if ('${{ matrix.environment }}' -eq 'root-training') {
+            $optionalFiles += "$env:RUNNER_TEMP/cybershield-training-isolation/root-output/isolation-probe.json"
+          } elseif ('${{ matrix.environment }}' -eq 'advanced2-training') {
+            $optionalFiles += "$env:RUNNER_TEMP/cybershield-training-isolation/advanced2-output/isolation-probe.json"
+          }
+          foreach ($optionalFile in $optionalFiles) {
+            if (Test-Path -LiteralPath $optionalFile -PathType Leaf) { $arguments += @('--file', $optionalFile) }
+          }
+          python tools/write_dependency_audit_manifest.py @arguments
         shell: pwsh
       - name: Upload dependency-audit evidence
         if: always()
@@ -138,8 +209,10 @@ jobs:
             ${{ runner.temp }}/cybershield-sbom/${{ matrix.environment }}-pip-audit.log
             ${{ runner.temp }}/cybershield-sbom/${{ matrix.environment }}-status.json
             ${{ runner.temp }}/cybershield-sbom/${{ matrix.environment }}-evidence.sha256
-            ${{ runner.temp }}/cybershield-training-install.log
-            ${{ runner.temp }}/cybershield-training-install-report.json
+            ${{ runner.temp }}/cybershield-training-isolation/${{ matrix.environment }}-isolation-report.json
+            ${{ runner.temp }}/cybershield-training-isolation/${{ matrix.environment }}-isolation.log
+            ${{ runner.temp }}/cybershield-training-isolation/root-output/isolation-probe.json
+            ${{ runner.temp }}/cybershield-training-isolation/advanced2-output/isolation-probe.json
           if-no-files-found: warn
           retention-days: 90
       - name: Enforce final dependency security policy

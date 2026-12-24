@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -84,7 +85,10 @@ def train(path):
         "f1": 2 * tp / (2 * tp + fp + fn),
         "false_positive_rate": fp / (fp + tn),
     }
-    ROOT = Path("build/candidates/clamp")
+    output_root = Path(
+        os.environ.get("CYBERSHIELD_TRAINING_OUTPUT_ROOT", "build")
+    )
+    ROOT = output_root / "candidates" / "clamp"
     ROOT.mkdir(parents=True, exist_ok=True)
     (ROOT / "pe.onnx").write_bytes(raw)
     (ROOT / "pe_metrics.json").write_text(json.dumps(metrics, indent=2))
@@ -92,4 +96,5 @@ def train(path):
 
 
 if __name__ == "__main__":
-    train(Path("build/headers.csv"))
+    data_root = Path(os.environ.get("CYBERSHIELD_TRAINING_DATA_ROOT", "build"))
+    train(data_root / "headers.csv")

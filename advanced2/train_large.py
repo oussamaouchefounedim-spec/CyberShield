@@ -4,6 +4,7 @@ import csv
 import gzip
 import hashlib
 import json
+import os
 import struct
 from pathlib import Path
 
@@ -11,8 +12,9 @@ import numpy as np
 
 from offline import FIELDS
 
-BUILD = Path("build")
-OLD = Path("baseline")
+DATA_ROOT = Path(os.environ.get("CYBERSHIELD_TRAINING_DATA_ROOT", "build"))
+BUILD = Path(os.environ.get("CYBERSHIELD_TRAINING_OUTPUT_ROOT", "build"))
+OLD = Path(os.environ.get("CYBERSHIELD_TRAINING_BASELINE_ROOT", "baseline"))
 DATA = [
     (
         "headers.csv",
@@ -29,7 +31,7 @@ def load():
     rows = {}
     counts = {}
     for index, (file, sha) in enumerate(DATA):
-        path = BUILD / file
+        path = DATA_ROOT / file
         if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
             raise ValueError(file)
         count = eligible = 0
