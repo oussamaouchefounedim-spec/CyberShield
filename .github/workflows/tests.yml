@@ -17,6 +17,8 @@ jobs:
             python-version: '3.12'
           - os: windows-latest
             python-version: '3.13'
+          - os: ubuntu-latest
+            python-version: '3.13'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,18 +67,3 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: python -m pytest -q
-
-  android-lab-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build unsigned Android laboratory APK
-        run: |
-          java -version
-          javac -version
-          python tools/build_android_lab.py --output "$RUNNER_TEMP/cybershield-android-lab-unsigned.apk"

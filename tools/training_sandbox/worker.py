@@ -60,7 +60,7 @@ def _probe(environment: str, delay_seconds: float, crash: bool) -> int:
     if crash:
         os._exit(23)
 
-    import lightgbm
+    import lightgbm  # type: ignore[import-not-found]
 
     pip_check = subprocess.run(
         [sys.executable, "-m", "pip", "check"],
@@ -72,7 +72,7 @@ def _probe(environment: str, delay_seconds: float, crash: bool) -> int:
         timeout=30,
     )
     checks = {
-        "non_root_user": hasattr(os, "geteuid") and os.geteuid() != 0,
+        "non_root_user": getattr(os, "geteuid", lambda: 0)() != 0,
         "network_unavailable": _network_is_disabled(),
         "project_read_only": not _write_denied(PROJECT),
         "git_directory_absent": not (PROJECT / ".git").exists(),
@@ -88,7 +88,10 @@ def _probe(environment: str, delay_seconds: float, crash: bool) -> int:
         "environment": environment,
         "status": "PASS" if all(checks.values()) else "FAIL",
         "checks": checks,
-        "identity": {"uid": os.geteuid(), "gid": os.getegid()},
+        "identity": {
+            "uid": getattr(os, "geteuid", lambda: -1)(),
+            "gid": getattr(os, "getegid", lambda: -1)(),
+        },
         "python": sys.version.split()[0],
         "lightgbm": lightgbm.__version__,
         "pip_check": {

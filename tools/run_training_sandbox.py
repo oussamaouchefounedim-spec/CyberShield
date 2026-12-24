@@ -162,8 +162,8 @@ def _stage_tracked_source(repo: Path, destination: Path) -> tuple[int, str]:
         digest = hashlib.sha256(target.read_bytes()).hexdigest()
         hashes.append((relative.as_posix(), digest))
     digest_builder = hashlib.sha256()
-    for relative, digest in sorted(hashes):
-        digest_builder.update(relative.encode("utf-8"))
+    for source_name, digest in sorted(hashes):
+        digest_builder.update(source_name.encode("utf-8"))
         digest_builder.update(b"\0")
         digest_builder.update(digest.encode("ascii"))
         digest_builder.update(b"\n")
@@ -222,7 +222,11 @@ def _validate_input_tree(root: Path, environment: str, operation: str) -> dict[s
 
 def _host_identity() -> tuple[int, int]:
     if os.name == "posix":
-        uid, gid = os.getuid(), os.getgid()
+        getuid = getattr(os, "getuid", None)
+        getgid = getattr(os, "getgid", None)
+        if not callable(getuid) or not callable(getgid):
+            raise RuntimeError("POSIX user and group identifiers are unavailable")
+        uid, gid = getuid(), getgid()
         if uid == 0:
             raise RuntimeError("refusing to run the sandbox launcher as root")
         return uid, gid
@@ -445,14 +449,14 @@ archive.close()
             raise ValueError("sandbox output exceeded the configured size limit")
         manifest: dict[str, dict[str, int | str]] = {}
         for source in files:
-            relative = source.relative_to(staging)
-            destination = output_dir / relative
+            relative_path = source.relative_to(staging)
+            destination = output_dir / relative_path
             destination.parent.mkdir(parents=True, exist_ok=True)
             resolved = destination.resolve()
             resolved.relative_to(output_dir)
             shutil.copyfile(source, destination)
             digest = hashlib.sha256(destination.read_bytes()).hexdigest()
-            manifest[relative.as_posix()] = {"sha256": digest, "size_bytes": destination.stat().st_size}
+            manifest[relative_path.as_posix()] = {"sha256": digest, "size_bytes": destination.stat().st_size}
         return manifest
 
 
@@ -578,7 +582,7 @@ def run_sandbox(
     }
     process: subprocess.Popen[bytes] | None = None
     start = None
-    previous_handlers: dict[int, Any] = {}
+    previous_handlers: dict[signal.Signals, Any] = {}
 
     def cancel_handler(signum: int, _frame: Any) -> None:
         raise SandboxCancelled(f"received signal {signum}")

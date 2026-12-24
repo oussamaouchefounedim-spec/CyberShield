@@ -31,7 +31,13 @@ def verify() -> None:
 def test() -> None:
     run("-m", "ruff", "format", "--check", "tools")
     run("-m", "ruff", "check", "tools")
-    run("-m", "mypy", "--check-untyped-defs", "tools")
+    run(
+        "-m",
+        "mypy",
+        "--explicit-package-bases",
+        "--check-untyped-defs",
+        "tools",
+    )
     run("site_integrity.py")
     run("-m", "unittest", "-v")
 
