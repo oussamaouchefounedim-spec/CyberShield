@@ -4,7 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import html
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from premium_content import ARCH, ARCH_META, FAQ, HOME, PRODUCT_NOTES, SECURITY_EXTRA
@@ -187,7 +187,7 @@ def footer(lang: str):
         "es":("Proyecto individual de código abierto · no se afirma certificación de seguridad.","Explorar","Red verificada","Código fuente","GitHub es el único perfil social verificado.","Compatibilidad","© CyberShield · GPL-3.0-only"),
         "ar":("مشروع فردي مفتوح المصدر · لا ندّعي شهادة أمنية.","استكشف","الرابط الاجتماعي المتحقق","الشيفرة المصدرية","GitHub هو الملف الاجتماعي الوحيد المتحقق منه.","التوافق","© CyberShield · GPL-3.0-only")
     }[lang]
-    year = datetime.now(timezone.utc).year
+    year = datetime.now(UTC).year
     nav_links = "".join(f'<a href="{href(lang,s)}">{esc(label)}</a>' for s,label in (
         ("product",NAV[lang][1]),("architecture",{"fr":"Fonctionnement","en":"How it works","es":"Funcionamiento","ar":"آلية العمل"}[lang]),
         ("security",t["security"]),("guide",NAV[lang][3]),("faq",t["faq"])))
