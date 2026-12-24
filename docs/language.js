@@ -1,4 +1,9 @@
 (() => {
+  document.querySelectorAll('[data-current-year]').forEach(node => {
+    const year = String(new Date().getFullYear());
+    node.textContent = year;
+    node.setAttribute('datetime', year);
+  });
   const theme = document.querySelector('#theme');
   if (theme) {
     let saved = null;
@@ -8,7 +13,7 @@
       theme.setAttribute('aria-pressed', String(light));
       theme.textContent = light ? '☾' : '◐';
     };
-    paint(saved ? saved === 'light' : matchMedia('(prefers-color-scheme: light)').matches);
+    paint(saved === 'light' || (!saved && matchMedia('(prefers-color-scheme: light)').matches));
     theme.addEventListener('click', () => {
       const next = !document.documentElement.classList.contains('light');
       paint(next);

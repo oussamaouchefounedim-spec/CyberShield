@@ -4,12 +4,16 @@ from __future__ import annotations
 import base64
 import hashlib
 import html
+from datetime import datetime, timezone
 from pathlib import Path
+
+from premium_content import ARCH, ARCH_META, FAQ, HOME, PRODUCT_NOTES, SECURITY_EXTRA
 
 ROOT = Path(__file__).resolve().parent
 BASE = "https://oussamaouchefounedim-spec.github.io/CyberShield/"
 REPO = "https://github.com/oussamaouchefounedim-spec/CyberShield"
-PAGES = ("index", "product", "windows", "linux", "macos", "android", "extension", "downloads", "gallery", "guide", "faq", "about", "security")
+PROFILE = "https://github.com/oussamaouchefounedim-spec"
+PAGES = ("index", "product", "architecture", "windows", "linux", "macos", "android", "extension", "downloads", "gallery", "guide", "faq", "about", "security")
 LOCALES = ("fr", "en", "es", "ar")
 
 NAV = {
@@ -141,6 +145,8 @@ def relative_page(lang: str, page: str) -> str:
     return href(lang, page)
 
 def page_meta(lang: str, page: str):
+    if page == "architecture":
+        return ARCH_META[lang]
     title, desc, *_ = DATA[lang][page]
     return title, desc
 
@@ -153,17 +159,19 @@ def rel_and_sri(filename: str, lang: str):
 def header(lang: str, page: str):
     n = NAV[lang]
     home = href(lang, "index")
-    labels = {"home":n[0], "product":n[1], "windows":"Windows", "linux":"Ubuntu", "macos":"macOS", "android":"Android", "extension":{"fr":"Extension navigateur","en":"Browser extension","es":"Extensi\u00f3n del navegador","ar":"\u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0645\u062a\u0635\u0641\u062d"}[lang], "gallery":{"fr":"Galerie","en":"Gallery","es":"Galer\u00eda","ar":"\u0645\u0639\u0631\u0636 \u0627\u0644\u0635\u0648\u0631"}[lang], "guide":n[3], "downloads":n[4], "faq":LABELS[lang]["faq"], "about":n[5], "security":{"fr":"S\u00e9curit\u00e9","en":"Security","es":"Seguridad","ar":"\u0627\u0644\u0623\u0645\u0627\u0646"}[lang]}
+    labels = {"home":n[0], "product":n[1], "architecture":{"fr":"Fonctionnement","en":"How it works","es":"Funcionamiento","ar":"آلية العمل"}[lang], "windows":"Windows 10/11", "linux":"Ubuntu", "macos":{"fr":"macOS · non supporté","en":"macOS · unsupported","es":"macOS · no compatible","ar":"macOS · غير مدعوم"}[lang], "android":{"fr":"Android · non supporté","en":"Android · unsupported","es":"Android · no compatible","ar":"Android · غير مدعوم"}[lang], "extension":{"fr":"Extension navigateur","en":"Browser extension","es":"Extensión del navegador","ar":"إضافة المتصفح"}[lang], "gallery":{"fr":"Galerie","en":"Gallery","es":"Galería","ar":"معرض الصور"}[lang], "guide":n[3], "downloads":n[4], "faq":LABELS[lang]["faq"], "about":n[5], "security":{"fr":"Sécurité","en":"Security","es":"Seguridad","ar":"الأمان"}[lang]}
     def nav_link(label, slug):
         current = ' aria-current="page"' if slug == page else ""
         return f'<a href="{href(lang,slug)}"{current}>{esc(label)}</a>'
-    mobile_items = [(labels["home"], "index")] + [(labels[k], k) for k in ("product","windows","linux","macos","android","extension","gallery","guide","downloads","faq","about","security")]
+    mobile_items = [(labels["home"], "index")] + [(labels[k], k) for k in ("product","architecture","windows","linux","macos","android","extension","gallery","guide","downloads","faq","about","security")]
     mobile_links = "".join(nav_link(label, slug) for label,slug in mobile_items)
-    desktop_items = [(labels["home"], "index")] + [(labels[k], k) for k in ("product","extension","gallery","guide","downloads","faq","about","security")]
-    links = "".join(nav_link(label, slug) for label,slug in desktop_items)
-    platform_label = {"fr":"Plateformes","en":"Platforms","es":"Plataformas","ar":"\u0627\u0644\u0645\u0646\u0635\u0627\u062a"}[lang]
+    platform_label = {"fr":"Plateformes","en":"Platforms","es":"Plataformas","ar":"المنصات"}[lang]
+    resources_label = {"fr":"Explorer","en":"Explore","es":"Explorar","ar":"استكشف"}[lang]
     platform_links = "".join(nav_link(labels[k], k) for k in ("windows","linux","macos","android"))
-    desktop_links = links.replace(nav_link(labels["product"], "product"), nav_link(labels["product"], "product") + f'<details class="platform-menu"><summary>{esc(platform_label)}</summary><div>{platform_links}</div></details>')
+    resource_links = "".join(nav_link(labels[k], k) for k in ("architecture","extension","gallery","guide","downloads","faq","about","security"))
+    desktop_links = "".join((nav_link(labels["home"],"index"), nav_link(labels["product"],"product"),
+        f'<details class="menu"><summary>{esc(platform_label)}</summary><div>{platform_links}</div></details>',
+        f'<details class="menu"><summary>{esc(resources_label)}</summary><div>{resource_links}</div></details>'))
     selector = "".join(f'<option value="{esc(locale_href(lang,l,page))}"'+(" selected" if l==lang else "")+f'>{label}</option>' for l,label in (("fr","Français"),("en","English"),("es","Español"),("ar","العربية")))
     return f'''<a class="skip" href="#main">{esc({"fr":"Aller au contenu","en":"Skip to content","es":"Ir al contenido","ar":"تجاوز إلى المحتوى"}[lang])}</a>
 <header class="site-header"><div class="wrap header-row"><a class="brand" href="{home}"><img src="{asset(lang,'icon.svg')}" width="40" height="40" alt=""><span>CyberShield</span></a>
@@ -173,9 +181,18 @@ def header(lang: str, page: str):
 
 def footer(lang: str):
     t = LABELS[lang]
-    msg = {"fr":"Projet open source individuel · aucune certification de sécurité annoncée.","en":"Individual open-source project · no security certification claimed.","es":"Proyecto individual open source · no se afirma certificación de seguridad.","ar":"مشروع فردي مفتوح المصدر · لا ندّعي شهادة أمنية."}[lang]
-    social={"fr":"Profil GitHub","en":"GitHub profile","es":"Perfil de GitHub","ar":"\u0645\u0644\u0641 GitHub"}[lang]
-    return f'''<footer class="site-footer"><div class="wrap"><div class="footer-grid"><div><a class="brand" href="{href(lang,'index')}"><img src="{asset(lang,'icon.svg')}" width="34" height="34" alt=""><span>CyberShield</span></a><p>{esc(msg)}</p></div><div><h2>{esc(t['footer'])}</h2><a href="{REPO}">{esc(t['repo'])}</a><a href="{REPO}/issues">{esc(t['issues'])}</a><a href="{REPO}/blob/main/SECURITY.md">{esc(t['security'])}</a><a href="{REPO}/blob/main/LICENSE">{esc(t['license'])}</a></div><div><h2>{esc(NAV[lang][2])}</h2>{''.join(f'<a href="{href(lang,s)}">{label}</a>' for s,label in (("windows","Windows 10/11"),("linux","Ubuntu"),("extension","Extension")))}<h2>{esc(social)}</h2><a href="https://github.com/oussamaouchefounedim-spec">GitHub · oussamaouchefounedim-spec</a></div></div><div class="footer-note">© CyberShield · GPL-3.0-only · <a href="{href(lang,'security')}">{esc(t['security'])}</a> · <a href="{href(lang,'faq')}">FAQ</a></div></div></footer>'''
+    labels = {
+        "fr":("Projet open source individuel · aucune certification de sécurité annoncée.","Explorer","Réseau vérifié","Code source","Le dépôt GitHub est le seul profil social vérifié.","Compatibilité","© CyberShield · GPL-3.0-only"),
+        "en":("Individual open-source project · no security certification claimed.","Explore","Verified social link","Source code","GitHub is the only verified social profile.","Compatibility","© CyberShield · GPL-3.0-only"),
+        "es":("Proyecto individual de código abierto · no se afirma certificación de seguridad.","Explorar","Red verificada","Código fuente","GitHub es el único perfil social verificado.","Compatibilidad","© CyberShield · GPL-3.0-only"),
+        "ar":("مشروع فردي مفتوح المصدر · لا ندّعي شهادة أمنية.","استكشف","الرابط الاجتماعي المتحقق","الشيفرة المصدرية","GitHub هو الملف الاجتماعي الوحيد المتحقق منه.","التوافق","© CyberShield · GPL-3.0-only")
+    }[lang]
+    year = datetime.now(timezone.utc).year
+    nav_links = "".join(f'<a href="{href(lang,s)}">{esc(label)}</a>' for s,label in (
+        ("product",NAV[lang][1]),("architecture",{"fr":"Fonctionnement","en":"How it works","es":"Funcionamiento","ar":"آلية العمل"}[lang]),
+        ("security",t["security"]),("guide",NAV[lang][3]),("faq",t["faq"])))
+    gh_icon = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.02-.7.08-.69.08-.69 1.12.08 1.71 1.15 1.71 1.15 1 .1.56 2.45 3.37 1.74.1-.73.39-1.23.7-1.52-2.48-.28-5.09-1.24-5.09-5.5 0-1.22.44-2.2 1.15-2.98-.12-.28-.5-1.41.11-2.94 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.55 0c2.12-1.44 3.06-1.14 3.06-1.14.6 1.53.22 2.66.1 2.94.72.78 1.16 1.76 1.16 2.98 0 4.27-2.61 5.21-5.1 5.49.4.34.75 1.02.75 2.06v3.02c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/></svg>'
+    return f'''<footer class="site-footer"><div class="wrap"><div class="footer-grid"><section class="footer-brand"><a class="brand" href="{href(lang,'index')}"><img src="{asset(lang,'icon.svg')}" width="36" height="36" alt=""><span>CyberShield</span></a><p>{esc(labels[0])}</p><span class="footer-platforms">{esc(labels[5])}: Windows 10/11 · Ubuntu</span></section><nav aria-label="{esc(labels[1])}"><h2>{esc(labels[1])}</h2>{nav_links}</nav><section><h2>{esc(t['footer'])}</h2><a href="{REPO}">{esc(t['repo'])}</a><a href="{REPO}/issues">{esc(t['issues'])}</a><a href="{REPO}/blob/main/SECURITY.md">{esc(t['security'])}</a><a href="{REPO}/blob/main/LICENSE">{esc(t['license'])}</a></section><section class="footer-social"><h2>{esc(labels[2])}</h2><a class="social-link" href="{PROFILE}" aria-label="GitHub · oussamaouchefounedim-spec">{gh_icon}<span class="social-copy"><strong>GitHub</strong><span class="social-handle">oussamaouchefounedim-spec</span></span><span aria-hidden="true">↗</span></a><p>{esc(labels[4])}</p></section></div><div class="footer-note">{esc(labels[6])} <time data-current-year datetime="{year}">{year}</time> · <a href="{href(lang,'security')}">{esc(t['security'])}</a> · <a href="{href(lang,'faq')}">{esc(t['faq'])}</a></div></div></footer>'''
 
 def cards(lang: str, blocks):
     return '<div class="cards">'+''.join(f'<article class="card"><span class="eyebrow">{esc(DATA[lang]["index"][2])}</span><h2>{esc(h)}</h2><p>{esc(p)}</p></article>' for h,p in blocks)+'</div>'
@@ -194,7 +211,7 @@ def downloads_html(lang: str):
                   (t["source"], f'<a href="{REPO}/commit/{item["commit"]}">{item["commit"][:12]}</a>'))
         details = "".join(f'<div><dt>{esc(k)}</dt><dd>{v if k == t["source"] else esc(v)}</dd></div>' for k, v in fields)
         badge = t["preview"] if item.get("preview") else t["old"]
-        rows.append(f'''<article class="download-card"><div class="download-head"><span class="badge amber">{esc(badge)}</span><span class="arch">{esc(item['architecture'])} · {esc(item['format'])}</span></div><h2>{esc(item['name'])}</h2><dl>{details}</dl><p class="hash"><b>{esc(t['sha'])}</b><code>{item['sha256']}</code><small>{esc(t['check'])}</small></p><a class="button secondary" href="{url}" rel="noopener">{esc({"fr":"Télécharger depuis GitHub","en":"Download from GitHub","es":"Descargar desde GitHub","ar":"تنزيل من GitHub"}[lang])}</a></article>''')
+        rows.append(f'''<article class="download-card"><div class="download-head"><span class="badge amber">{esc(badge)}</span><span class="arch">{esc(item['architecture'])} · {esc(item['format'])}</span></div><h2>{esc(item['name'])}</h2><dl>{details}</dl><p class="hash"><b>{esc(t['sha'])}</b><code>{item['sha256']}</code><small>{esc(t['check'])}</small></p><a class="button secondary" href="{url}" rel="noopener noreferrer">{esc({"fr":"Télécharger depuis GitHub","en":"Download from GitHub","es":"Descargar desde GitHub","ar":"تنزيل من GitHub"}[lang])}</a></article>''')
     no = {"fr":"Windows 10/11 et Ubuntu sont supportés; macOS et Android ne le sont pas. Aucun paquet CyberShield 4.0 n’est publié.", "en":"Windows 10/11 and Ubuntu are supported; macOS and Android are not. No CyberShield 4.0 package is published.", "es":"Windows 10/11 y Ubuntu tienen soporte; macOS y Android no. No se ha publicado ningún paquete CyberShield 4.0.", "ar":"يدعم Windows 10/11 وUbuntu؛ ولا يدعم macOS وAndroid. لم تُنشر حزمة CyberShield 4.0."}[lang]
     sig_note = {"fr":"Une empreinte concordante ne constitue pas une signature numérique et ne prouve pas l’identité de l’éditeur.", "en":"A matching checksum is not a digital signature and does not prove publisher identity.", "es":"Una huella coincidente no es una firma digital ni demuestra la identidad del editor.", "ar":"تطابق البصمة لا يُعد توقيعًا رقميًا ولا يثبت هوية الناشر."}[lang]
     return '<div class="download-grid">'+''.join(rows)+'</div><aside class="callout warning"><strong>'+esc(no)+'</strong><p>'+esc(t['check'])+'. '+esc(sig_note)+'</p></aside>'
@@ -206,29 +223,58 @@ def gallery_html(lang: str):
     return '<div class="gallery-grid">'+''.join(f'<figure class="gallery-item"><img src="{asset(lang,img)}" loading="lazy" width="{640 if img=="hero.svg" else 1270}" height="{540 if img=="hero.svg" else 680}" alt="{esc(notes[images.index((img,alt))])}"><figcaption><strong>{esc(alt)}</strong><span>{esc(notes[i])}</span></figcaption></figure>' for i,(img,alt) in enumerate(images))+'</div>'
 
 def home_platforms(lang: str):
-    {"fr":"Statut vérifié","en":"Reviewed status","es":"Estado revisado","ar":"حالة المراجعة"}[lang]
-    return '<div class="platform-grid">'+''.join(f'<a class="platform-card" href="{href(lang,s)}"><span class="platform-icon">{name[0]}</span><h3>{name}</h3><p>{esc(text)}</p><span class="text-link">{esc(LABELS[lang]["read"])} →</span></a>' for (name,text),s in zip(PLATFORM[lang],("windows","linux","macos","android")))+'</div>'
+    return '<div class="platform-grid supported-grid">'+''.join(
+        f'<a class="platform-card" href="{href(lang,slug)}"><span class="platform-icon" aria-hidden="true">{icon}</span><span class="platform-status">{esc({"fr":"Supporté","en":"Supported","es":"Compatible","ar":"مدعوم"}[lang])}</span><h3>{esc(name)}</h3><p>{esc(text)}</p><span class="text-link">{esc(LABELS[lang]["read"])} →</span></a>'
+        for (name,text),slug,icon in zip(PLATFORM[lang][:2],("windows","linux"),("W","U"))
+    )+'</div>'
+
+def home_html(lang: str):
+    h=HOME[lang]
+    feature_blocks=DATA[lang]["product"][5]
+    status_items=''.join(f'<li><span>{esc(a)}</span><strong>{esc(b)}</strong></li>' for a,b in h["status"])
+    reasons=''.join(f'<article class="reason-item"><span class="editorial-index">{i:02d}</span><div><h3>{esc(title)}</h3><p>{esc(body)}</p></div></article>' for i,(title,body) in enumerate(h["why"],1))
+    features=''.join(f'<article class="capability"><span class="capability-index">{i:02d}</span><h3>{esc(title)}</h3><p>{esc(body)}</p></article>' for i,(title,body) in enumerate(feature_blocks,1))
+    flow=''.join(f'<li><span>{i:02d}</span><strong>{esc(step)}</strong></li>' for i,step in enumerate(h["flow"],1))
+    next_links=(("architecture",h["next_title"],{"fr":"Voir le parcours du scan.","en":"Follow the scan flow.","es":"Sigue el recorrido del análisis.","ar":"تعرّف على مسار الفحص."}[lang]),("security",LABELS[lang]["security"],{"fr":"Traitement, stockage et limites.","en":"Processing, storage and limits.","es":"Tratamiento, almacenamiento y límites.","ar":"المعالجة والتخزين والقيود."}[lang]),("downloads",NAV[lang][4],{"fr":"Versions historiques et état 4.0.","en":"Historical versions and 4.0 status.","es":"Versiones históricas y estado de 4.0.","ar":"الإصدارات السابقة وحالة 4.0."}[lang]))
+    exploration=''.join(f'<a class="explore-link" href="{href(lang,slug)}"><span>{esc(title)}</span><p>{esc(desc)}</p><b aria-hidden="true">↗</b></a>' for slug,title,desc in next_links)
+    repo_label=h["repo"]
+    return f'''<main id="main">
+<section class="hero"><div class="wrap hero-inner"><div class="hero-copy"><span class="badge candidate">{esc(h["pill"])}</span><p class="eyebrow">{esc({"fr":"CYBERSHIELD 4.0 · ANALYSE LOCALE","en":"CYBERSHIELD 4.0 · LOCAL FILE ANALYSIS","es":"CYBERSHIELD 4.0 · AN\u00c1LISIS LOCAL","ar":"CYBERSHIELD 4.0 · \u062a\u062d\u0644\u064a\u0644 \u0645\u062d\u0644\u064a"}[lang])}</p><h1>{esc(h["title"])}</h1><p class="lead">{esc(h["lead"])}</p><div class="actions"><a class="button primary" href="{href(lang,'product')}">{esc(h["primary"])} <span aria-hidden="true">→</span></a><a class="button secondary" href="{href(lang,'architecture')}">{esc(h["secondary"])} <span aria-hidden="true">↗</span></a><a class="button text-button" href="{REPO}" rel="noopener noreferrer">{esc(repo_label)}</a></div><div class="hero-trust"><span><i aria-hidden="true"></i>{esc({"fr":"Windows 10/11 et Ubuntu","en":"Windows 10/11 and Ubuntu","es":"Windows 10/11 y Ubuntu","ar":"Windows 10/11 وUbuntu"}[lang])}</span><span>{esc({"fr":"Aucun paquet 4.0 publié","en":"No 4.0 package published","es":"Sin paquete 4.0 publicado","ar":"لم تُنشر حزمة 4.0"}[lang])}</span></div></div><div class="hero-visual"><img class="hero-art" src="{asset(lang,'hero.svg')}" width="640" height="540" fetchpriority="high" alt="{esc(LABELS[lang]['illustration'])}"><div class="visual-caption"><span class="visual-dot"></span><span>{esc({"fr":"Illustration de marque · pas une capture de l’application","en":"Brand illustration · not an app screenshot","es":"Ilustración de marca · no es una captura de la aplicación","ar":"رسم للهوية · ليس لقطة من التطبيق"}[lang])}</span></div></div></div><div class="wrap hero-status"><div><span class="eyebrow">{esc(h["status_title"])}</span><ul>{status_items}</ul></div></div></section>
+<section class="wrap section"><div class="section-heading"><p class="eyebrow">01 · {esc(NAV[lang][1])}</p><h2>{esc(h["features_title"])}</h2><p class="section-lead">{esc(h["features_lead"])}</p></div><div class="capability-grid">{features}</div><p class="section-link"><a href="{href(lang,'product')}">{esc(LABELS[lang]['read'])} →</a></p></section>
+<section class="band"><div class="wrap section"><div class="section-heading"><p class="eyebrow">02 · {esc({"fr":"Principes du projet","en":"Project principles","es":"Principios del proyecto","ar":"مبادئ المشروع"}[lang])}</p><h2>{esc(h["why_title"])}</h2></div><div class="reason-grid">{reasons}</div></div></section>
+<section class="wrap section"><div class="section-heading"><p class="eyebrow">03 · {esc({"fr":"Parcours d’analyse","en":"Analysis flow","es":"Proceso de análisis","ar":"مسار التحليل"}[lang])}</p><h2>{esc(h["flow_title"])}</h2></div><ol class="flow-strip">{flow}</ol><p class="section-link"><a href="{href(lang,'architecture')}">{esc({"fr":"Lire l’explication complète","en":"Read the full explanation","es":"Leer la explicación completa","ar":"اقرأ الشرح الكامل"}[lang])} →</a></p></section>
+<section class="band"><div class="wrap section"><div class="section-heading"><p class="eyebrow">04 · {esc({"fr":"Compatibilité","en":"Compatibility","es":"Compatibilidad","ar":"التوافق"}[lang])}</p><h2>{esc({"fr":"Deux plateformes dans le périmètre officiel","en":"Two platforms in the official scope","es":"Dos plataformas dentro del alcance oficial","ar":"منصتان ضمن النطاق الرسمي"}[lang])}</h2></div>{home_platforms(lang)}</div></section>
+<section class="wrap section"><div class="section-heading"><p class="eyebrow">05 · {esc({"fr":"À explorer","en":"Explore next","es":"Para explorar","ar":"للاستكشاف"}[lang])}</p><h2>{esc(h["next_title"])}</h2></div><div class="explore-grid">{exploration}</div></section></main>'''
+
+def architecture_html(lang: str):
+    d=ARCH[lang]
+    steps=''.join(f'<li class="flow-step"><span class="flow-number">{num}</span><div class="flow-copy"><h3>{esc(title)}</h3><p>{esc(simple)}</p><aside class="limit-note"><b>{esc({"fr":"Frontière","en":"Boundary","es":"Límite","ar":"الحد"}[lang])}</b><span>{esc(limit)}</span></aside></div></li>' for num,title,simple,limit in d["steps"])
+    statuses=''.join(f'<div class="status-row"><code>{esc(name)}</code><p>{esc(text)}</p></div>' for name,text in d["statuses"])
+    stack=''.join(f'<article class="stack-item"><span class="stack-dot" aria-hidden="true"></span><div><h3>{esc(name)}</h3><p>{esc(text)}</p></div></article>' for name,text in d["stack"])
+    related=''.join(f'<a class="explore-link" href="{href(lang,slug)}"><span>{esc(label)}</span><b aria-hidden="true">↗</b></a>' for slug,label in d["links"])
+    return f'''<main id="main"><section class="page-hero"><div class="wrap page-hero-grid"><div><p class="eyebrow">{esc(d["eyebrow"])}</p><h1>{esc(d["title"])}</h1><p class="lead">{esc(d["lead"])}</p></div><div class="hero-side-card"><span class="status-kicker">{esc({"fr":"Principe de lecture","en":"Reading principle","es":"Principio de lectura","ar":"قاعدة القراءة"}[lang])}</span><strong>{esc({"fr":"Incomplet ≠ propre","en":"Incomplete ≠ clean","es":"Incompleto ≠ limpio","ar":"غير مكتمل ≠ سليم"}[lang])}</strong><p>{esc({"fr":"Un contrôle indisponible reste visible dans l’état et les raisons.","en":"An unavailable check remains visible in state and reasons.","es":"Un control no disponible permanece visible en el estado y los motivos.","ar":"يبقى الفحص غير المتاح ظاهرًا في الحالة والأسباب."}[lang])}</p></div></div></section>
+<section class="wrap section architecture-section"><div class="section-heading"><p class="eyebrow">01 · 08</p><h2>{esc(d["flow_title"])}</h2><p class="section-lead">{esc(d["flow_intro"])}</p></div><ol class="architecture-flow">{steps}</ol></section>
+<section class="band"><div class="wrap section"><div class="section-heading"><p class="eyebrow">02 · {esc({"fr":"Contrat de scan","en":"Scan contract","es":"Contrato de análisis","ar":"عقد الفحص"}[lang])}</p><h2>{esc(d["status_title"])}</h2></div><div class="status-table">{statuses}</div></div></section>
+<section class="wrap section"><div class="section-heading"><p class="eyebrow">03 · {esc({"fr":"Composants réels","en":"Actual components","es":"Componentes reales","ar":"المكونات الفعلية"}[lang])}</p><h2>{esc(d["stack_title"])}</h2></div><div class="stack-list">{stack}</div></section>
+<section class="wrap section"><aside class="callout example-callout"><span class="eyebrow">{esc(d["example_title"])}</span><p>{esc(d["example"])}</p></aside><div class="related-block"><h2>{esc(d["links_title"])}</h2><div class="explore-grid">{related}</div></div></section></main>'''
 
 def page_body(lang: str, page: str):
+    if page == "index":
+        return home_html(lang)
+    if page == "architecture":
+        return architecture_html(lang)
     _title,_desc,kicker,heading,lead,blocks=DATA[lang][page]
     t=LABELS[lang]
-    if page=="index":
-        return f'''<section class="hero"><div class="wrap hero-inner"><div><span class="badge amber">{esc(t['status'])}</span><p class="eyebrow">{esc(kicker)}</p><h1>{esc(heading)}</h1><p class="lead">{esc(lead)}</p><div class="actions"><a class="button primary" href="{href(lang,'product')}">{esc(NAV[lang][1])} →</a><a class="button secondary" href="{href(lang,'guide')}">{esc(NAV[lang][3])}</a></div></div><img class="hero-art" src="{asset(lang,'hero.svg')}" width="640" height="540" alt="{esc(t['illustration'])}"></div></section><section class="wrap section"><div class="section-heading"><p class="eyebrow">01 · {esc(NAV[lang][1])}</p><h2>{esc({"fr":"Ce que le code permet réellement","en":"What the code actually does","es":"Lo que el código hace realmente","ar":"ما تنفذه الشيفرة فعلًا"}[lang])}</h2></div>{cards(lang,blocks)}<p class="section-link"><a href="{href(lang,'product')}">{esc(LABELS[lang]['read'])} →</a></p></section><section class="band"><div class="wrap section"><div class="section-heading"><p class="eyebrow">02 · {esc(t['platforms'])}</p><h2>{esc({"fr":"Compatibilité officielle","en":"Official compatibility","es":"Compatibilidad oficial","ar":"التوافق الرسمي"}[lang])}</h2></div>{home_platforms(lang)}</div></section><section class="wrap section"><aside class="callout"><strong>{esc(t['page_note'])}</strong><p>{esc({"fr":"Un bouton ou un module présent dans le dépôt ne signifie pas qu’un paquet validé existe.","en":"A button or module in the repository does not mean a validated package exists.","es":"Que exista un botón o módulo en el repositorio no significa que haya un paquete validado.","ar":"وجود زر أو وحدة في المستودع لا يعني توفر حزمة موثقة."}[lang])}</p></aside></section></main>'''
     if page=="downloads":
         extra=downloads_html(lang)
     elif page=="gallery":
         extra=gallery_html(lang)
     elif page=="faq":
-        extra=''.join(f'<details class="faq-item"><summary>{esc(h)}</summary><p>{esc(p)}</p></details>' for h,p in blocks)
-        followups={
-            "fr":[("CyberShield est-il gratuit ?", "Le dépôt indique la licence GPL-3.0-only. Consultez le texte de la licence pour ses conditions."), ("Comment recevoir les mises à jour ?", "Aucun mécanisme de mise à jour automatique n’est documenté comme disponible. Consultez les releases GitHub et vérifiez les empreintes avant installation.")],
-            "en":[("Is CyberShield free to use?", "The repository specifies GPL-3.0-only. Read the license text for its terms."), ("How do I get updates?", "No automatic update mechanism is documented as available. Check GitHub releases and verify the published digests before installation.")],
-            "es":[("¿CyberShield es gratuito?", "El repositorio indica GPL-3.0-only. Consulta el texto de la licencia para conocer sus condiciones."), ("¿Cómo recibo actualizaciones?", "No se documenta un mecanismo de actualización automática disponible. Consulta las releases de GitHub y verifica las huellas publicadas antes de instalar.")],
-            "ar":[("هل CyberShield مجاني؟", "يحدد المستودع ترخيص GPL-3.0-only. راجع نص الترخيص لمعرفة شروطه."), ("كيف أتلقى التحديثات؟", "لا توجد آلية تحديث تلقائي موثقة على أنها متاحة. راجع إصدارات GitHub وتحقق من البصمات المنشورة قبل التثبيت.")]
-        }
-        extra+=''.join(f'<details class="faq-item"><summary>{esc(h)}</summary><p>{esc(p)}</p></details>' for h,p in followups[lang])
+        extra='<div class="faq-list">'+''.join(f'<details class="faq-item"><summary><span class="faq-number">{i:02d}</span><span>{esc(h)}</span><span class="faq-chevron" aria-hidden="true">+</span></summary><p>{esc(p)}</p></details>' for i,(h,p) in enumerate(FAQ[lang],1))+'</div>'
     elif page=="windows":
-        extra='<div class="actions"><a class="button secondary" href="'+href(lang,'downloads')+'">'+esc(NAV[lang][4])+' →</a></div>'
+        extra='<div class="platform-action"><span class="badge supported-badge">'+esc({"fr":"Windows 10/11 · supporté","en":"Windows 10/11 · supported","es":"Windows 10/11 · compatible","ar":"Windows 10/11 · مدعوم"}[lang])+'</span><a class="button secondary" href="'+href(lang,'downloads')+'">'+esc(NAV[lang][4])+' →</a></div>'+cards(lang,blocks)
+    elif page=="linux":
+        extra='<div class="platform-action"><span class="badge supported-badge">'+esc({"fr":"Ubuntu · supporté","en":"Ubuntu · supported","es":"Ubuntu · compatible","ar":"Ubuntu · مدعوم"}[lang])+'</span><a class="button secondary" href="'+href(lang,'downloads')+'">'+esc(NAV[lang][4])+' →</a></div>'+cards(lang,blocks)
     elif page=="guide":
         extra='<ol class="guide-steps">'+''.join(f'<li><h2>{esc(h)}</h2><p>{esc(p)}</p></li>' for h,p in blocks)+'</ol>'
         guide_note=GUIDE_NOTE[lang]
@@ -236,11 +282,23 @@ def page_body(lang: str, page: str):
 sudo apt install ./CyberShield-Linux-amd64.deb
 </code></pre><p>{esc({ "fr":"La commande de retrait concerne uniquement le paquet construit par linux/package.sh (Package: cybershield).", "en":"The removal command applies only to a package built by linux/package.sh (Package: cybershield).", "es":"El comando de retirada aplica solo a paquetes creados por linux/package.sh (Package: cybershield).", "ar":"\u064a\u0646\u0637\u0628\u0642 \u0623\u0645\u0631 \u0627\u0644\u0625\u0632\u0627\u0644\u0629 \u0641\u0642\u0637 \u0639\u0644\u0649 \u062d\u0632\u0645\u0629 \u0623\u0646\u0634\u0626\u062a \u0628\u0648\u0627\u0633\u0637\u0629 linux/package.sh (Package: cybershield)."}[lang])}</p><pre><code>sudo apt remove cybershield</code></pre></aside><figure class="guide-shot"><img src="{asset(lang,'desk0.png')}" loading="lazy" width="1270" height="680" alt="{esc({"fr":"Ancienne interface CyberShield 3.0 Preview en français avec données de test","en":"Older CyberShield 3.0 Preview interface in French with test data","es":"Interfaz anterior CyberShield 3.0 Preview en francés con datos de prueba","ar":"واجهة CyberShield 3.0 Preview أقدم بالفرنسية وبيانات اختبار"}[lang])}"><figcaption>{esc({"fr":"Capture réelle ancienne de CyberShield 3.0 Preview. Elle n’illustre pas la candidate 4.0.","en":"Older real screenshot from CyberShield 3.0 Preview. It does not show candidate 4.0.","es":"Captura real antigua de CyberShield 3.0 Preview. No muestra la candidata 4.0.","ar":"لقطة حقيقية أقدم من CyberShield 3.0 Preview؛ لا تعرض المرشح 4.0."}[lang])}</figcaption></figure>'''
     else:
-        extra=cards(lang,blocks)
+        if page == "product":
+            extra='<div class="feature-detail-grid">'+''.join(f'<article class="feature-detail"><span class="editorial-index">{i:02d}</span><h2>{esc(item[0])}</h2><p>{esc(item[1])}</p><dl><div><dt>{esc({"fr":"Exemple","en":"Example","es":"Ejemplo","ar":"مثال"}[lang])}</dt><dd>{esc(PRODUCT_NOTES[lang][i-1][0])}</dd></div><div><dt>{esc({"fr":"Limite","en":"Limit","es":"Límite","ar":"الحد"}[lang])}</dt><dd>{esc(PRODUCT_NOTES[lang][i-1][1])}</dd></div></dl></article>' for i,item in enumerate(blocks,1))+'</div>'
+        else:
+            extra='<div class="editorial-list">'+''.join(f'<article class="editorial-item"><span class="editorial-index">{i:02d}</span><div class="editorial-copy"><p class="eyebrow">{esc(kicker)}</p><h2>{esc(h)}</h2><p>{esc(p)}</p></div></article>' for i,(h,p) in enumerate(blocks,1))+'</div>'
+        if page == "security":
+            extra+='<div class="security-detail-grid">'+''.join(f'<article class="security-detail"><p class="eyebrow">{esc({"fr":"Contrôle et limite","en":"Control and boundary","es":"Control y límite","ar":"التحقق والحد"}[lang])}</p><h2>{esc(title)}</h2><p>{esc(body)}</p></article>' for title,body in SECURITY_EXTRA[lang])+'</div>'
     notice=''
     if page in ("macos","android"):
         notice=f'<aside class="callout warning"><strong>{esc(t["unavailable"])}</strong><p>{esc({"fr":"Plateforme non supportée; aucune qualification ni distribution.","en":"Unsupported platform; no qualification or distribution.","es":"Plataforma no compatible; sin cualificación ni distribución.","ar":"منصة غير مدعومة؛ لا تأهيل ولا توزيع."}[lang])}</p></aside>'
-    return f'''<main id="main"><section class="page-hero"><div class="wrap"><p class="eyebrow">{esc(kicker)}</p><h1>{esc(heading)}</h1><p class="lead">{esc(lead)}</p>{notice}</div></section><div class="wrap page-content">{extra}</div></main>'''
+    release_gate=''
+    if page=="security":
+        release_gate=f'<aside class="callout warning release-gate"><span class="eyebrow">{esc({"fr":"État de publication","en":"Publication state","es":"Estado de publicación","ar":"حالة النشر"}[lang])}</span><strong>NO-GO · CVE-2026-92786</strong><p>{esc({"fr":"La vulnérabilité LightGBM reste ouverte dans les audits. L’isolation des environnements de formation ne corrige pas cette dépendance; l’autorisation de publication reste bloquée.","en":"The LightGBM vulnerability remains open in audits. Training-environment isolation does not fix that dependency; publication authorization remains blocked.","es":"La vulnerabilidad de LightGBM sigue abierta en las auditorías. Aislar entornos de entrenamiento no corrige esa dependencia; la autorización de publicación sigue bloqueada.","ar":"ما زالت ثغرة LightGBM مفتوحة في التدقيق. لا يعالج عزل بيئات التدريب هذه التبعية؛ ويظل إذن النشر محظورًا."}[lang])}</p></aside>'
+    related_map={"product":("architecture","security","guide"),"windows":("linux","downloads","guide"),"linux":("windows","downloads","guide"),"macos":("windows","linux","faq"),"android":("windows","linux","faq"),"extension":("guide","security","downloads"),"downloads":("windows","linux","security"),"gallery":("product","guide","about"),"guide":("product","architecture","downloads"),"faq":("architecture","security","about"),"about":("product","architecture","faq"),"security":("architecture","faq","guide")}
+    relabel={"fr":{"architecture":"Fonctionnement","security":"Sécurité","guide":"Guide","downloads":"Téléchargements","product":"Produit","faq":"FAQ","about":"À propos","windows":"Windows 10/11","linux":"Ubuntu"},"en":{"architecture":"How it works","security":"Security","guide":"Guide","downloads":"Downloads","product":"Product","faq":"FAQ","about":"About","windows":"Windows 10/11","linux":"Ubuntu"},"es":{"architecture":"Funcionamiento","security":"Seguridad","guide":"Guía","downloads":"Descargas","product":"Producto","faq":"FAQ","about":"Acerca de","windows":"Windows 10/11","linux":"Ubuntu"},"ar":{"architecture":"آلية العمل","security":"الأمان","guide":"الدليل","downloads":"التنزيلات","product":"المنتج","faq":"الأسئلة الشائعة","about":"حول المشروع","windows":"Windows 10/11","linux":"Ubuntu"}}
+    rels=related_map.get(page,())
+    related_html=f'<div class="related-block"><h2>{esc({"fr":"Pour aller plus loin","en":"Explore next","es":"Seguir explorando","ar":"تابع الاستكشاف"}[lang])}</h2><div class="explore-grid">'+''.join(f'<a class="explore-link" href="{href(lang,s)}"><span>{esc(relabel[lang][s])}</span><b aria-hidden="true">↗</b></a>' for s in rels)+'</div></div>' if rels else ''
+    return f'''<main id="main"><section class="page-hero"><div class="wrap page-hero-grid"><div><p class="eyebrow">{esc(kicker)}</p><h1>{esc(heading)}</h1><p class="lead">{esc(lead)}</p></div><div class="hero-side-card"><span class="status-kicker">{esc({"fr":"À retenir","en":"Keep in mind","es":"A tener en cuenta","ar":"تذكّر"}[lang])}</span><strong>{esc({"fr":"Candidate en qualification","en":"Candidate under qualification","es":"Candidata en cualificación","ar":"مرشح قيد التأهيل"}[lang])}</strong><p>{esc({"fr":"Le code, la distribution et le niveau de validation sont trois choses distinctes.","en":"Code, distribution and qualification status are distinct.","es":"El código, la distribución y la cualificación son aspectos distintos.","ar":"الشيفرة والتوزيع وحالة التأهيل أمور مختلفة."}[lang])}</p></div>{notice}</div></section><div class="wrap page-content">{release_gate}{extra}{related_html}</div></main>'''
 
 def render(lang: str, page: str):
     title,desc=page_meta(lang,page)
@@ -250,8 +308,6 @@ def render(lang: str, page: str):
     dir="rtl" if lang=="ar" else "ltr"
     alt="".join(f'<link rel="alternate" hreflang="{l}" href="{BASE}{locale_dir(l) if page=="index" else locale_dir(l)+page+".html"}">' for l in LOCALES)
     main=page_body(lang,page)
-    if page=="index":
-        main=main.replace('<section class="hero">','<main id="main"><section class="hero">',1)
     content=f'''<!doctype html>
 <html lang="{lang}" dir="{dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">

@@ -129,7 +129,8 @@ def main() -> int:
     for loc in build_site.LOCALES[1:]: pages.append(DOCS / loc / "index.html")
     pages.extend(DOCS / ("" if loc == "fr" else loc + "/") / (slug + ".html")
                  for loc in build_site.LOCALES for slug in build_site.PAGES if slug != "index")
-    if len(pages) != 53 or len(set(pages)) != 53 or any(not p.is_file() for p in pages): fail("expected 53 generated HTML files (13 per locale plus 404)")
+    expected_page_count = len(build_site.PAGES) * len(build_site.LOCALES) + 1
+    if len(pages) != expected_page_count or len(set(pages)) != expected_page_count or any(not p.is_file() for p in pages): fail(f"expected {expected_page_count} generated HTML files ({len(build_site.PAGES)} per locale plus 404)")
     css, js = DOCS / "style.css", DOCS / "language.js"
     if not css.is_file() or not js.is_file(): fail("shared CSS or JavaScript missing")
     css_hash, js_hash = sri(css), sri(js)
@@ -182,7 +183,7 @@ def main() -> int:
                 if not target.is_file(): fail(f"{page.relative_to(DOCS)}: broken local link {url}")
                 if anchor and target.resolve() in audits and anchor not in audits[target.resolve()].ids: fail(f"{page.relative_to(DOCS)}: missing anchor {url}")
     css_text = css.read_text(encoding="utf-8")
-    if "html[dir=rtl]" not in css_text or "direction:ltr" not in css_text or "prefers-reduced-motion:reduce" not in css_text: fail("RTL/code-direction/reduced-motion CSS hooks missing")
+    if "html[dir=" not in css_text or "direction: ltr" not in css_text or "prefers-reduced-motion: reduce" not in css_text: fail("RTL/code-direction/reduced-motion CSS hooks missing")
     print("PASS: page count, files, local links/anchors, duplicate IDs, alternatives, canonical and language metadata")
     print("PASS: complete desktop/mobile navigation and locale-preserving language selector")
     print("PASS: CSS/JS presence, SRI hashes and required CSP directives")
@@ -196,16 +197,27 @@ def main() -> int:
         if any(marker in text for marker in (chr(0xc3)+chr(0xa9), chr(0xc2)+chr(0x20ac), chr(0xe2)+chr(0x20ac))): fail(f"mojibake sequence in {path.relative_to(ROOT)}")
     for loc in build_site.LOCALES:
         faq = (DOCS / ("" if loc == "fr" else loc + "/") / "faq.html").read_text(encoding="utf-8")
-        if loc == "fr": markers = ("Le d"+chr(0xe9)+"p"+chr(0xf4)+"t indique", "mises "+chr(0xe0)+" jour", "m"+chr(0xe9)+"canisme")
-        elif loc == "en": markers = ("repository specifies", "automatic update mechanism")
-        elif loc == "es": markers = (chr(0xbf)+"CyberShield", chr(0xbf)+"C"+chr(0xf3)+"mo", "actualizaci"+chr(0xf3)+"n autom"+chr(0xe1)+"tica")
-        else: markers = ("هل", "كيف", "تحديث")
+        if faq.count('class="faq-item"') != 25: fail(f"FAQ question count is not 25 for {loc}")
+        if loc == "fr": markers = ("Qu’est-ce que CyberShield ?", "Que signifie PARTIAL ?", "CVE-2026-92786")
+        elif loc == "en": markers = ("What is CyberShield?", "What does PARTIAL mean?", "CVE-2026-92786")
+        elif loc == "es": markers = ("¿Qué es CyberShield?", "¿Qué significa PARTIAL?", "CVE-2026-92786")
+        else: markers = ("ما CyberShield؟", "ماذا تعني PARTIAL؟", "CVE-2026-92786")
         if any(x not in faq for x in markers): fail(f"FAQ localization missing/garbled for {loc}")
+        architecture = (DOCS / ("" if loc == "fr" else loc + "/") / "architecture.html").read_text(encoding="utf-8")
+        if "MiniLM" not in architecture or "LightGBM" not in architecture or "COMPLETE" not in architecture or "PARTIAL" not in architecture: fail(f"architecture content missing for {loc}")
     if "f217" + chr(63) in (DOCS / "build_site.py").read_text(encoding="utf-8"): fail("obsolete checksum placeholder remains")
     source = (DOCS / "build_site.py").read_text(encoding="utf-8")
     for token in ("n?a pas", "d?une signature", "Aper?u"):
         if token in source: fail(f"corrupted localized text remains: {token}")
-    print("PASS: localized FAQ text, UTF-8 sanity and obsolete placeholder scan")
+    print("PASS: 25 localized FAQ entries per language, architecture coverage, UTF-8 sanity and obsolete placeholder scan")
+    for loc in build_site.LOCALES:
+        prefix = "" if loc == "fr" else loc + "/"
+        home = (DOCS / prefix / "index.html").read_text(encoding="utf-8")
+        main_content = home.split('<main id="main">', 1)[1].split('</main>', 1)[0]
+        if "macOS" in main_content or "Android" in main_content: fail(f"unsupported platforms appear in the {loc} home page content")
+        if "Windows 10/11" not in main_content or "Ubuntu" not in main_content: fail(f"supported platform scope missing from the {loc} home page")
+        security = (DOCS / prefix / "security.html").read_text(encoding="utf-8")
+        if "CVE-2026-92786" not in security or "NO-GO" not in security: fail(f"open dependency risk or release gate missing from {loc} security page")
     keys = {"signed_verified", "unsigned_documented", "signature_not_verified", "not_established"}
     for item in build_site.DOWNLOADS:
         required = {"name","filename","tag","size","sha256","date","commit","path","architecture","format","signature"}
