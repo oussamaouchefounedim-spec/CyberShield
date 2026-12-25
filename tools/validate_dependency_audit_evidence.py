@@ -35,7 +35,9 @@ def evidence_failure_reason(path: Path) -> str | None:
             return "clean audit status conflicts with its exit code or findings"
     elif audit_status == "VULNERABILITIES_FOUND":
         if exit_code in (None, 0) or not vulnerability_ids:
-            return "vulnerable audit status is missing its original exit code or findings"
+            return (
+                "vulnerable audit status is missing its original exit code or findings"
+            )
     else:
         return f"dependency audit result is {audit_status or 'unknown'}"
 
@@ -66,7 +68,10 @@ def evidence_failure_reason(path: Path) -> str | None:
             if not vulnerability_ids or set(vulnerability_ids) == {"CVE-2026-92786"}
             else "BLOCKED"
         )
-        if report.get("training_execution_authorization") != expected_training_authorization:
+        if (
+            report.get("training_execution_authorization")
+            != expected_training_authorization
+        ):
             return "training authorization does not match the detected dependency risks"
         if "CVE-2026-92786" in vulnerability_ids:
             if report.get("vulnerability_status") != "OPEN":
@@ -74,7 +79,10 @@ def evidence_failure_reason(path: Path) -> str | None:
             if report.get("risk_status") != "MITIGATED":
                 return "validated LightGBM isolation is not classified as MITIGATED"
             mitigation = report.get("mitigation")
-            if not isinstance(mitigation, dict) or mitigation.get("status") != "MITIGATED":
+            if (
+                not isinstance(mitigation, dict)
+                or mitigation.get("status") != "MITIGATED"
+            ):
                 return "validated LightGBM mitigation is not recorded"
     return None
 

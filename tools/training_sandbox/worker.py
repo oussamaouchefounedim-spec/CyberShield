@@ -32,7 +32,9 @@ MANIFEST = PROJECT / "training" / "ember.json"
 
 
 def _write_json(path: Path, value: dict[str, Any]) -> None:
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
 
 def _write_denied(path: Path) -> bool:
@@ -115,7 +117,9 @@ def _run_training(environment: str, operation: str) -> int:
             "CYBERSHIELD_TRAINING_OUTPUT_ROOT": str(OUTPUT),
             "CYBERSHIELD_TRAINING_LAB": str(OUTPUT / "experiments"),
             "CYBERSHIELD_TRAINING_MANIFEST": str(MANIFEST),
-            "CYBERSHIELD_TRAINING_BASELINE_ROOT": str(PROJECT / "advanced2" / "baseline"),
+            "CYBERSHIELD_TRAINING_BASELINE_ROOT": str(
+                PROJECT / "advanced2" / "baseline"
+            ),
         }
     )
     command = [sys.executable, "-B", str(script), *fixed_args]
@@ -137,7 +141,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "operation",
-        choices=("probe", "status", *OPERATIONS["root-training"], *OPERATIONS["advanced2-training"]),
+        choices=(
+            "probe",
+            "status",
+            *OPERATIONS["root-training"],
+            *OPERATIONS["advanced2-training"],
+        ),
     )
     parser.add_argument("--environment", required=True, choices=tuple(OPERATIONS))
     parser.add_argument("--delay-seconds", type=float, default=0.0)

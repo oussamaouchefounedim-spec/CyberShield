@@ -8,6 +8,7 @@ import struct
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import cast
 
 from PySide6.QtCore import QBuffer, QIODevice, QRectF, Qt
 from PySide6.QtGui import QImage, QPainter
@@ -36,9 +37,9 @@ def svg_png(size: int) -> bytes:
     buffer = QBuffer()
     if not buffer.open(QIODevice.OpenModeFlag.WriteOnly):
         raise OSError("Could not open PNG output buffer")
-    if not image.save(buffer, "PNG"):
+    if not image.save(buffer, "PNG"):  # type: ignore[call-overload]
         raise OSError(f"Could not render {size}x{size} PNG")
-    result = bytes(buffer.data())
+    result = cast(bytes, buffer.data())
     buffer.close()
     return result
 
@@ -60,7 +61,9 @@ def ico_bytes(frames: list[tuple[int, bytes]]) -> bytes:
     return struct.pack("<HHH", 0, 1, len(frames)) + b"".join(entries + payload)
 
 
-def logo_svg(mark: ET.Element, defs: ET.Element, *, vertical: bool, light: bool) -> bytes:
+def logo_svg(
+    mark: ET.Element, defs: ET.Element, *, vertical: bool, light: bool
+) -> bytes:
     shape = copy.deepcopy(mark)
     defs_text = ET.tostring(defs, encoding="unicode")
     mark_text = ET.tostring(shape, encoding="unicode")
@@ -83,7 +86,7 @@ def logo_svg(mark: ET.Element, defs: ET.Element, *, vertical: bool, light: bool)
         f"{defs_text}{group}{mark_text}</g>"
         f'<text fill="{color}" font-family="Manrope, Inter, Segoe UI, sans-serif" '
         f'font-size="{72 if vertical else 58}" font-weight="700" letter-spacing="-2">'
-        f"{text[ text.index('>') + 1 : text.rindex('<') ]}</text></svg>"
+        f"{text[text.index('>') + 1 : text.rindex('<')]}</text></svg>"
     )
     return svg.encode("utf-8")
 
@@ -108,9 +111,9 @@ def monochrome_svg(mark: ET.Element, defs: ET.Element, *, color: str) -> bytes:
     svg = (
         f'<svg xmlns="{SVG_NS}" viewBox="0 0 512 512" role="img" '
         'aria-labelledby="title"><title id="title">CyberShield monochrome mark</title>'
-        f'{ET.tostring(defs_copy, encoding="unicode")}'
+        f"{ET.tostring(defs_copy, encoding='unicode')}"
         f'<g stroke-linecap="round" stroke-linejoin="round">'
-        f'{ET.tostring(shape, encoding="unicode")}</g></svg>'
+        f"{ET.tostring(shape, encoding='unicode')}</g></svg>"
     )
     return svg.encode("utf-8")
 
@@ -171,11 +174,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     changed = build(check=args.check)
     if changed:
-        print("Generated branding assets are stale:", *(str(path) for path in changed), sep="\n")
+        print(
+            "Generated branding assets are stale:",
+            *(str(path) for path in changed),
+            sep="\n",
+        )
         return 1
     if not args.check:
         print("Generated icon sizes:", ", ".join(str(size) for size in SIZES))
-        print("Generated extension variants, site favicon, logos and multi-resolution ICO")
+        print(
+            "Generated extension variants, site favicon, logos and multi-resolution ICO"
+        )
     return 0
 
 

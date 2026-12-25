@@ -31,8 +31,19 @@ BASE_IMAGE = (
     "139b4d7d7a59d354cc889099e972f4b3e1652b71ee03209024e74c76660d8ac7"
 )
 OPERATIONS = {
-    "root-training": {"probe", "train_domains", "train_temporal", "train_temporal_pe32"},
-    "advanced2-training": {"probe", "train_domains", "train_temporal", "train_pe", "train_large"},
+    "root-training": {
+        "probe",
+        "train_domains",
+        "train_temporal",
+        "train_temporal_pe32",
+    },
+    "advanced2-training": {
+        "probe",
+        "train_domains",
+        "train_temporal",
+        "train_pe",
+        "train_large",
+    },
 }
 TEMPORAL_OPERATIONS = {
     ("root-training", "train_temporal"),
@@ -59,11 +70,19 @@ OUTPUT_ALLOWLISTS = {
     ("root-training", "probe"): ({"isolation-probe.json"}, ()),
     ("advanced2-training", "probe"): ({"isolation-probe.json"}, ()),
     ("root-training", "train_domains"): (
-        {"worker-result.json", "candidates/domains/domain.json", "candidates/domains/domain_metrics.json"},
+        {
+            "worker-result.json",
+            "candidates/domains/domain.json",
+            "candidates/domains/domain_metrics.json",
+        },
         (),
     ),
     ("advanced2-training", "train_domains"): (
-        {"worker-result.json", "candidates/domains/domain.json", "candidates/domains/domain_metrics.json"},
+        {
+            "worker-result.json",
+            "candidates/domains/domain.json",
+            "candidates/domains/domain_metrics.json",
+        },
         (),
     ),
     ("root-training", "train_temporal"): (
@@ -79,7 +98,11 @@ OUTPUT_ALLOWLISTS = {
         (("trees-", {"candidate.onnx", "report.json"}),),
     ),
     ("advanced2-training", "train_pe"): (
-        {"worker-result.json", "candidates/clamp/pe.onnx", "candidates/clamp/pe_metrics.json"},
+        {
+            "worker-result.json",
+            "candidates/clamp/pe.onnx",
+            "candidates/clamp/pe_metrics.json",
+        },
         (),
     ),
     ("advanced2-training", "train_large"): (
@@ -93,7 +116,9 @@ class SandboxCancelled(Exception):
     """Raised when the launcher receives a cancellation signal."""
 
 
-def _run(command: list[str], *, timeout: float = 30) -> subprocess.CompletedProcess[str]:
+def _run(
+    command: list[str], *, timeout: float = 30
+) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         command,
         check=False,
@@ -113,7 +138,12 @@ def _run(command: list[str], *, timeout: float = 30) -> subprocess.CompletedProc
 
 def _docker_info() -> dict[str, str]:
     result = _run(
-        ["docker", "info", "--format", "{{.OSType}}|{{.ServerVersion}}|{{.Architecture}}"]
+        [
+            "docker",
+            "info",
+            "--format",
+            "{{.OSType}}|{{.ServerVersion}}|{{.Architecture}}",
+        ]
     )
     values = result.stdout.strip().split("|", 2)
     if len(values) != 3 or values[0] != "linux":
@@ -132,7 +162,16 @@ def _stage_tracked_source(repo: Path, destination: Path) -> tuple[int, str]:
         capture_output=True,
     )
     excluded_parts = {".git", "qa", "build", "dist", "node_modules", ".venv"}
-    excluded_suffixes = {".csv", ".zip", ".gz", ".npz", ".parquet", ".pkl", ".pickle", ".feather"}
+    excluded_suffixes = {
+        ".csv",
+        ".zip",
+        ".gz",
+        ".npz",
+        ".parquet",
+        ".pkl",
+        ".pickle",
+        ".feather",
+    }
     secret_names = (".env", "secret", "credential", "private-key", "private_key")
     hashes: list[tuple[str, str]] = []
     for raw_name in result.stdout.split(b"\0"):
@@ -143,8 +182,12 @@ def _stage_tracked_source(repo: Path, destination: Path) -> tuple[int, str]:
         if normalized_parts & excluded_parts:
             continue
         name = relative.name.casefold()
-        if any(marker in name for marker in secret_names) or name.endswith((".pem", ".p12", ".pfx", ".key")):
-            raise ValueError(f"refusing to stage a secret-like tracked file: {relative.name}")
+        if any(marker in name for marker in secret_names) or name.endswith(
+            (".pem", ".p12", ".pfx", ".key")
+        ):
+            raise ValueError(
+                f"refusing to stage a secret-like tracked file: {relative.name}"
+            )
         if relative.suffix.casefold() in excluded_suffixes:
             continue
         source = repo / relative
@@ -153,7 +196,9 @@ def _stage_tracked_source(repo: Path, destination: Path) -> tuple[int, str]:
         except FileNotFoundError:
             continue
         if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
-            raise ValueError(f"refusing to stage a source symlink: {relative.as_posix()}")
+            raise ValueError(
+                f"refusing to stage a source symlink: {relative.as_posix()}"
+            )
         if not source.is_file():
             continue
         target = destination / relative
@@ -194,7 +239,9 @@ def _allowed_input_names(environment: str, operation: str) -> set[str] | None:
     raise ValueError("unsupported environment and training operation")
 
 
-def _validate_input_tree(root: Path, environment: str, operation: str) -> dict[str, str]:
+def _validate_input_tree(
+    root: Path, environment: str, operation: str
+) -> dict[str, str]:
     if not root.is_dir():
         raise ValueError("input directory does not exist")
     _reject_reparse_points(root)
@@ -212,7 +259,9 @@ def _validate_input_tree(root: Path, environment: str, operation: str) -> dict[s
         if not isinstance(expected, dict) or not ember.is_dir():
             raise ValueError("temporal data manifest or ember input is invalid")
         if {item.name for item in ember.iterdir()} != set(expected):
-            raise ValueError("temporal input does not match the authorized manifest file set")
+            raise ValueError(
+                "temporal input does not match the authorized manifest file set"
+            )
     return {
         path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in root.rglob("*")
@@ -238,9 +287,13 @@ def _image_info(image: str, environment: str) -> dict[str, str]:
     document = json.loads(output)[0]
     labels = document.get("Config", {}).get("Labels") or {}
     if labels.get("org.cybershield.training-environment") != environment:
-        raise ValueError("sandbox image environment label does not match the requested environment")
+        raise ValueError(
+            "sandbox image environment label does not match the requested environment"
+        )
     if labels.get("org.cybershield.python-base") != BASE_IMAGE:
-        raise ValueError("sandbox image does not declare the verified pinned Python base image")
+        raise ValueError(
+            "sandbox image does not declare the verified pinned Python base image"
+        )
     return {
         "id": document["Id"],
         "reference": image,
@@ -283,7 +336,8 @@ def _inspect_checks(
         part in name.upper() for name in env_names for part in forbidden_name_parts
     )
     socket_absent = not any(
-        "docker.sock" in f"{mount.get('Source', '')} {mount.get('Destination', '')}".casefold()
+        "docker.sock"
+        in f"{mount.get('Source', '')} {mount.get('Destination', '')}".casefold()
         for mount in document.get("Mounts", [])
     ) and not any("docker.sock" in item.casefold() for item in host.get("Binds") or [])
     src_mount = mounts.get("/workspace/project", {})
@@ -383,8 +437,13 @@ archive.close()
         with archive_path.open("wb") as archive_stream:
             result = subprocess.run(
                 [
-                    "docker", "exec", container_name,
-                    "/opt/venv/bin/python", "-I", "-c", archive_code,
+                    "docker",
+                    "exec",
+                    container_name,
+                    "/opt/venv/bin/python",
+                    "-I",
+                    "-c",
+                    archive_code,
                     json.dumps(policy, separators=(",", ":")),
                 ],
                 check=False,
@@ -420,20 +479,26 @@ archive.close()
                 if not member.isfile():
                     raise ValueError("sandbox output archive contains a non-file entry")
                 if not _output_is_authorized(member.name, policy):
-                    raise ValueError("sandbox output archive contains a non-allowlisted result")
+                    raise ValueError(
+                        "sandbox output archive contains a non-allowlisted result"
+                    )
                 file_count += 1
                 total_size += member.size
                 if file_count > MAX_OUTPUT_FILES:
                     raise ValueError("sandbox output contains too many files")
                 if member.size > MAX_OUTPUT_FILE_BYTES or total_size > OUTPUT_BYTES:
-                    raise ValueError("sandbox output exceeded the configured size limit")
+                    raise ValueError(
+                        "sandbox output exceeded the configured size limit"
+                    )
                 target = staging.joinpath(*relative.parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 resolved_target = target.resolve()
                 resolved_target.relative_to(staging.resolve())
                 source_stream = archive.extractfile(member)
                 if source_stream is None:
-                    raise ValueError("sandbox output archive contains an unreadable file")
+                    raise ValueError(
+                        "sandbox output archive contains an unreadable file"
+                    )
                 with source_stream, target.open("xb") as destination_stream:
                     shutil.copyfileobj(source_stream, destination_stream)
         entries = list(staging.rglob("*"))
@@ -456,14 +521,19 @@ archive.close()
             resolved.relative_to(output_dir)
             shutil.copyfile(source, destination)
             digest = hashlib.sha256(destination.read_bytes()).hexdigest()
-            manifest[relative_path.as_posix()] = {"sha256": digest, "size_bytes": destination.stat().st_size}
+            manifest[relative_path.as_posix()] = {
+                "sha256": digest,
+                "size_bytes": destination.stat().st_size,
+            }
         return manifest
 
 
 def _write_report(path: Path, report: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
-    temporary.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     os.chmod(temporary, 0o600)
     temporary.replace(path)
 
@@ -495,7 +565,11 @@ def run_sandbox(
     output_dir = output_dir.resolve()
     if output_dir == repo or repo in output_dir.parents:
         raise ValueError("sandbox output must be outside the source checkout")
-    if output_dir == inputs or inputs in output_dir.parents or output_dir in inputs.parents:
+    if (
+        output_dir == inputs
+        or inputs in output_dir.parents
+        or output_dir in inputs.parents
+    ):
         raise ValueError("sandbox output and input directories must be separate")
     if output_dir.exists() and any(output_dir.iterdir()):
         raise ValueError("sandbox output directory must be empty")
@@ -504,7 +578,9 @@ def run_sandbox(
         if path is not None:
             resolved = path.resolve()
             if resolved == repo or repo in resolved.parents:
-                raise ValueError("sandbox reports and logs must remain outside the source checkout")
+                raise ValueError(
+                    "sandbox reports and logs must remain outside the source checkout"
+                )
 
     daemon = _docker_info()
     image_data = _image_info(image, environment)
@@ -520,14 +596,24 @@ def run_sandbox(
     source_temp = tempfile.TemporaryDirectory(prefix="cybershield-training-source-")
     staged_source = Path(source_temp.name) / "project"
     try:
-        source_file_count, source_snapshot_sha256 = _stage_tracked_source(repo, staged_source)
+        source_file_count, source_snapshot_sha256 = _stage_tracked_source(
+            repo, staged_source
+        )
     except Exception:
         source_temp.cleanup()
         raise
     container_name = f"cs-training-{environment}-{uuid.uuid4().hex[:16]}"
-    workdir = "/workspace/project/advanced2" if environment == "advanced2-training" else "/workspace/project"
-    tmp_options = f"rw,noexec,nosuid,nodev,size={TMP_BYTES},uid={uid},gid={gid},mode=0700"
-    output_options = f"rw,noexec,nosuid,nodev,size={OUTPUT_BYTES},uid={uid},gid={gid},mode=0700"
+    workdir = (
+        "/workspace/project/advanced2"
+        if environment == "advanced2-training"
+        else "/workspace/project"
+    )
+    tmp_options = (
+        f"rw,noexec,nosuid,nodev,size={TMP_BYTES},uid={uid},gid={gid},mode=0700"
+    )
+    output_options = (
+        f"rw,noexec,nosuid,nodev,size={OUTPUT_BYTES},uid={uid},gid={gid},mode=0700"
+    )
     env_values = (
         "HOME=/tmp/home",
         "TMPDIR=/tmp",
@@ -541,21 +627,44 @@ def run_sandbox(
         "PIP_DISABLE_PIP_VERSION_CHECK=1",
     )
     create_command = [
-        "docker", "create", "--name", container_name,
-        "--network", "none", "--read-only",
-        "--cap-drop=ALL", "--security-opt=no-new-privileges:true",
-        "--memory", str(MEMORY_BYTES), "--cpus", "2.0", "--pids-limit", str(PIDS_LIMIT),
-        "--ulimit", "fsize=104857600:104857600", "--ulimit", "nofile=1024:1024",
-        "--user", f"{uid}:{gid}",
-        "--tmpfs", f"/tmp:{tmp_options}", "--tmpfs", f"/outputs:{output_options}",
-        "--mount", f"type=bind,source={staged_source},target=/workspace/project,readonly",
-        "--mount", f"type=bind,source={inputs},target=/inputs,readonly",
-        "--workdir", workdir,
+        "docker",
+        "create",
+        "--name",
+        container_name,
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges:true",
+        "--memory",
+        str(MEMORY_BYTES),
+        "--cpus",
+        "2.0",
+        "--pids-limit",
+        str(PIDS_LIMIT),
+        "--ulimit",
+        "fsize=104857600:104857600",
+        "--ulimit",
+        "nofile=1024:1024",
+        "--user",
+        f"{uid}:{gid}",
+        "--tmpfs",
+        f"/tmp:{tmp_options}",
+        "--tmpfs",
+        f"/outputs:{output_options}",
+        "--mount",
+        f"type=bind,source={staged_source},target=/workspace/project,readonly",
+        "--mount",
+        f"type=bind,source={inputs},target=/inputs,readonly",
+        "--workdir",
+        workdir,
     ]
     for value in env_values:
         create_command.extend(("--env", value))
     create_command.append(image)
-    create_command.extend((operation, "--environment", environment, "--hold-for-export"))
+    create_command.extend(
+        (operation, "--environment", environment, "--hold-for-export")
+    )
     if operation == "probe" and probe_delay_seconds:
         create_command.extend(("--delay-seconds", str(probe_delay_seconds)))
     if operation == "probe" and test_crash:
@@ -590,7 +699,9 @@ def run_sandbox(
     try:
         _run(create_command, timeout=120)
         inspect = json.loads(_run(["docker", "inspect", container_name]).stdout)[0]
-        checks = _inspect_checks(inspect, uid=uid, gid=gid, source=staged_source, inputs=inputs)
+        checks = _inspect_checks(
+            inspect, uid=uid, gid=gid, source=staged_source, inputs=inputs
+        )
         report["checks"].update(checks)
         report["container"].update(
             {
@@ -603,7 +714,11 @@ def run_sandbox(
                 "security_options": inspect["HostConfig"].get("SecurityOpt"),
                 "tmpfs": inspect["HostConfig"].get("Tmpfs"),
                 "mounts": [
-                    {"destination": item.get("Destination"), "type": item.get("Type"), "read_only": not item.get("RW", True)}
+                    {
+                        "destination": item.get("Destination"),
+                        "type": item.get("Type"),
+                        "read_only": not item.get("RW", True),
+                    }
                     for item in inspect.get("Mounts", [])
                 ],
                 "environment_names": sorted(
@@ -656,15 +771,24 @@ def run_sandbox(
                 now = time_module.monotonic()
                 if now - start >= timeout_seconds:
                     raise subprocess.TimeoutExpired(process.args, timeout_seconds)
-                if test_cancel_after_seconds and now - start >= test_cancel_after_seconds:
+                if (
+                    test_cancel_after_seconds
+                    and now - start >= test_cancel_after_seconds
+                ):
                     raise SandboxCancelled("test cancellation deadline reached")
                 if now >= next_status_poll:
                     next_status_poll = now + 0.5
                     status_result = subprocess.run(
                         [
-                            "docker", "exec", container_name,
-                            "/opt/venv/bin/python", "-I", "/opt/cybershield/worker.py",
-                            "status", "--environment", environment,
+                            "docker",
+                            "exec",
+                            container_name,
+                            "/opt/venv/bin/python",
+                            "-I",
+                            "/opt/cybershield/worker.py",
+                            "status",
+                            "--environment",
+                            environment,
                         ],
                         check=False,
                         capture_output=True,
@@ -681,10 +805,17 @@ def run_sandbox(
                             or candidate_state.get("operation") != operation
                             or not isinstance(candidate_state.get("exit_code"), int)
                         ):
-                            raise ValueError("worker returned an invalid completion state")
+                            raise ValueError(
+                                "worker returned an invalid completion state"
+                            )
                         worker_state = candidate_state
                         exit_code = candidate_state["exit_code"]
-                        status = "PASS" if candidate_state.get("status") == "PASS" and exit_code == 0 else "FAILED"
+                        status = (
+                            "PASS"
+                            if candidate_state.get("status") == "PASS"
+                            and exit_code == 0
+                            else "FAILED"
+                        )
                         if status == "PASS":
                             output_manifest = _copy_bounded_outputs(
                                 container_name,
@@ -727,15 +858,30 @@ def run_sandbox(
                 if not isinstance(probe_checks, dict):
                     raise ValueError("worker probe did not return a valid check map")
                 report["worker_probe"] = probe
-                report["checks"].update({f"worker_{key}": value is True for key, value in probe_checks.items()})
-                status = "PASS" if probe.get("status") == "PASS" and all(report["checks"].values()) else "FAIL"
+                report["checks"].update(
+                    {
+                        f"worker_{key}": value is True
+                        for key, value in probe_checks.items()
+                    }
+                )
+                status = (
+                    "PASS"
+                    if probe.get("status") == "PASS" and all(report["checks"].values())
+                    else "FAIL"
+                )
             else:
                 status = "PASS" if all(report["checks"].values()) else "FAIL"
         report["status"] = status
     except SandboxCancelled:
         report["status"] = "CANCELLED"
         report["exit_code"] = 130
-    except (OSError, RuntimeError, ValueError, json.JSONDecodeError, subprocess.TimeoutExpired) as exc:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        json.JSONDecodeError,
+        subprocess.TimeoutExpired,
+    ) as exc:
         report["status"] = "FAIL"
         report["error"] = f"{type(exc).__name__}: {exc}"
     finally:
@@ -838,7 +984,17 @@ def main() -> int:
         }
         _write_report(args.report, report)
     print(json.dumps(report, indent=2, sort_keys=True))
-    return 0 if report.get("status") == "PASS" else (124 if report.get("status") == "TIMED_OUT" else 130 if report.get("status") == "CANCELLED" else 1)
+    return (
+        0
+        if report.get("status") == "PASS"
+        else (
+            124
+            if report.get("status") == "TIMED_OUT"
+            else 130
+            if report.get("status") == "CANCELLED"
+            else 1
+        )
+    )
 
 
 if __name__ == "__main__":

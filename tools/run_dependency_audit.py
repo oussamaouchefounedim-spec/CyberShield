@@ -31,16 +31,16 @@ def write_manifest_only_sbom(requirements: list[Path], output: Path) -> int:
                 raise ValueError(
                     f"Cannot inventory {requirement_file}:{line_number}"
                 ) from exc
-            pins = [item.version for item in requirement.specifier if item.operator == "=="]
+            pins = [
+                item.version for item in requirement.specifier if item.operator == "=="
+            ]
             if len(pins) != 1 or len(requirement.specifier) != 1:
                 raise ValueError(
                     f"Manifest fallback needs an exact version pin at {requirement_file}:{line_number}"
                 )
             name, version = requirement.name, pins[0]
             normalized = canonicalize_name(name)
-            reference = (
-                f"pkg:pypi/{quote(normalized, safe='-._~')}@{quote(version, safe='-._~')}"
-            )
+            reference = f"pkg:pypi/{quote(normalized, safe='-._~')}@{quote(version, safe='-._~')}"
             components[reference] = {
                 "type": "library",
                 "bom-ref": reference,
@@ -89,7 +89,10 @@ def _read_vulnerability_ids(path: Path) -> tuple[list[str], str | None]:
     vulnerabilities = document.get("vulnerabilities", [])
     if not isinstance(vulnerabilities, list):
         return [], "CycloneDX vulnerabilities field is not an array"
-    if any(not isinstance(item, dict) or not isinstance(item.get("id"), str) for item in vulnerabilities):
+    if any(
+        not isinstance(item, dict) or not isinstance(item.get("id"), str)
+        for item in vulnerabilities
+    ):
         return [], "CycloneDX contains a malformed vulnerability entry"
     return sorted({item["id"] for item in vulnerabilities}), None
 
@@ -197,7 +200,9 @@ def run_dependency_audit(
             inventory_mode = "manifest-only-no-graph"
             fallback_detail = f"Manifest-only SBOM contains {count} exact pins; no resolved graph is available"
         except (ImportError, OSError, ValueError) as exc:
-            fallback_detail = f"Manifest-only SBOM could not be generated: {type(exc).__name__}"
+            fallback_detail = (
+                f"Manifest-only SBOM could not be generated: {type(exc).__name__}"
+            )
 
     vulnerability_ids: list[str] = []
     parse_error: str | None = None
@@ -214,7 +219,9 @@ def run_dependency_audit(
         elif parse_error:
             detail = parse_error
         elif has_tool_error:
-            detail = "pip-audit output indicates a dependency collection or resolution error"
+            detail = (
+                "pip-audit output indicates a dependency collection or resolution error"
+            )
         else:
             detail = "pip-audit did not return an exit code"
     elif vulnerability_ids:
@@ -225,7 +232,9 @@ def run_dependency_audit(
         detail = "pip-audit completed without known vulnerabilities"
     else:
         audit_status = "AUDIT_ERROR"
-        detail = f"pip-audit returned {exit_code} without a usable vulnerability finding"
+        detail = (
+            f"pip-audit returned {exit_code} without a usable vulnerability finding"
+        )
 
     if not sbom_generated:
         sbom_status = "MISSING"

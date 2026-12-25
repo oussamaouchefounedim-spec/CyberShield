@@ -29,7 +29,9 @@ def authorize_lightgbm_text_model(
         root = approved_root.resolve(strict=True)
         resolved.relative_to(root)
     except (OSError, ValueError) as exc:
-        raise ModelLoadRejected("model path is missing or outside the approved output root") from exc
+        raise ModelLoadRejected(
+            "model path is missing or outside the approved output root"
+        ) from exc
     if not resolved.is_file():
         raise ModelLoadRejected("model path is not a regular file")
 
@@ -40,4 +42,6 @@ def authorize_lightgbm_text_model(
     actual = hashlib.sha256(resolved.read_bytes()).hexdigest()
     if actual.casefold() != expected_sha256.casefold():
         raise ModelLoadRejected("model digest does not match the trusted reference")
-    raise ModelLoadRejected("serialized LightGBM text-model loading is disabled until the CVE is fixed")
+    raise ModelLoadRejected(
+        "serialized LightGBM text-model loading is disabled until the CVE is fixed"
+    )

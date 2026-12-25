@@ -22,10 +22,14 @@ def percentile95(values: list[float]) -> float:
 
 
 def run(entries: int, payload_bytes: int, repeats: int) -> dict[str, object]:
-    payload = bytes(range(256)) * (payload_bytes // 256) + bytes(range(payload_bytes % 256))
+    payload = bytes(range(256)) * (payload_bytes // 256) + bytes(
+        range(payload_bytes % 256)
+    )
     with tempfile.TemporaryDirectory(prefix="cybershield-archive-benchmark-") as temp:
         archive_path = Path(temp) / "synthetic.zip"
-        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED) as archive:
+        with zipfile.ZipFile(
+            archive_path, "w", compression=zipfile.ZIP_STORED
+        ) as archive:
             for index in range(entries):
                 archive.writestr(f"sample-{index:05d}.bin", payload)
         archive_bytes = archive_path.stat().st_size
@@ -51,7 +55,9 @@ def run(entries: int, payload_bytes: int, repeats: int) -> dict[str, object]:
             results.append(result)
 
     if not all(result.complete and result.entries == entries for result in results):
-        raise RuntimeError("Archive benchmark was incomplete; refusing to publish metrics")
+        raise RuntimeError(
+            "Archive benchmark was incomplete; refusing to publish metrics"
+        )
     return {
         "platform": platform.platform(),
         "python": sys.version.split()[0],

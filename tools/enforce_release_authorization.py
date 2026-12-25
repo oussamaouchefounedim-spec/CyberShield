@@ -20,7 +20,10 @@ def release_failure_reason(path: Path) -> str | None:
     validation = report.get("report_validation")
     if not isinstance(validation, dict) or validation.get("status") != "PASS":
         return "risk evidence is incomplete or inconsistent"
-    if report.get("release_gate") != "PASS" or report.get("release_authorization") != "GO":
+    if (
+        report.get("release_gate") != "PASS"
+        or report.get("release_authorization") != "GO"
+    ):
         if report.get("vulnerability_status") == "OPEN":
             return "NO-GO: LightGBM vulnerability remains OPEN; publication is blocked"
         return "NO-GO: release gate is not PASS"
