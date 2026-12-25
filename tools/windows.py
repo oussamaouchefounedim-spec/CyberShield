@@ -40,6 +40,7 @@ def test() -> None:
     )
     run("site_integrity.py")
     run("-m", "unittest", "-v")
+    run("-m", "pytest", "-q")
 
 
 def compile_windows() -> None:
