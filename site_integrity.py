@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import re
 import sys
 from html.parser import HTMLParser
@@ -139,6 +140,8 @@ def main() -> int:
     for page in pages:
         rel = page.relative_to(DOCS).as_posix()
         text = page.read_text(encoding="utf-8")
+        if "CVE-" in text:
+            fail(f"{rel}: a vulnerability identifier is exposed in public website content")
         audit = PageAudit(); audit.feed(text)
         if audit.errors: fail(f"{rel}: " + "; ".join(audit.errors))
         if audit.title_count != 1 or audit.h1_count != 1: fail(f"{rel}: expected one title and one h1")
@@ -198,10 +201,10 @@ def main() -> int:
     for loc in build_site.LOCALES:
         faq = (DOCS / ("" if loc == "fr" else loc + "/") / "faq.html").read_text(encoding="utf-8")
         if faq.count('class="faq-item"') != 25: fail(f"FAQ question count is not 25 for {loc}")
-        if loc == "fr": markers = ("Qu’est-ce que CyberShield ?", "Que signifie PARTIAL ?", "CVE-2026-92786")
-        elif loc == "en": markers = ("What is CyberShield?", "What does PARTIAL mean?", "CVE-2026-92786")
-        elif loc == "es": markers = ("¿Qué es CyberShield?", "¿Qué significa PARTIAL?", "CVE-2026-92786")
-        else: markers = ("ما CyberShield؟", "ماذا تعني PARTIAL؟", "CVE-2026-92786")
+        if loc == "fr": markers = ("Qu’est-ce que CyberShield ?", "Que signifie PARTIAL ?", "NO-GO")
+        elif loc == "en": markers = ("What is CyberShield?", "What does PARTIAL mean?", "NO-GO")
+        elif loc == "es": markers = ("¿Qué es CyberShield?", "¿Qué significa PARTIAL?", "NO-GO")
+        else: markers = ("ما CyberShield؟", "ماذا تعني PARTIAL؟", "NO-GO")
         if any(x not in faq for x in markers): fail(f"FAQ localization missing/garbled for {loc}")
         architecture = (DOCS / ("" if loc == "fr" else loc + "/") / "architecture.html").read_text(encoding="utf-8")
         if "MiniLM" not in architecture or "LightGBM" not in architecture or "COMPLETE" not in architecture or "PARTIAL" not in architecture: fail(f"architecture content missing for {loc}")
@@ -217,7 +220,24 @@ def main() -> int:
         if "macOS" in main_content or "Android" in main_content: fail(f"unsupported platforms appear in the {loc} home page content")
         if "Windows 10/11" not in main_content or "Ubuntu" not in main_content: fail(f"supported platform scope missing from the {loc} home page")
         security = (DOCS / prefix / "security.html").read_text(encoding="utf-8")
-        if "CVE-2026-92786" not in security or "NO-GO" not in security: fail(f"open dependency risk or release gate missing from {loc} security page")
+        if "LightGBM" not in security or "NO-GO" not in security or "CVE-" in security: fail(f"open dependency risk, privacy boundary or release gate missing from {loc} security page")
+        gallery = (DOCS / prefix / "gallery.html").read_text(encoding="utf-8")
+        if gallery.count('class="gallery-open"') != 2 or 'id="gallery-lightbox"' not in gallery: fail(f"real screenshot gallery or lightbox missing for {loc}")
+        if gallery.count('data-gallery-index=') != 2 or 'data-lightbox-prev' not in gallery or 'data-lightbox-next' not in gallery: fail(f"gallery keyboard/button navigation missing for {loc}")
+        if "No Ubuntu screenshot" in gallery and loc != "en": fail(f"gallery has untranslated Ubuntu capture note in {loc}")
+        for slug, marker in (("guide", "PARTIAL"), ("install", "prepare_models.py"), ("update", "git pull --ff-only"), ("latest", "b38179c93872d0231a73de40809e06cb050efc66"), ("changelog", "b38179c93872d0231a73de40809e06cb050efc66"), ("troubleshooting", "--test-local-models")):
+            page_text = (DOCS / prefix / f"{slug}.html").read_text(encoding="utf-8")
+            if marker not in page_text: fail(f"{loc}/{slug}.html: required documentation marker missing")
+    inventory_path = DOCS / "assets" / "screenshots" / "inventory.json"
+    inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+    if inventory.get("schema_version") != 1 or len(inventory.get("captures", [])) != 2: fail("screenshot inventory schema or count mismatch")
+    for capture in inventory["captures"]:
+        image = DOCS / capture["file"]
+        if capture.get("media_type") != "image/jpeg" or capture.get("resolution_px") != [1182, 812] or capture.get("languages_for_caption") != list(build_site.LOCALES): fail(f"invalid screenshot inventory metadata for {capture.get('id')}")
+        if not image.is_file() or image.stat().st_size > 500_000: fail(f"missing or unexpectedly large screenshot: {capture['file']}")
+        image_data = image.read_bytes()
+        if not image_data.startswith(b"\xff\xd8") or not image_data.endswith(b"\xff\xd9") or any(marker in image_data for marker in (b"Exif\x00\x00", b"\xff\xe1", b"\xff\xed")): fail(f"invalid or metadata-bearing screenshot: {capture['file']}")
+        if set(capture.get("captions", {})) != set(build_site.LOCALES): fail(f"missing translated screenshot captions: {capture['file']}")
     keys = {"signed_verified", "unsigned_documented", "signature_not_verified", "not_established"}
     for item in build_site.DOWNLOADS:
         required = {"name","filename","tag","size","sha256","date","commit","path","architecture","format","signature"}
