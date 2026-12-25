@@ -169,8 +169,16 @@ def main() -> int:
         if page.name != "404.html":
             if 'id="language"' not in text or 'id="theme"' not in text: fail(f"{rel}: language/theme control missing")
             page_slug = "index" if page.name == "index.html" else page.stem
-            required_nav = {build_site.href(lang, slug) for slug in build_site.PAGES}
+            required_nav = {
+                build_site.href(lang, slug)
+                for slug in build_site.PAGES
+                if slug not in {"macos", "android"}
+            }
             if not required_nav.issubset(set(audit.links)) or any(audit.links.count(url) < 2 for url in required_nav): fail(f"{rel}: a required desktop/mobile navigation link is missing")
+            unsupported_menu = {
+                build_site.href(lang, slug) for slug in ("macos", "android")
+            }
+            if unsupported_menu.intersection(audit.links): fail(f"{rel}: unsupported platforms appear in navigation links")
             for target_lang in build_site.LOCALES:
                 value = build_site.locale_href(lang, target_lang, page_slug)
                 if f'value="{value}"' not in text: fail(f"{rel}: language selector path missing for {target_lang}")
