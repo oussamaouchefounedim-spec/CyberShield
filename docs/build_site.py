@@ -213,6 +213,8 @@ def footer(lang: str):
         "ar": ("مشروع فردي مفتوح المصدر · لا ندّعي شهادة أمنية.", "استكشف", "الشيفرة المصدرية", "التوافق", "© CyberShield · GPL-3.0-only"),
     }[lang]
     year = datetime.now(UTC).year
+    platform_joiner = {"fr": " et ", "en": " and ", "es": " y ", "ar": " و "}[lang]
+    platform_names = platform_joiner.join(PRODUCT_METADATA["supported_platforms"])
     nav_links = "".join(f'<a href="{href(lang, s)}">{esc(text)}</a>' for s, text in (
         ("product", NAV[lang][1]),
         ("architecture", {"fr": "Fonctionnement", "en": "How it works", "es": "Funcionamiento", "ar": "آلية العمل"}[lang]),
@@ -227,21 +229,29 @@ def footer(lang: str):
         ("faq", t["faq"]),
     ))
     social = social_links_html(lang, include_repository=False, compact=True)
-    return f'''<footer class="site-footer"><div class="wrap"><div class="footer-grid"><section class="footer-brand"><a class="brand" href="{href(lang, 'index')}"><img src="{asset(lang, 'icon.svg')}" width="36" height="36" alt=""><span>CyberShield</span></a><p>{esc(labels[0])}</p><span class="footer-platforms">{esc(labels[3])}: {esc(" ? ".join(PRODUCT_METADATA["supported_platforms"]))}</span></section><nav aria-label="{esc(labels[1])}"><h2>{esc(labels[1])}</h2>{nav_links}</nav><section><h2>{esc(t['footer'])}</h2><a href="{REPO}">{esc(t['repo'])}</a><a href="{REPO}/issues">{esc(t['issues'])}</a><a href="{REPO}/blob/main/SECURITY.md">{esc(t['security'])}</a><a href="{REPO}/blob/main/LICENSE">{esc(t['license'])}</a></section><section class="footer-social"><h2>{esc(SOCIAL_SITE_COPY[lang]['footer_title'])}</h2>{social}</section></div><div class="footer-note">{esc(labels[4])} <time data-current-year datetime="{year}">{year}</time> · <a href="{href(lang, 'security')}">{esc(t['security'])}</a> · <a href="{href(lang, 'faq')}">{esc(t['faq'])}</a></div></div></footer>'''
+    return f'''<footer class="site-footer"><div class="wrap"><div class="footer-grid"><section class="footer-brand"><a class="brand" href="{href(lang, 'index')}"><img src="{asset(lang, 'icon.svg')}" width="36" height="36" alt=""><span>CyberShield</span></a><p>{esc(labels[0])}</p><span class="footer-platforms">{esc(labels[3])}: <bdi dir="ltr">{esc(platform_names)}</bdi></span></section><nav aria-label="{esc(labels[1])}"><h2>{esc(labels[1])}</h2>{nav_links}</nav><section><h2>{esc(t['footer'])}</h2><a href="{REPO}">{esc(t['repo'])}</a><a href="{REPO}/issues">{esc(t['issues'])}</a><a href="{REPO}/blob/main/SECURITY.md">{esc(t['security'])}</a><a href="{REPO}/blob/main/LICENSE">{esc(t['license'])}</a></section><section class="footer-social"><h2>{esc(SOCIAL_SITE_COPY[lang]['footer_title'])}</h2>{social}</section></div><div class="footer-note">{esc(labels[4])} <time data-current-year datetime="{year}">{year}</time> · <a href="{href(lang, 'security')}">{esc(t['security'])}</a> · <a href="{href(lang, 'faq')}">{esc(t['faq'])}</a></div></div></footer>'''
 
 
 def social_links_html(lang: str, *, include_repository: bool, compact: bool):
     cards = []
+    icons = {
+        "github": '<svg viewBox="0 0 24 24" focusable="false"><path d="M12 1.2a10.8 10.8 0 0 0-3.4 21c.5.1.7-.2.7-.5v-2c-3 .7-3.7-1.2-3.7-1.2-.5-1.2-1.2-1.5-1.2-1.5-1-.7.1-.7.1-.7 1 .1 1.7 1.1 1.7 1.1 1 .1.7 1.9 2.8 1.3.1-.8.4-1.3.8-1.6-2.5-.3-5.2-1.2-5.2-5.5 0-1.2.4-2.2 1.1-3-.1-.3-.5-1.4.1-3 0 0 .9-.3 3.1 1.1a10.8 10.8 0 0 1 5.7 0c2.2-1.4 3.1-1.1 3.1-1.1.6 1.6.2 2.7.1 3 .7.8 1.1 1.8 1.1 3 0 4.3-2.7 5.2-5.2 5.5.4.3.8 1 .8 2v3c0 .3.2.6.7.5A10.8 10.8 0 0 0 12 1.2Z"/></svg>',
+        "linkedin": "in",
+        "instagram": '<svg viewBox="0 0 24 24" focusable="false"><rect class="icon-outline" x="3" y="3" width="18" height="18" rx="5"/><circle class="icon-outline" cx="12" cy="12" r="4.2"/><circle cx="17.7" cy="6.5" r="1.1"/></svg>',
+        "tiktok": '<svg viewBox="0 0 24 24" focusable="false"><path d="M14 2h3c.2 2 1.2 3.7 3.5 4.6v3.2a9 9 0 0 1-3.5-1.4v6.8a6.7 6.7 0 1 1-6.7-6.7c.5 0 1 .1 1.4.2v3.5a3.3 3.3 0 1 0 2.3 3.2V2Z"/></svg>',
+    }
     for social in SOCIAL_LINKS["items"]:
         name = esc(social["name"])
         handle = esc(social["handle"])
         description = esc(social["description"][lang])
         card_class = "social-card social-card--compact" if compact else "social-card"
+        icon = icons[social["id"]]
+        mark_class = "social-mark social-mark--linkedin" if social["id"] == "linkedin" else "social-mark"
         cards.append(
             f'<a class="{card_class} social-card--{social["id"]}" '
             f'href="{esc(social["url"])}" rel="noopener noreferrer" '
-            f'aria-label="{name}: {handle}"><span class="social-mark" aria-hidden="true">'
-            f'{esc(social["icon"])}</span><span class="social-copy"><strong>{name}</strong>'
+            f'aria-label="{name}: {handle}"><span class="{mark_class}" aria-hidden="true">'
+            f'{icon}</span><span class="social-copy"><strong>{name}</strong>'
             f'<span class="social-handle">{handle}</span>'
             f'<span class="social-description">{description}</span></span>'
             '<span class="social-arrow" aria-hidden="true">↗</span></a>'
@@ -375,11 +385,11 @@ def home_visual_html(lang: str):
     return (
         '<div class="hero-visual hero-captures">'
         f'<figure class="hero-capture hero-capture-main"><img src="{dashboard_path}" '
-        f'width="1182" height="812" fetchpriority="high" alt="{esc(dashboard_alt)}">'
+        f'width="1182" height="812" fetchpriority="high" decoding="async" alt="{esc(dashboard_alt)}">'
         f'<figcaption><strong>{esc(dashboard_title)}</strong><span>{esc(dashboard_description)}</span>'
         f'<small>{esc(windows)} · {esc(version)} · {esc(captured)} · {esc(image_note)}</small></figcaption></figure>'
         f'<figure class="hero-capture hero-capture-secondary"><img src="{scan_path}" '
-        f'width="1182" height="812" alt="{esc(scan_alt)}">'
+        f'width="1182" height="812" loading="lazy" decoding="async" alt="{esc(scan_alt)}">'
         f'<figcaption><strong>{esc(scan_title)}</strong><span>{esc(scan_description)}</span>'
         f'</figcaption></figure><p class="hero-capture-note">{esc(note)}</p></div>'
     )
@@ -491,17 +501,18 @@ def render(lang: str, page: str):
     title,desc=page_meta(lang,page)
     canonical=BASE+(locale_dir(lang) if page=="index" else locale_dir(lang)+page+".html")
     css,css_sri=rel_and_sri("style.css",lang)
+    theme_js,theme_js_sri=rel_and_sri("theme-bootstrap.js",lang)
     js,js_sri=rel_and_sri("language.js",lang)
     dir="rtl" if lang=="ar" else "ltr"
     alt="".join(f'<link rel="alternate" hreflang="{l}" href="{BASE}{locale_dir(l) if page=="index" else locale_dir(l)+page+".html"}">' for l in LOCALES)
     main=page_body(lang,page)
     content=f'''<!doctype html>
 <html lang="{lang}" dir="{dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{theme_js_sri}' '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark light"><meta name="description" content="{esc(desc)}"><meta name="robots" content="index,follow">
 <title>{esc(title)}</title><link rel="canonical" href="{canonical}">{alt}
 <meta property="og:type" content="website"><meta property="og:site_name" content="CyberShield"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{canonical}"><meta property="og:image" content="{BASE}hero.svg">
-<link rel="icon" href="{asset(lang,'icon.svg')}"><link rel="stylesheet" href="{css}" integrity="{css_sri}"><script defer src="{js}" integrity="{js_sri}"></script></head><body id="top">{header(lang,page)}{main}{footer(lang)}</body></html>'''
+<link rel="icon" href="{asset(lang,'icon.svg')}"><script src="{theme_js}" integrity="{theme_js_sri}"></script><link rel="stylesheet" href="{css}" integrity="{css_sri}"><script defer src="{js}" integrity="{js_sri}"></script></head><body id="top">{header(lang,page)}{main}{footer(lang)}</body></html>'''
     return content
 
 def main():
@@ -528,12 +539,13 @@ def main():
             name="index.html" if page=="index" else page+".html"
             (outdir/name).write_text(render(lang,page),encoding="utf-8",newline="\n")
     css, css_sri = rel_and_sri("style.css", "fr")
+    theme_js, theme_js_sri = rel_and_sri("theme-bootstrap.js", "fr")
     js, js_sri = rel_and_sri("language.js", "fr")
     notfound = f'''<!doctype html>
 <html lang="fr" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{theme_js_sri}' '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark light"><meta name="description" content="Cette adresse CyberShield n’existe pas. Revenez à l’accueil du site."><meta name="robots" content="noindex,follow">
-<title>Page introuvable — CyberShield</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="{css}" integrity="{css_sri}"><script defer src="{js}" integrity="{js_sri}"></script></head><body id="top">{header('fr','index')}<main id="main"><section class="page-hero"><div class="wrap"><p class="eyebrow">Erreur 404</p><h1>Page introuvable</h1><p class="lead">Cette adresse ne correspond à aucune page du site.</p><a class="button primary" href="./">Retour à l’accueil</a></div></section></main>{footer('fr')}</body></html>'''
+<title>Page introuvable — CyberShield</title><link rel="icon" href="./icon.svg"><script src="{theme_js}" integrity="{theme_js_sri}"></script><link rel="stylesheet" href="{css}" integrity="{css_sri}"><script defer src="{js}" integrity="{js_sri}"></script></head><body id="top">{header('fr','index')}<main id="main"><section class="page-hero"><div class="wrap"><p class="eyebrow">Erreur 404</p><h1>Page introuvable</h1><p class="lead">Cette adresse ne correspond à aucune page du site.</p><a class="button primary" href="./">Retour à l’accueil</a></div></section></main>{footer('fr')}</body></html>'''
     (ROOT/"404.html").write_text(notfound,encoding="utf-8",newline="\n")
     urls=[BASE]+[BASE+p+".html" for p in PAGES if p!="index"]
     for lang in LOCALES[1:]:

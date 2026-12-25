@@ -148,9 +148,10 @@ def main() -> int:
         fail("candidate version appears in the historical download catalog")
     expected_page_count = len(build_site.PAGES) * len(build_site.LOCALES) + 1
     if len(pages) != expected_page_count or len(set(pages)) != expected_page_count or any(not p.is_file() for p in pages): fail(f"expected {expected_page_count} generated HTML files ({len(build_site.PAGES)} per locale plus 404)")
-    css, js = DOCS / "style.css", DOCS / "language.js"
-    if not css.is_file() or not js.is_file(): fail("shared CSS or JavaScript missing")
-    css_hash, js_hash = sri(css), sri(js)
+    css, theme_js, js = DOCS / "style.css", DOCS / "theme-bootstrap.js", DOCS / "language.js"
+    if not css.is_file() or not theme_js.is_file() or not js.is_file(): fail("shared CSS or JavaScript missing")
+    css_hash = sri(css)
+    js_hashes = {"theme-bootstrap.js": sri(theme_js), "language.js": sri(js)}
     audits: dict[Path, PageAudit] = {}
     titles: set[str] = set()
     for page in pages:
@@ -182,6 +183,10 @@ def main() -> int:
                 fail(f"{rel}: verified CyberShield repository link is missing")
         csp = " ".join(audit.meta.get("content-security-policy", []))
         if not all(x in csp for x in ("default-src 'none'", "script-src-attr 'none'", "connect-src 'none'")): fail(f"{rel}: required CSP directives missing")
+        bootstrap_pos = text.find("theme-bootstrap.js")
+        stylesheet_pos = text.find('rel="stylesheet"')
+        if bootstrap_pos < 0 or stylesheet_pos < 0 or bootstrap_pos > stylesheet_pos:
+            fail(f"{rel}: theme preference must be applied before the shared stylesheet")
         expected_canonical = build_site.BASE + (("" if lang == "fr" else lang + "/") if page.name == "index.html" else ("" if lang == "fr" else lang + "/") + page.name)
         if page.name == "404.html":
             if audit.canonicals or audit.hreflangs or any(k.startswith("og:") for k in audit.meta): fail("404 must not reuse canonical, hreflang, or Open Graph metadata")
@@ -198,7 +203,7 @@ def main() -> int:
         for kind, url, integrity in audit.assets:
             target, _ = resolve_local(page, url)
             if target is None or not target.is_file(): fail(f"{rel}: missing local {kind} asset {url}")
-            expected = js_hash if kind == "script" else css_hash if kind == "style" else ""
+            expected = js_hashes.get(target.name, "") if kind == "script" else css_hash if kind == "style" else ""
             if expected and integrity != expected: fail(f"{rel}: incorrect SRI for {url}")
             if kind == "script" and expected not in csp: fail(f"{rel}: CSP does not authorize JS SRI")
         audits[page.resolve()] = audit
@@ -210,9 +215,13 @@ def main() -> int:
                 if anchor and target.resolve() in audits and anchor not in audits[target.resolve()].ids: fail(f"{page.relative_to(DOCS)}: missing anchor {url}")
     css_text = css.read_text(encoding="utf-8")
     if "html[dir=" not in css_text or "direction: ltr" not in css_text or "prefers-reduced-motion: reduce" not in css_text: fail("RTL/code-direction/reduced-motion CSS hooks missing")
+    design_tokens = ("--color-bg-primary", "--color-accent", "--font-heading", "--font-body", "--font-mono", "--space-24", "--container-width", "--section-space", "--transition-normal", "html.light")
+    if any(token not in css_text for token in design_tokens): fail("shared visual design tokens or independent light palette missing")
+    if not all(f"max-width: {width}px" in css_text for width in (360, 620, 980, 1180)): fail("responsive breakpoint coverage is incomplete")
     print("PASS: page count, files, local links/anchors, duplicate IDs, alternatives, canonical and language metadata")
     print("PASS: complete desktop/mobile navigation and locale-preserving language selector")
     print("PASS: CSS/JS presence, SRI hashes and required CSP directives")
+    print("PASS: shared type, spacing, color and motion tokens; theme bootstrap precedes CSS")
     print("PASS: all images have alt text; static heading and keyboard-focus hooks are present")
     # Detect common copied/replacement text corruption without treating legitimate question marks as errors.
     source_and_pages = [DOCS / "build_site.py", *pages]
