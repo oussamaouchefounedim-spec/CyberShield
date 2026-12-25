@@ -36,8 +36,8 @@ SOCIAL_LINKS = {
             "id": "linkedin",
             "name": "LinkedIn",
             "icon": "in",
-            "handle": "oussama-ouchefoune-703275280",
-            "url": "https://www.linkedin.com/in/oussama-ouchefoune-703275280/",
+            "handle": "oussama-ouchefounedim-703275280",
+            "url": "https://www.linkedin.com/in/oussama-ouchefounedim-703275280/",
             "description": {
                 "fr": "Parcours professionnel et évolutions du projet.",
                 "en": "Professional updates and project progress.",
@@ -199,7 +199,7 @@ def validate_social_catalog() -> None:
 
     expected_urls = {
         "github": "https://github.com/oussamaouchefounedim-spec",
-        "linkedin": "https://www.linkedin.com/in/oussama-ouchefoune-703275280/",
+        "linkedin": "https://www.linkedin.com/in/oussama-ouchefounedim-703275280/",
         "instagram": "https://www.instagram.com/ossamaouchefoun/",
         "tiktok": "https://www.tiktok.com/@ouch_ouss",
     }

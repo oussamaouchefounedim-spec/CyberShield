@@ -2,7 +2,7 @@
 
 # CyberShield 4.0
 
-**Prepublication candidate · Windows 10/11 and Ubuntu · supplementary local analysis**
+**Development temporarily paused · Windows 10/11 and Ubuntu · supplementary local analysis**
 
 [![Tests](https://github.com/oussamaouchefounedim-spec/CyberShield/actions/workflows/tests.yml/badge.svg)](https://github.com/oussamaouchefounedim-spec/CyberShield/actions/workflows/tests.yml) [![GPL-3.0-only license](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE) [![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-supported-167c68.svg)](docs/windows.html) [![Ubuntu](https://img.shields.io/badge/Linux-Ubuntu-supported-167c68.svg)](docs/linux.html)
 
@@ -17,7 +17,7 @@ CyberShield is an open-source desktop tool for local analysis and review of resu
 | macOS | Not supported |
 | Android | Not supported |
 
-The 4.0 source is a prepublication candidate. No official 4.0 package is published. Publication remains **NO-GO** while LightGBM risk **CVE-2026-92786** remains open in the training environment. Audits and reports preserve that result.
+Development is temporarily paused. The source remains publicly available, but no stable version is offered for download. Distribution remains **NO-GO** while the LightGBM risk **CVE-2026-92786** is open. Publishing source code and the website does not clear this block or authorize binaries.
 
 ## Implemented capabilities
 
@@ -71,7 +71,7 @@ CI covers Windows and Ubuntu with Python 3.12 and 3.13. SBOM, pip-audit, LightGB
 
 - [GitHub developer profile](https://github.com/oussamaouchefounedim-spec)
 - [CyberShield repository — source and star](https://github.com/oussamaouchefounedim-spec/CyberShield)
-- [LinkedIn](https://www.linkedin.com/in/oussama-ouchefoune-703275280/)
+- [LinkedIn](https://www.linkedin.com/in/oussama-ouchefounedim-703275280/)
 - [Instagram](https://www.instagram.com/ossamaouchefoun/)
 - [TikTok](https://www.tiktok.com/@ouch_ouss)
 

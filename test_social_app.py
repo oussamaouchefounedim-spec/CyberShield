@@ -20,7 +20,7 @@ def test_profile_open_is_mocked_and_persisted(tmp_path):
         assert App.open_social_target(owner, "linkedin", "profile") is True
     assert open_url.call_count == 1
     assert open_url.call_args.args[0].toString() == (
-        "https://www.linkedin.com/in/oussama-ouchefoune-703275280/"
+        "https://www.linkedin.com/in/oussama-ouchefounedim-703275280/"
     )
     assert SocialPromotionStore(tmp_path).state["opened"]["linkedin"] is True
 

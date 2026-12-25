@@ -119,7 +119,7 @@ class AboutDialog(QDialog):
         intro.addWidget(title)
         intro.addWidget(
             QLabel(
-                f"Version {PRODUCT_METADATA['candidate_version']} · candidate en prépublication"
+                f"Version {PRODUCT_METADATA['candidate_version']} · développement en pause · aucune distribution stable"
             )
         )
         heading.addLayout(intro, 1)

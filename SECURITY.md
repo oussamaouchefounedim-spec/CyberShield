@@ -1,19 +1,34 @@
-# Sécurité de CyberShield
+# CyberShield security policy
 
-## État connu
+## Current release decision
 
-CyberShield 4.0 reste une candidate en prépublication. Aucun package officiel 4.0 n’est publié. Les plateformes supportées sont Windows 10/11 et Ubuntu; macOS et Android sont non supportés.
+**CVE-2026-92786 - LightGBM remains open. Publication authorization is NO-GO.** Keep the vulnerability visible in dependency audit results, SBOMs and release reports until an official remediation is available and validated. A passing technical CI run does not override the release gate.
 
-CVE-2026-92786 associée à LightGBM dans l’environnement d’entraînement reste ouverte. Les workflows conservent pip-audit, les SBOM CycloneDX, les rapports et les contrôles d’isolation. L’autorisation de publication reste **NO-GO** tant que le risque n’est pas résolu et requalifié. Ne présentez pas l’échec d’un audit comme un succès.
+CyberShield has no claimed antivirus or EDR certification and is not a guaranteed replacement for Microsoft Defender or commercial protection. Keep system protections enabled.
 
-CyberShield fournit une analyse complémentaire. Il ne certifie pas l’absence de menace, ne remplace pas l’antivirus système et n’assure pas une protection exhaustive.
+## Reporting a vulnerability
 
-## Signalement responsable
+Use the [private GitHub vulnerability reporting form](https://github.com/oussamaouchefounedim-spec/CyberShield/security/advisories/new). Include the component, version, operating system and observed behavior. Remove keys, email addresses, personal paths and confidential documents. Do not attach malware or personal data.
 
-Signalez une vulnérabilité via le [formulaire privé GitHub Security Advisories](https://github.com/oussamaouchefounedim-spec/CyberShield/security/advisories/new). Indiquez la version/commit, plateforme, impact et étapes de reproduction. Retirez secrets, chemins personnels, messages et données privées. N’envoyez aucun fichier malveillant.
+The project is temporarily paused, so response time is not guaranteed. Avoid public issue reports for details that could expose an exploitable weakness.
 
-Pour les problèmes non sensibles, utilisez les issues publiques. Ne publiez pas de détail exploitable avant coordination.
+## Distribution and historical releases
 
-## Vérifications et distributions
+No stable CyberShield 4.0 package or installer is currently offered. Older GitHub releases and assets are retained as historical records, but they are not recommended for current use. No browser is qualified for a stable extension distribution.
 
-Les empreintes SHA-256 identifient des octets; elles ne prouvent pas l’identité de l’éditeur ni l’innocuité. Les packages antérieurs sont historiques et ne sont pas des distributions 4.0 qualifiées. Le site GitHub Pages et tout futur package doivent attendre l’autorisation explicite du workflow indépendant de publication.
+A SHA-256 digest checks bytes against a reference; it does not prove publisher identity or software safety. A signature must be verified separately. Do not treat an old checksum as qualification for a current build.
+
+## Site maintenance
+
+After reviewing website source or styles, build and validate the generated site:
+
+```powershell
+python -B docs/build_site.py
+python -B site_integrity.py
+```
+
+The integrity checker verifies generated pages, local links and anchors, locale metadata, content security policy, static assets, pause messaging, the absence of old asset links and the visible LightGBM NO-GO state. It does not check remote URL availability, recalculate archived artifacts, or verify digital signatures.
+
+GitHub Pages is configured separately. Publishing the source repository and pause-status documentation may proceed under explicit project authorization even while binary distribution remains NO-GO. A site deployment is not product release authorization.
+
+The site does not use analytics. Its HTML includes a restrictive content security policy. The protection against framing is implemented in JavaScript; an HTTP `frame-ancestors 'none'` header requires hosting that permits custom headers.

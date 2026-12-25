@@ -2,7 +2,7 @@
 
 # CyberShield 4.0
 
-**Candidate de prépublication · Windows 10/11 et Ubuntu · analyse locale complémentaire**
+**Développement temporairement en pause · Windows 10/11 et Ubuntu · analyse locale complémentaire**
 
 [![Tests](https://github.com/oussamaouchefounedim-spec/CyberShield/actions/workflows/tests.yml/badge.svg)](https://github.com/oussamaouchefounedim-spec/CyberShield/actions/workflows/tests.yml) [![Licence GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE) [![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-supported-167c68.svg)](docs/windows.html) [![Ubuntu](https://img.shields.io/badge/Linux-Ubuntu-supported-167c68.svg)](docs/linux.html)
 
@@ -17,7 +17,7 @@ CyberShield est un outil desktop open source d’analyse locale et de consultati
 | macOS | Non supporté |
 | Android | Non supporté |
 
-Le code 4.0 est une candidate en prépublication. Aucun package officiel 4.0 n’est publié. La publication reste **NO-GO** tant que le risque LightGBM **CVE-2026-92786** demeure ouvert dans l’environnement de formation. Les audits et rapports conservent ce résultat.
+Le développement est temporairement en pause. Le code source reste accessible publiquement, mais aucune version stable n’est proposée au téléchargement. La distribution reste **NO-GO** tant que le risque LightGBM **CVE-2026-92786** reste ouvert. Publier le code source et le site ne lève pas ce blocage et n’autorise aucun binaire.
 
 ## Fonctionnalités présentes
 
@@ -71,7 +71,7 @@ La CI teste Windows et Ubuntu avec Python 3.12 et 3.13. Les audits SBOM, pip-aud
 
 - [GitHub — profil développeur](https://github.com/oussamaouchefounedim-spec)
 - [Dépôt CyberShield — code et étoile](https://github.com/oussamaouchefounedim-spec/CyberShield)
-- [LinkedIn](https://www.linkedin.com/in/oussama-ouchefoune-703275280/)
+- [LinkedIn](https://www.linkedin.com/in/oussama-ouchefounedim-703275280/)
 - [Instagram](https://www.instagram.com/ossamaouchefoun/)
 - [TikTok](https://www.tiktok.com/@ouch_ouss)
 

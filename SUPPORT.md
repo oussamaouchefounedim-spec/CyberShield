@@ -1,6 +1,6 @@
 # Support CyberShield
 
-Le support officiel CyberShield 4.0 couvre Windows 10/11 et Ubuntu. macOS et Android ne sont pas supportés. L’extension Chromium vise Chrome et Microsoft Edge; son connecteur natif est Windows uniquement.
+Le périmètre ciblé du code CyberShield 4.0 est Windows 10/11 et Ubuntu. macOS et Android ne sont pas supportés. Le développement est en pause et aucune version stable n’est proposée. Aucun navigateur n’est qualifié pour une distribution stable de l’extension; le code Chromium reste une candidate non qualifiée.
 
 ## Avant de demander de l’aide
 
@@ -10,4 +10,4 @@ Pour les problèmes publics, ouvrez une issue GitHub. Ne joignez jamais de fichi
 
 ## Limites de support
 
-La candidate n’a pas d’installateur 4.0 publié et ne remplace pas l’antivirus système. Les résultats d’analyse peuvent être incomplets. Les archives de versions antérieures et le prototype Android sont historiques et ne constituent pas du support courant.
+Aucun installateur stable 4.0 n’est publié et CyberShield ne remplace pas l’antivirus système. Les résultats d’analyse peuvent être incomplets. Les archives de versions antérieures et le prototype Android sont historiques et ne constituent pas du support courant.

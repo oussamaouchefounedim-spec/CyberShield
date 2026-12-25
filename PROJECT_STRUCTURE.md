@@ -1,6 +1,8 @@
 # Structure du dépôt CyberShield
 
-## Composants actifs de la candidate
+Le code source reste public pendant la pause du développement. Aucune version stable de CyberShield 4.0 n’est autorisée; cette arborescence décrit le code, pas un paquet qualifié.
+
+## Composants du client source
 
 - `app.py`, `engine.py`, `security_core.py`, `protection.py`, `scan_io.py`: application desktop, scan, contrôles et stockage.
 - `assets/branding/`: source maîtresse SVG, ressources générées et variantes de logo.
@@ -11,6 +13,14 @@
 - `tests/` et `test_*.py`: tests de non-régression et de sécurité; les scripts Playwright `*_test.cjs` couvrent des parcours navigateur.
 - `.github/workflows/`: tests, audit SBOM/dépendances et autorisation de publication indépendante.
 - `tools/`: génération et vérification de ressources, packaging et audits.
+
+## Organisation Git
+
+- `main` : état public cohérent du code source et de la documentation.
+- `feature/*`, `fix/*`, `security/*` : travaux isolés, intégrés après contrôles.
+- `release/*` : qualification et préparation de versions; aucune branche candidate ne vaut autorisation de distribution.
+- `archive/*` : travaux historiques conservés après inventaire et sauvegarde.
+- `prep/cybershield-public-pause` : trace du travail de mise en pause; la branche candidate 4.0 reste distincte.
 
 ## Générations conservées
 
@@ -24,6 +34,6 @@ Ne déplacez pas ces dossiers sans suivre tous leurs imports, chemins, workflows
 
 ## Statut plateforme et sécurité
 
-Le client actif 4.0 cible Windows 10/11 et Ubuntu. macOS et Android sont non supportés. Le prototype Android archivé est conservé hors du dépôt public dans une archive privée contrôlée.
+Le client source 4.0 cible Windows 10/11 et Ubuntu; aucun package stable n’est publié. macOS et Android sont non supportés. Le prototype Android archivé est conservé hors du dépôt public dans une archive privée contrôlée.
 
 CVE-2026-92786 de l’environnement LightGBM d’entraînement reste visible dans les audits. Le workflow d’autorisation de publication doit rester NO-GO tant que cette vulnérabilité est ouverte.

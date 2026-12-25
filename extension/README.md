@@ -1,6 +1,6 @@
 # Extension CyberShield 2.3.0
 
-Candidate Chromium Manifest V3 pour Chrome et Microsoft Edge. Elle n’est pas publiée dans les boutiques et ne revendique pas une qualification universelle. Le connecteur desktop Native Messaging est disponible sur Windows uniquement; Ubuntu peut utiliser le mode autonome.
+Candidate Chromium Manifest V3 pour Chrome et Microsoft Edge. Le développement est en pause; aucun navigateur n’est qualifié pour une distribution stable et l’extension n’est pas publiée dans les boutiques. Le connecteur desktop Native Messaging est disponible sur Windows uniquement; Ubuntu peut utiliser le mode autonome.
 
 ## Capacités réelles
 
@@ -48,4 +48,4 @@ La commande vérifie l’allowlist des fichiers puis écrit un fichier adjacent 
 
 ## Liens officiels
 
-GitHub [profil développeur](https://github.com/oussamaouchefounedim-spec) · [dépôt CyberShield](https://github.com/oussamaouchefounedim-spec/CyberShield) · [LinkedIn](https://www.linkedin.com/in/oussama-ouchefoune-703275280/) · [Instagram](https://www.instagram.com/ossamaouchefoun/) · [TikTok](https://www.tiktok.com/@ouch_ouss)
+GitHub [profil développeur](https://github.com/oussamaouchefounedim-spec) · [dépôt CyberShield](https://github.com/oussamaouchefounedim-spec/CyberShield) · [LinkedIn](https://www.linkedin.com/in/oussama-ouchefounedim-703275280/) · [Instagram](https://www.instagram.com/ossamaouchefoun/) · [TikTok](https://www.tiktok.com/@ouch_ouss)

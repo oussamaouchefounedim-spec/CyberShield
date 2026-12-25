@@ -1,11 +1,11 @@
 # Contribuer à CyberShield
 
-CyberShield 4.0 est une candidate en prépublication. Le périmètre actuel est Windows 10/11 et Ubuntu; macOS et Android sont hors support.
+Le développement de CyberShield est temporairement en pause. Le code source reste public; aucune distribution stable n’est autorisée. Le périmètre ciblé est Windows 10/11 et Ubuntu; macOS et Android sont hors support.
 
 ## Avant de contribuer
 
 - Lisez [SECURITY.md](SECURITY.md), [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) et les limites dans [docs/](docs/).
-- Utilisez une branche de travail. Ne poussez pas directement sur `main`; les changements de candidate se font sur `release/cybershield-4.0-prepublication`.
+- Utilisez une branche `feature/*`, `fix/*` ou `security/*`; ne poussez pas directement sur `main`. Les travaux de qualification vont sur `release/*` et les références historiques restent isolées dans `archive/*`.
 - Ne joignez pas de fichiers suspects, données personnelles, journaux de production, preuves privées, secrets ou modèles non autorisés.
 - N’ajoutez pas de revendication « safe », de détection exhaustive, de compatibilité non testée ou de certification.
 
@@ -28,3 +28,6 @@ Toute modification des workflows doit préserver Windows et Ubuntu, Ruff, mypy, 
 ## Pull requests
 
 Décrivez le comportement avant/après, le risque, les plateformes et les commandes exécutées. Signalez chaque test bloqué ou non exécuté. Ne demandez pas de publication automatique; le contrôle de publication indépendant reste bloquant tant que les risques ouverts persistent.
+
+
+La publication du code source ou du site n’autorise pas la distribution d’un binaire. CVE-2026-92786 et le NO-GO doivent rester visibles tant que le risque n’est pas officiellement résolu et requalifié.
