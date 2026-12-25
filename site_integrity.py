@@ -220,6 +220,9 @@ def main() -> int:
         audits[page.resolve()] = audit
     for page, audit in audits.items():
         for url in audit.links:
+            path = unquote(urlsplit(url).path).lower()
+            if "/releases/download/" in path or re.search(r"\.(?:msi|exe|deb|appimage|zip|crx|xpi|apk|dmg|pkg|rpm|7z|tar\.gz)$", path):
+                fail(f"{page.relative_to(DOCS)}: direct download link remains on the public site: {url}")
             target, anchor = resolve_local(page, url)
             if target is not None:
                 if not target.is_file(): fail(f"{page.relative_to(DOCS)}: broken local link {url}")
@@ -265,11 +268,28 @@ def main() -> int:
                 fail(f"platform compatibility statement missing for {platform} on {loc} home page")
         if build_site.PAUSE_HOME[loc]["title"] not in main_content:
             fail(f"pause status missing from {loc} home page")
+        expected_status = f'<span class="badge candidate">{build_site.PAUSE_HOME[loc]["pill"]}</span>'
+        if expected_status not in main_content or build_site.PAUSE_HOME[loc]["lead"] not in main_content:
+            fail(f"{loc} home page does not clearly state the pause and download status in its hero")
+        obsolete_hero_statuses = (
+            "Candidat \u00b7 qualification en cours",
+            "Candidate \u00b7 qualification in progress",
+            "Candidata \u00b7 cualificaci\u00f3n en curso",
+            "\u0645\u0631\u0634\u062d \u00b7 \u0627\u0644\u062a\u0623\u0647\u064a\u0644 \u0645\u0633\u062a\u0645\u0631",
+        )
+        if any(status in main_content for status in obsolete_hero_statuses):
+            fail(f"obsolete candidate qualification status remains on {loc} home page")
+        faq_lead = build_site.DATA[loc]["faq"][4]
+        faq_page = (DOCS / prefix / "faq.html").read_text(encoding="utf-8")
+        if faq_lead not in faq_page or "in development" in faq_lead.lower() or "en d\u00e9veloppement" in faq_lead.lower() or "en desarrollo" in faq_lead.lower():
+            fail(f"{loc} FAQ lead conflicts with the project pause status")
         security = (DOCS / prefix / "security.html").read_text(encoding="utf-8")
         if "LightGBM" not in security or "NO-GO" not in security or "CVE-2026-92786" not in security or "ouvert" not in security.lower() and "open" not in security.lower() and "abierta" not in security.lower() and "مفتوحة" not in security: fail(f"open LightGBM CVE risk or release gate missing from {loc} security page")
         downloads = (DOCS / prefix / "downloads.html").read_text(encoding="utf-8")
         if "download-empty" not in downloads or build_site.PAUSE_DOWNLOADS[loc] not in downloads:
             fail(f"{loc}/downloads.html does not state that no stable distribution is available")
+        if build_site.REPO not in downloads or re.search(r'class="(?:download-card|release-card|download-item)"', downloads):
+            fail(f"{loc}/downloads.html must keep the source link and have an empty download catalog")
         gallery = (DOCS / prefix / "gallery.html").read_text(encoding="utf-8")
         if gallery.count('class="gallery-open"') != 2 or 'id="gallery-lightbox"' not in gallery: fail(f"real screenshot gallery or lightbox missing for {loc}")
         if gallery.count('data-gallery-index=') != 2 or 'data-lightbox-prev' not in gallery or 'data-lightbox-next' not in gallery: fail(f"gallery keyboard/button navigation missing for {loc}")
