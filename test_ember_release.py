@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import offline
 from engine import inspect
-from release_assets import ALLOWED, assets, verify_bundle
+from release_assets import ALLOWED, BRANDING, assets, verify_bundle
 
 
 class TestEmberRelease(unittest.TestCase):
@@ -17,6 +17,12 @@ class TestEmberRelease(unittest.TestCase):
             {"language.onnx", "temporal.onnx"},
         )
         self.assertNotIn("pe_metrics.json", names)
+        branded = {
+            Path(path).name
+            for path, destination in assets(".")
+            if destination == "assets/branding"
+        }
+        self.assertEqual(branded, {Path(name).name for name in BRANDING})
         self.assertEqual(
             set(ALLOWED), set(json.loads(Path("models/checksums.json").read_bytes()))
         )

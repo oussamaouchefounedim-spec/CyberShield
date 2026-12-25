@@ -39,6 +39,42 @@ def test_initial_state_is_created_and_valid(tmp_path):
     assert json.loads(store.path.read_text(encoding="utf-8")) == default_state()
 
 
+def test_v1_state_migrates_without_losing_social_history(tmp_path):
+    path = tmp_path / "core" / "social_promotions.json"
+    path.parent.mkdir(parents=True)
+    previous = {
+        "version": 1,
+        "opened": {social_id: social_id == "github" for social_id in SOCIAL_IDS},
+        "last_promotion": "2026-12-20T12:00:00+00:00",
+        "last_session": "previous-session",
+        "promotion_count": 2,
+        "completed": False,
+    }
+    path.write_text(json.dumps(previous), encoding="utf-8")
+
+    store = SocialPromotionStore(tmp_path)
+
+    assert store.available
+    assert store.state["opened"]["github"] is True
+    assert store.state["promotion_count"] == 2
+    assert store.state["promotions_enabled"] is True
+    assert json.loads(path.read_text(encoding="utf-8"))["version"] == 2
+
+
+def test_social_promotions_can_be_disabled_and_persisted(tmp_path):
+    store = SocialPromotionStore(tmp_path)
+    store.set_promotions_enabled(False)
+
+    assert store.eligible_ids == ()
+    assert scheduler(store).choose(**eligible_inputs()) is None
+    assert SocialPromotionStore(tmp_path).state["promotions_enabled"] is False
+
+
+def test_social_promotion_preference_rejects_non_boolean_values(tmp_path):
+    with pytest.raises(ValueError):
+        SocialPromotionStore(tmp_path).set_promotions_enabled(1)
+
+
 def test_existing_settings_are_left_untouched(tmp_path):
     core = tmp_path / "core"
     core.mkdir()
