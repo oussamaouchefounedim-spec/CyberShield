@@ -32,14 +32,17 @@ def validate_and_annotate(
     for component in components:
         name, version = component.get("name"), component.get("version")
         reference = component.get("bom-ref")
-        if not all(isinstance(item, str) and item for item in (name, version, reference)):
+        if not all(
+            isinstance(item, str) and item for item in (name, version, reference)
+        ):
             raise ValueError("Composant sans nom, version ou bom-ref")
         if reference in references:
             raise ValueError("bom-ref dupliqué")
         references.add(reference)
         normalized = re.sub(r"[-_.]+", "-", name).casefold()
         component.setdefault(
-            "purl", f"pkg:pypi/{quote(normalized, safe='-._~')}@{quote(version, safe='-._~')}"
+            "purl",
+            f"pkg:pypi/{quote(normalized, safe='-._~')}@{quote(version, safe='-._~')}",
         )
 
     dependency_refs = set()
@@ -70,7 +73,9 @@ def validate_and_annotate(
             existing[name]["value"] = value
         else:
             properties.append({"name": name, "value": value})
-    path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     return len(components)
 
 
@@ -89,7 +94,9 @@ def main() -> int:
         audit_status=args.audit_status,
         inventory_mode=args.inventory_mode,
     )
-    print(f"CycloneDX {args.file}: {count} composants · environnement {args.environment}")
+    print(
+        f"CycloneDX {args.file}: {count} composants · environnement {args.environment}"
+    )
     return 0
 
 

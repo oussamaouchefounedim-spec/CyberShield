@@ -402,7 +402,7 @@ pre { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; ba
 .social-mark { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line); border-radius: 11px; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .social-mark svg { display: block; width: 19px; height: 19px; fill: currentColor; }
 .social-mark svg .icon-outline { fill: none; stroke: currentColor; stroke-width: 1.8; }
-.social-mark--linkedin { font: 800 17px/1 var(--font-body); letter-spacing: -.08em; }
+.social-mark--linkedin { color: #06746a; font: 800 17px/1 var(--font-body); letter-spacing: -.08em; }
 .social-copy { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
 .social-copy strong { font-size: 13px; }
 .social-handle { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
@@ -535,3 +535,7 @@ html[dir="rtl"] .social-handle { direction: ltr; text-align: start; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
+/* A persistent project-status notice keeps the pause visible on every locale. */
+.pause-banner{position:relative;z-index:4;padding:0.8rem 0;background:var(--color-bg-secondary);border-bottom:1px solid var(--color-border);color:var(--color-text-primary);text-align:center}
+.pause-banner strong{display:block;max-width:var(--container-width);margin-inline:auto;font-size:.92rem;line-height:1.55}
+@media(max-width:620px){.pause-banner{padding:.7rem 0}.pause-banner strong{font-size:.82rem}}

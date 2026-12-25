@@ -16,7 +16,7 @@ from security_core import private
 from social_links import SOCIAL_LINKS, SOCIAL_PROMOTION_POLICY
 
 SOCIAL_IDS = tuple(item["id"] for item in SOCIAL_LINKS["items"])
-STATE_VERSION = 1
+STATE_VERSION = 2
 MAX_STATE_BYTES = 16 * 1024
 
 
@@ -37,6 +37,7 @@ def default_state() -> dict[str, Any]:
         "last_session": None,
         "promotion_count": 0,
         "completed": False,
+        "promotions_enabled": True,
     }
 
 
@@ -48,11 +49,14 @@ def validate_state(data: Any) -> dict[str, Any]:
         "last_session",
         "promotion_count",
         "completed",
+        "promotions_enabled",
     }
     if type(data) is not dict or set(data) != expected:
         raise ValueError("Unexpected social-state keys")
     if type(data["version"]) is not int or data["version"] != STATE_VERSION:
         raise ValueError("Unsupported social-state version")
+    if type(data["promotions_enabled"]) is not bool:
+        raise ValueError("Social promotion preference must be a boolean")
     opened = data["opened"]
     if type(opened) is not dict or set(opened) != set(SOCIAL_IDS):
         raise ValueError("Unexpected social profile set")
@@ -101,9 +105,26 @@ class SocialPromotionStore:
                 data = self.path.read_bytes()
                 if len(data) > MAX_STATE_BYTES:
                     raise ValueError("Social preferences file is too large")
-                self._state = validate_state(
-                    json.loads(data.decode("utf-8"), object_pairs_hook=_unique_pairs)
+                loaded = json.loads(
+                    data.decode("utf-8"), object_pairs_hook=_unique_pairs
                 )
+                if type(loaded) is dict and loaded.get("version") == 1:
+                    legacy_expected = {
+                        "version",
+                        "opened",
+                        "last_promotion",
+                        "last_session",
+                        "promotion_count",
+                        "completed",
+                    }
+                    if set(loaded) != legacy_expected:
+                        raise ValueError("Unexpected legacy social-state keys")
+                    loaded["version"] = STATE_VERSION
+                    loaded["promotions_enabled"] = True
+                    self._state = validate_state(loaded)
+                    self._write(self._state)
+                else:
+                    self._state = validate_state(loaded)
             else:
                 self._write(default_state())
         except (OSError, ImportError, UnicodeError, json.JSONDecodeError, ValueError, RecursionError):
@@ -118,7 +139,11 @@ class SocialPromotionStore:
     @property
     def eligible_ids(self) -> tuple[str, ...]:
         with self.lock:
-            if not self.available or self._state["completed"]:
+            if (
+                not self.available
+                or self._state["completed"]
+                or not self._state["promotions_enabled"]
+            ):
                 return ()
             return tuple(
                 social_id
@@ -176,6 +201,16 @@ class SocialPromotionStore:
             self._write(state)
             return True
 
+    def set_promotions_enabled(self, enabled: bool) -> None:
+        if type(enabled) is not bool:
+            raise ValueError("Social promotion preference must be a boolean")
+        with self.lock:
+            if not self.available:
+                raise PermissionError(self.error or "Social preferences are unavailable")
+            state = deepcopy(self._state)
+            state["promotions_enabled"] = enabled
+            self._write(state)
+
 
 class SocialPromotionScheduler:
     """Choose no more than one low-probability invitation per app session."""
@@ -215,7 +250,7 @@ class SocialPromotionScheduler:
             return None
 
         state = self.store.state
-        if state["completed"]:
+        if state["completed"] or not state["promotions_enabled"]:
             self.checked_this_session = True
             return None
         last_text = state["last_promotion"]

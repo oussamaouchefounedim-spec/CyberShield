@@ -63,14 +63,24 @@ def _read_audit_result(
     except FileNotFoundError:
         return "NOT_RUN", None, [], "Audit result file is missing"
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        return "AUDIT_ERROR", None, [], f"Audit result file is unreadable: {type(exc).__name__}"
+        return (
+            "AUDIT_ERROR",
+            None,
+            [],
+            f"Audit result file is unreadable: {type(exc).__name__}",
+        )
     if (
         not isinstance(result, dict)
         or result.get("schema_version") != 1
         or result.get("environment") != environment
         or result.get("commit") != commit
     ):
-        return "AUDIT_ERROR", None, [], "Audit result structure or provenance is invalid"
+        return (
+            "AUDIT_ERROR",
+            None,
+            [],
+            "Audit result structure or provenance is invalid",
+        )
     audit = result.get("audit")
     if not isinstance(audit, dict):
         return "AUDIT_ERROR", None, [], "Audit result has no audit object"
@@ -78,13 +88,20 @@ def _read_audit_result(
     if status not in {"PASS", "VULNERABILITIES_FOUND", "AUDIT_ERROR"}:
         return "AUDIT_ERROR", None, [], "Audit result has an unknown status"
     exit_code = audit.get("exit_code")
-    if exit_code is not None and (not isinstance(exit_code, int) or isinstance(exit_code, bool)):
+    if exit_code is not None and (
+        not isinstance(exit_code, int) or isinstance(exit_code, bool)
+    ):
         return "AUDIT_ERROR", None, [], "Audit result has an invalid exit code"
     vulnerability_ids = audit.get("vulnerability_ids", [])
     if not isinstance(vulnerability_ids, list) or any(
         not isinstance(item, str) or not item for item in vulnerability_ids
     ):
-        return "AUDIT_ERROR", exit_code, [], "Audit result has invalid vulnerability identifiers"
+        return (
+            "AUDIT_ERROR",
+            exit_code,
+            [],
+            "Audit result has invalid vulnerability identifiers",
+        )
     detail = audit.get("detail")
     if not isinstance(detail, str):
         detail = "Audit completed without a detail message"
@@ -97,60 +114,133 @@ def _read_sbom(
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        return "SBOM_ERROR", [], f"SBOM file is missing or invalid JSON: {type(exc).__name__}", None
+        return (
+            "SBOM_ERROR",
+            [],
+            f"SBOM file is missing or invalid JSON: {type(exc).__name__}",
+            None,
+        )
     if not isinstance(document, dict):
         return "SBOM_ERROR", [], "SBOM root is not an object", None
-    if document.get("bomFormat") != "CycloneDX" or document.get("specVersion") not in SUPPORTED_SPEC_VERSIONS:
-        return "SBOM_ERROR", [], "SBOM format or specification version is unsupported", None
+    if (
+        document.get("bomFormat") != "CycloneDX"
+        or document.get("specVersion") not in SUPPORTED_SPEC_VERSIONS
+    ):
+        return (
+            "SBOM_ERROR",
+            [],
+            "SBOM format or specification version is unsupported",
+            None,
+        )
 
     vulnerabilities = document.get("vulnerabilities", [])
     if not isinstance(vulnerabilities, list):
         return "SBOM_ERROR", [], "SBOM vulnerabilities field is malformed", None
-    if any(not isinstance(item, dict) or not isinstance(item.get("id"), str) for item in vulnerabilities):
+    if any(
+        not isinstance(item, dict) or not isinstance(item.get("id"), str)
+        for item in vulnerabilities
+    ):
         return "SBOM_ERROR", [], "SBOM contains a malformed vulnerability entry", None
     vulnerability_ids = sorted({item["id"] for item in vulnerabilities})
 
     components = document.get("components")
     if not isinstance(components, list) or not components:
-        return "SBOM_INCOMPLETE", vulnerability_ids, "SBOM has no complete component inventory", None
+        return (
+            "SBOM_INCOMPLETE",
+            vulnerability_ids,
+            "SBOM has no complete component inventory",
+            None,
+        )
     properties = _properties(document)
     if (
         properties.get("org.cybershield:environment") != environment
         or properties.get("org.cybershield:source-commit") != commit
     ):
-        return "SBOM_INCOMPLETE", vulnerability_ids, "SBOM environment or commit provenance is missing", None
+        return (
+            "SBOM_INCOMPLETE",
+            vulnerability_ids,
+            "SBOM environment or commit provenance is missing",
+            None,
+        )
     if properties.get("org.cybershield:inventory-mode") != "resolved-transitive":
-        return "SBOM_INCOMPLETE", vulnerability_ids, "SBOM does not contain a resolved transitive graph", None
+        return (
+            "SBOM_INCOMPLETE",
+            vulnerability_ids,
+            "SBOM does not contain a resolved transitive graph",
+            None,
+        )
 
     references: set[str] = set()
     for component in components:
         if not isinstance(component, dict):
-            return "SBOM_ERROR", vulnerability_ids, "SBOM contains a non-object component", None
-        values = (component.get("name"), component.get("version"), component.get("bom-ref"))
+            return (
+                "SBOM_ERROR",
+                vulnerability_ids,
+                "SBOM contains a non-object component",
+                None,
+            )
+        values = (
+            component.get("name"),
+            component.get("version"),
+            component.get("bom-ref"),
+        )
         if not all(isinstance(value, str) and value for value in values):
-            return "SBOM_ERROR", vulnerability_ids, "SBOM component is missing required fields", None
+            return (
+                "SBOM_ERROR",
+                vulnerability_ids,
+                "SBOM component is missing required fields",
+                None,
+            )
         if component["bom-ref"] in references:
-            return "SBOM_ERROR", vulnerability_ids, "SBOM has duplicate component references", None
+            return (
+                "SBOM_ERROR",
+                vulnerability_ids,
+                "SBOM has duplicate component references",
+                None,
+            )
         references.add(component["bom-ref"])
 
     dependencies = document.get("dependencies", [])
     if not isinstance(dependencies, list):
-        return "SBOM_ERROR", vulnerability_ids, "SBOM dependency graph is malformed", None
+        return (
+            "SBOM_ERROR",
+            vulnerability_ids,
+            "SBOM dependency graph is malformed",
+            None,
+        )
     for dependency in dependencies:
         if not isinstance(dependency, dict):
-            return "SBOM_ERROR", vulnerability_ids, "SBOM has a malformed dependency entry", None
+            return (
+                "SBOM_ERROR",
+                vulnerability_ids,
+                "SBOM has a malformed dependency entry",
+                None,
+            )
         reference = dependency.get("ref")
         targets = dependency.get("dependsOn", [])
         if (
             not isinstance(reference, str)
             or reference not in references
             or not isinstance(targets, list)
-            or any(not isinstance(target, str) or target not in references for target in targets)
+            or any(
+                not isinstance(target, str) or target not in references
+                for target in targets
+            )
         ):
-            return "SBOM_ERROR", vulnerability_ids, "SBOM dependency graph references a missing component", None
+            return (
+                "SBOM_ERROR",
+                vulnerability_ids,
+                "SBOM dependency graph references a missing component",
+                None,
+            )
 
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    return "COMPLETE", vulnerability_ids, "Resolved CycloneDX inventory and provenance verified", digest
+    return (
+        "COMPLETE",
+        vulnerability_ids,
+        "Resolved CycloneDX inventory and provenance verified",
+        digest,
+    )
 
 
 def _read_isolation_result(
@@ -188,11 +278,17 @@ def _read_isolation_result(
         or source_snapshot.get("git_directory_mounted") is not False
         or source_snapshot.get("untracked_qa_staged") is not False
     ):
-        return "FAIL", "One or more sandbox isolation checks failed or are missing", None
+        return (
+            "FAIL",
+            "One or more sandbox isolation checks failed or are missing",
+            None,
+        )
     worker = report.get("worker_probe")
     image = report.get("image")
     output = report.get("output_files")
-    probe_file = output.get("isolation-probe.json") if isinstance(output, dict) else None
+    probe_file = (
+        output.get("isolation-probe.json") if isinstance(output, dict) else None
+    )
     if (
         not isinstance(worker, dict)
         or worker.get("environment") != environment
@@ -205,13 +301,24 @@ def _read_isolation_result(
         or not isinstance(probe_file, dict)
         or not isinstance(probe_file.get("sha256"), str)
         or len(probe_file["sha256"]) != 64
-        or any(character not in "0123456789abcdef" for character in probe_file["sha256"].casefold())
+        or any(
+            character not in "0123456789abcdef"
+            for character in probe_file["sha256"].casefold()
+        )
         or not isinstance(probe_file.get("size_bytes"), int)
         or probe_file["size_bytes"] <= 0
     ):
-        return "FAIL", "Isolation report lacks a valid worker, image, or output proof", None
+        return (
+            "FAIL",
+            "Isolation report lacks a valid worker, image, or output proof",
+            None,
+        )
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    return "PASS", "Docker configuration and in-container isolation probes verified", digest
+    return (
+        "PASS",
+        "Docker configuration and in-container isolation probes verified",
+        digest,
+    )
 
 
 def build_status(
@@ -242,14 +349,20 @@ def build_status(
             "Training isolation does not apply to this environment.",
             None,
         )
-    vulnerability_ids = sorted(set(audit_vulnerability_ids) | set(sbom_vulnerability_ids))
+    vulnerability_ids = sorted(
+        set(audit_vulnerability_ids) | set(sbom_vulnerability_ids)
+    )
     if audit_status == "AUDIT_ERROR":
         reported_audit_status = "AUDIT_ERROR"
     elif vulnerability_ids:
         reported_audit_status = "VULNERABILITIES_FOUND"
     else:
         reported_audit_status = audit_status
-    if audit_step_outcome in {"failure", "cancelled", "timed_out"} and reported_audit_status in {
+    if audit_step_outcome in {
+        "failure",
+        "cancelled",
+        "timed_out",
+    } and reported_audit_status in {
         "PASS",
         "NOT_RUN",
     }:
@@ -317,17 +430,19 @@ def build_status(
     if not is_training:
         mitigation_detail = "Training mitigation does not apply to this environment."
     elif has_lightgbm_cve and isolation_status == "PASS":
-        mitigation_detail = (
-            "LightGBM remains vulnerable; sandbox isolation is evidenced but does not close the vulnerability or release gate."
-        )
+        mitigation_detail = "LightGBM remains vulnerable; sandbox isolation is evidenced but does not close the vulnerability or release gate."
     elif isolation_status != "PASS":
         mitigation_detail = "Training isolation proof is missing or failed."
     else:
-        mitigation_detail = "Isolation is evidenced; no LightGBM CVE was reported by this audit."
+        mitigation_detail = (
+            "Isolation is evidenced; no LightGBM CVE was reported by this audit."
+        )
 
     blockers: list[str] = []
     if reported_audit_status not in {"PASS", "VULNERABILITIES_FOUND"}:
-        blockers.append(f"dependency audit did not complete cleanly: {reported_audit_status}")
+        blockers.append(
+            f"dependency audit did not complete cleanly: {reported_audit_status}"
+        )
     if tool_execution_status != "COMPLETED":
         blockers.append(f"pip-audit tool execution status is {tool_execution_status}")
     if sbom_status != "COMPLETE":

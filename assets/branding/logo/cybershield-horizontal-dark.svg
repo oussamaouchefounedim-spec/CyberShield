@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 160" role="img" aria-labelledby="title"><title id="title">CyberShield</title><defs xmlns="http://www.w3.org/2000/svg">
+    <linearGradient id="tile" x1="64" y1="24" x2="448" y2="488" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#122b40" />
+      <stop offset="1" stop-color="#071321" />
+    </linearGradient>
+    <linearGradient id="shield" x1="148" y1="80" x2="372" y2="438" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#173f53" />
+      <stop offset="1" stop-color="#0c2235" />
+    </linearGradient>
+    <linearGradient id="cyan" x1="160" y1="132" x2="360" y2="382" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#66f0dc" />
+      <stop offset="1" stop-color="#29c7b5" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(8 8) scale(0.28125)"><g xmlns="http://www.w3.org/2000/svg" id="mark">
+    <rect id="icon-bg" x="18" y="18" width="476" height="476" rx="112" fill="url(#tile)" />
+    <path id="shield" d="M256 64 398 119v120c0 94-56 158-142 209-86-51-142-115-142-209V119L256 64Z" fill="url(#shield)" stroke="url(#cyan)" stroke-width="18" stroke-linejoin="round" />
+    <path id="core" d="M323 190c-17-20-40-31-67-31-56 0-99 43-99 97s43 97 99 97c27 0 50-10 68-30" fill="none" stroke="url(#cyan)" stroke-width="28" stroke-linecap="round" />
+    <circle id="scan-dot" cx="326" cy="256" r="17" fill="#f2f7fc" />
+  </g>
+</g><text fill="#f2f7fc" font-family="Manrope, Inter, Segoe UI, sans-serif" font-size="58" font-weight="700" letter-spacing="-2">CyberShield</text></svg>

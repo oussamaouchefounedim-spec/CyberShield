@@ -7,7 +7,46 @@ from pathlib import Path
 
 from release_assets import assets
 
-SOURCES = ["activity.py", "app.py", "assistant_ai.py", "browser_link.py", "design.py", "engine.py", "mail_scan.py", "native_bridge.py", "offline.py", "prepare_models.py", "protection.py", "release_assets.py", "security_core.py", "topics.py", "url_dialog.py", "webguard.py", "CyberShield.spec", "requirements.txt", "windows.lock", ".dockerignore", "linux/Dockerfile", "linux/verify.Dockerfile", "linux/package.sh", "linux/README.md", "tools/package_windows.py", "tools/windows.py", "tools/notice.rtf", "tools/notices/GPL-3.txt", "tools/notices/LGPL-3.txt", "tools/notices/ONNX-Notices.txt", "tools/notices/ONNXRuntime.txt"]
+SOURCES = [
+    "about_dialog.py",
+    "activity.py",
+    "app.py",
+    "archive_security.py",
+    "assistant_ai.py",
+    "browser_link.py",
+    "contracts.py",
+    "design.py",
+    "engine.py",
+    "mail_scan.py",
+    "native_bridge.py",
+    "offline.py",
+    "product_metadata.py",
+    "protection.py",
+    "release_assets.py",
+    "scan_io.py",
+    "security_core.py",
+    "social_dialog.py",
+    "social_links.py",
+    "social_promotions.py",
+    "topics.py",
+    "url_dialog.py",
+    "webguard.py",
+    "CyberShield.spec",
+    "requirements.txt",
+    "windows.lock",
+    ".dockerignore",
+    "linux/Dockerfile",
+    "linux/verify.Dockerfile",
+    "linux/package.sh",
+    "linux/README.md",
+    "tools/package_windows.py",
+    "tools/windows.py",
+    "tools/notice.rtf",
+    "tools/notices/GPL-3.txt",
+    "tools/notices/LGPL-3.txt",
+    "tools/notices/ONNX-Notices.txt",
+    "tools/notices/ONNXRuntime.txt",
+]
 
 
 def stage(target):

@@ -101,6 +101,13 @@ sub(
 )
 sub(
     p,
+    "Icon",
+    Id="CyberShieldIcon",
+    SourceFile="../../dist/CyberShield/_internal/assets/branding/icons/cybershield.ico",
+)
+sub(p, "Property", Id="ARPPRODUCTICON", Value="CyberShieldIcon")
+sub(
+    p,
     "MajorUpgrade",
     DowngradeErrorMessage="A newer version of CyberShield is installed.",
 )
@@ -152,6 +159,8 @@ sub(
     Name="CyberShield",
     Target="[INSTALLDIR]CyberShield.exe",
     WorkingDirectory="INSTALLDIR",
+    Icon="CyberShieldIcon",
+    IconIndex="0",
 )
 sub(
     sc,

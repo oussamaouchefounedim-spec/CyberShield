@@ -1,7 +1,11 @@
 set -eu
 mkdir -p pkg/DEBIAN pkg/opt pkg/usr/share/applications pkg/usr/share/pixmaps pkg/usr/bin /out
 cp -a dist/CyberShield pkg/opt/
-cp extension/shield128.png pkg/usr/share/pixmaps/cybershield.png
+for size in 16 24 32 48 64 128 256 512; do
+    install -D "assets/branding/icons/cybershield-${size}.png" \
+        "pkg/usr/share/icons/hicolor/${size}x${size}/apps/cybershield.png"
+done
+cp assets/branding/icons/cybershield-128.png pkg/usr/share/pixmaps/cybershield.png
 ln -s /opt/CyberShield/CyberShield pkg/usr/bin/cybershield
 cat >pkg/DEBIAN/control <<'EOF'
 Package: cybershield

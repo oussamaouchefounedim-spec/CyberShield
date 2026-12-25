@@ -20,7 +20,7 @@ def test_profile_open_is_mocked_and_persisted(tmp_path):
         assert App.open_social_target(owner, "linkedin", "profile") is True
     assert open_url.call_count == 1
     assert open_url.call_args.args[0].toString() == (
-        "https://www.linkedin.com/in/oussama-ouchefoune-703275280/"
+        "https://www.linkedin.com/in/oussama-ouchefounedim-703275280/"
     )
     assert SocialPromotionStore(tmp_path).state["opened"]["linkedin"] is True
 
@@ -40,6 +40,15 @@ def test_browser_failure_does_not_mark_profile_open(tmp_path):
     with patch("app.QDesktopServices.openUrl", return_value=False):
         assert App.open_social_target(owner, "instagram", "profile") is False
     assert SocialPromotionStore(tmp_path).state["opened"]["instagram"] is False
+
+
+def test_instagram_uses_the_official_url(tmp_path):
+    owner = SimpleNamespace(social_store=SocialPromotionStore(tmp_path))
+    with patch("app.QDesktopServices.openUrl", return_value=True) as open_url:
+        assert App.open_social_target(owner, "instagram", "profile") is True
+    assert open_url.call_args.args[0].toString() == (
+        "https://www.instagram.com/ossamaouchefoun/"
+    )
 
 
 def test_unconfigured_target_is_rejected_without_browser_call(tmp_path):

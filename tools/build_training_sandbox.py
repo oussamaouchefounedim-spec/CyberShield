@@ -33,7 +33,9 @@ def _direct_pins(path: Path) -> dict[str, str]:
             continue
         match = PIN_PATTERN.fullmatch(value)
         if match is None:
-            raise ValueError(f"training requirement is not an exact version pin: {path.name}")
+            raise ValueError(
+                f"training requirement is not an exact version pin: {path.name}"
+            )
         name, version = match.groups()
         pins[_normalized_name(name)] = version
     return pins
@@ -49,11 +51,15 @@ def _verify_lock(requirements: Path, lock: Path) -> None:
         package, separator, digest = value.partition(" ")
         match = PIN_PATTERN.fullmatch(package)
         if not separator or match is None or HASH_PATTERN.fullmatch(digest) is None:
-            raise ValueError(f"training lock contains an unpinned or unhashed entry: {lock.name}")
+            raise ValueError(
+                f"training lock contains an unpinned or unhashed entry: {lock.name}"
+            )
         name, version = match.groups()
         locked[_normalized_name(name)] = version
     if any(locked.get(name) != version for name, version in direct.items()):
-        raise ValueError(f"hash lock does not match direct training requirements: {requirements.name}")
+        raise ValueError(
+            f"hash lock does not match direct training requirements: {requirements.name}"
+        )
 
 
 def build_image(environment: str, image: str) -> int:
@@ -65,7 +71,9 @@ def build_image(environment: str, image: str) -> int:
     sandbox = root / "tools" / "training_sandbox"
     lock_path = sandbox / "locks" / lock_name
     _verify_lock(root / ENVIRONMENT_REQUIREMENTS[environment], lock_path)
-    with tempfile.TemporaryDirectory(prefix=f"cybershield-{environment}-image-") as temporary:
+    with tempfile.TemporaryDirectory(
+        prefix=f"cybershield-{environment}-image-"
+    ) as temporary:
         context = Path(temporary)
         shutil.copyfile(sandbox / "Dockerfile", context / "Dockerfile")
         shutil.copyfile(sandbox / "worker.py", context / "worker.py")
@@ -91,7 +99,9 @@ def build_image(environment: str, image: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--environment", required=True, choices=tuple(ENVIRONMENT_LOCKS))
+    parser.add_argument(
+        "--environment", required=True, choices=tuple(ENVIRONMENT_LOCKS)
+    )
     parser.add_argument("--image", required=True)
     args = parser.parse_args()
     return build_image(args.environment, args.image)

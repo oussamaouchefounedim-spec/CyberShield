@@ -1,4 +1,5 @@
 import math
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
@@ -69,6 +70,14 @@ def icon(name, color=BLUE, size=20):
     p.end()
     pix.setDevicePixelRatio(2)
     return QIcon(pix)
+
+
+def brand_icon(size: int = 48) -> QIcon:
+    """Load a rasterized size generated from the canonical brand SVG."""
+    path = Path(__file__).resolve().parent / "assets" / "branding" / "icons" / f"cybershield-{size}.png"
+    if not path.is_file():
+        path = path.with_name("cybershield-48.png")
+    return QIcon(str(path))
 
 
 def label(text, size=14, color="#eaf0ff", weight=500):

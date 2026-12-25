@@ -16,7 +16,25 @@ ALLOWED = {
 }
 
 
-EXTENSION = ["check.html", "check.js", "controls.js", "domain.json", "guard.js", "mail.js", "manifest.json", "NOTICE.txt", "popup.html", "popup.js", "setup.html", "shield128.png", "shield16.png", "shield32.png", "shield48.png", "style.css", "worker.js"]
+EXTENSION = ["LICENSE.txt", "check.html", "check.js", "controls.js", "domain.json", "guard.js", "mail.js", "manifest.json", "NOTICE.txt", "popup.html", "popup.js", "setup.html", "shield128.png", "shield16.png", "shield32.png", "shield48.png", "style.css", "worker.js"]
+BRANDING = [
+    "cybershield-icon.svg",
+    "icons/cybershield-16.png",
+    "icons/cybershield-24.png",
+    "icons/cybershield-32.png",
+    "icons/cybershield-48.png",
+    "icons/cybershield-64.png",
+    "icons/cybershield-128.png",
+    "icons/cybershield-256.png",
+    "icons/cybershield-512.png",
+    "icons/cybershield.ico",
+    "logo/cybershield-horizontal-dark.svg",
+    "logo/cybershield-horizontal-light.svg",
+    "logo/cybershield-vertical-dark.svg",
+    "logo/cybershield-vertical-light.svg",
+    "logo/cybershield-symbol-monochrome-light.svg",
+    "logo/cybershield-symbol-monochrome-dark.svg",
+]
 NOTICES = ("LICENSE-MiniLM.txt", "NOTICE.txt", "checksums.json")
 DOMAIN_SHA = "232d56d1bf5cb4d0a80e07cea58f48bcd718d1c0c62a258812f8fce2fa2e8722"
 
@@ -25,14 +43,21 @@ def assets(root):
     root = Path(root)
     if json.loads((root / "models/checksums.json").read_bytes()) != ALLOWED:
         raise ValueError("Manifest does not match the reviewed release")
-    for group, names in [("models", [*ALLOWED, *NOTICES]), ("extension", EXTENSION)]:
-        base = root / group
+    groups = [
+        ("models", "models", [*ALLOWED, *NOTICES]),
+        ("extension", "extension", EXTENSION),
+        ("assets/branding", "branding", BRANDING),
+    ]
+    for destination, group, names in groups:
+        base = root / destination
         for name in names:
             path = base / name
+            resolved_base = base.resolve()
+            resolved_path = path.resolve()
             if (
                 not path.is_file()
                 or path.is_symlink()
-                or path.resolve().parent != root.resolve() / group
+                or resolved_path != resolved_base / name
             ):
                 raise ValueError(f"Missing or redirected asset: {name}")
             expected = (
@@ -46,7 +71,9 @@ def assets(root):
                 with path.open("rb") as stream:
                     if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                         raise ValueError(f"Unverified asset: {name}")
-            yield str(path), group
+            relative_parent = Path(name).parent
+            target = Path(destination) / relative_parent
+            yield str(path), str(target)
 
 
 def verify_bundle(folder):
@@ -55,7 +82,7 @@ def verify_bundle(folder):
     expected = {Path(path) for path, _ in assets(internal)}
     actual = {
         p
-        for d in ("models", "extension")
+        for d in ("models", "extension", "assets/branding")
         for p in (internal / d).rglob("*")
         if p.is_file()
     }

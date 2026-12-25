@@ -157,8 +157,11 @@ def main() -> int:
     for page in pages:
         rel = page.relative_to(DOCS).as_posix()
         text = page.read_text(encoding="utf-8")
-        if "CVE-" in text:
-            fail(f"{rel}: a vulnerability identifier is exposed in public website content")
+        if "CVE-" in text and not rel.endswith("security.html"):
+            fail(f"{rel}: vulnerability identifiers should only appear on the security page")
+        lang_guess = "fr" if "/" not in rel else rel.split("/", 1)[0]
+        if build_site.PAUSE_BANNER[lang_guess] not in text:
+            fail(f"{rel}: project pause notice missing")
         audit = PageAudit(); audit.feed(text)
         if audit.errors: fail(f"{rel}: " + "; ".join(audit.errors))
         if audit.title_count != 1 or audit.h1_count != 1: fail(f"{rel}: expected one title and one h1")
@@ -169,8 +172,16 @@ def main() -> int:
         if page.name != "404.html":
             if 'id="language"' not in text or 'id="theme"' not in text: fail(f"{rel}: language/theme control missing")
             page_slug = "index" if page.name == "index.html" else page.stem
-            required_nav = {build_site.href(lang, slug) for slug in build_site.PAGES}
+            required_nav = {
+                build_site.href(lang, slug)
+                for slug in build_site.PAGES
+                if slug not in {"macos", "android"}
+            }
             if not required_nav.issubset(set(audit.links)) or any(audit.links.count(url) < 2 for url in required_nav): fail(f"{rel}: a required desktop/mobile navigation link is missing")
+            unsupported_menu = {
+                build_site.href(lang, slug) for slug in ("macos", "android")
+            }
+            if unsupported_menu.intersection(audit.links): fail(f"{rel}: unsupported platforms appear in navigation links")
             for target_lang in build_site.LOCALES:
                 value = build_site.locale_href(lang, target_lang, page_slug)
                 if f'value="{value}"' not in text: fail(f"{rel}: language selector path missing for {target_lang}")
@@ -249,21 +260,30 @@ def main() -> int:
         prefix = "" if loc == "fr" else loc + "/"
         home = (DOCS / prefix / "index.html").read_text(encoding="utf-8")
         main_content = home.split('<main id="main">', 1)[1].split('</main>', 1)[0]
-        if "macOS" in main_content or "Android" in main_content: fail(f"unsupported platforms appear in the {loc} home page content")
-        if any(platform not in main_content for platform in metadata["supported_platforms"]):
-            fail(f"supported platform scope missing from the {loc} home page")
-        candidate_label = f"CYBERSHIELD {metadata['candidate_version']}"
-        if candidate_label not in main_content:
-            fail(f"candidate version missing from the {loc} home page")
+        for platform in ("Windows 10/11", "Ubuntu", "macOS", "Android"):
+            if platform not in main_content:
+                fail(f"platform compatibility statement missing for {platform} on {loc} home page")
+        if build_site.PAUSE_HOME[loc]["title"] not in main_content:
+            fail(f"pause status missing from {loc} home page")
         security = (DOCS / prefix / "security.html").read_text(encoding="utf-8")
-        if "LightGBM" not in security or "NO-GO" not in security or "CVE-" in security: fail(f"open dependency risk, privacy boundary or release gate missing from {loc} security page")
+        if "LightGBM" not in security or "NO-GO" not in security or "CVE-2026-92786" not in security or "ouvert" not in security.lower() and "open" not in security.lower() and "abierta" not in security.lower() and "مفتوحة" not in security: fail(f"open LightGBM CVE risk or release gate missing from {loc} security page")
+        downloads = (DOCS / prefix / "downloads.html").read_text(encoding="utf-8")
+        if "download-empty" not in downloads or build_site.PAUSE_DOWNLOADS[loc] not in downloads:
+            fail(f"{loc}/downloads.html does not state that no stable distribution is available")
         gallery = (DOCS / prefix / "gallery.html").read_text(encoding="utf-8")
         if gallery.count('class="gallery-open"') != 2 or 'id="gallery-lightbox"' not in gallery: fail(f"real screenshot gallery or lightbox missing for {loc}")
         if gallery.count('data-gallery-index=') != 2 or 'data-lightbox-prev' not in gallery or 'data-lightbox-next' not in gallery: fail(f"gallery keyboard/button navigation missing for {loc}")
         if "No Ubuntu screenshot" in gallery and loc != "en": fail(f"gallery has untranslated Ubuntu capture note in {loc}")
-        for slug, marker in (("guide", "PARTIAL"), ("install", "prepare_models.py"), ("update", "git pull --ff-only"), ("latest", "b38179c93872d0231a73de40809e06cb050efc66"), ("changelog", "b38179c93872d0231a73de40809e06cb050efc66"), ("troubleshooting", "--test-local-models")):
+        for slug, marker in (("guide", build_site.PAUSE_DATA[loc]["guide"][3]), ("install", build_site.PAUSE_DOCS[loc]["install"][3]), ("update", build_site.PAUSE_DOCS[loc]["update"][3]), ("latest", build_site.PAUSE_DOCS[loc]["latest"][3]), ("changelog", "b38179c93872d0231a73de40809e06cb050efc66"), ("troubleshooting", "--test-local-models")):
             page_text = (DOCS / prefix / f"{slug}.html").read_text(encoding="utf-8")
             if marker not in page_text: fail(f"{loc}/{slug}.html: required documentation marker missing")
+        for slug in build_site.PAGES:
+            page_text = (DOCS / prefix / ("index.html" if slug == "index" else f"{slug}.html")).read_text(encoding="utf-8")
+            if "/releases/download/" in page_text:
+                fail(f"{loc}/{slug}.html still links directly to an old release asset")
+            old_artifacts = ("CyberShield-Setup-x64.msi", "CyberShield-Windows-x64.zip", "CyberShield-Linux-amd64.deb", "CyberShield-Extension.zip", "CyberShield-Extension-2.1.0.zip", "CyberShield-Extension-2.1.1.zip", "CyberShield-Extension-2.2.0.zip", "CyberShield-Extension-2.2.1.zip", "CyberShield3-Setup-x64.msi", "CyberShield3-amd64.deb", "CyberShield-3-test.apk", "SHA256SUMS.txt", "SHA256SUMS-linux.txt")
+            if any(name in page_text for name in old_artifacts):
+                fail(f"{loc}/{slug}.html still presents an old release artifact")
     inventory_path = DOCS / "assets" / "screenshots" / "inventory.json"
     inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
     if inventory.get("schema_version") != 1 or len(inventory.get("captures", [])) != 2: fail("screenshot inventory schema or count mismatch")
@@ -280,22 +300,10 @@ def main() -> int:
         image_data = image.read_bytes()
         if not image_data.startswith(b"\xff\xd8") or not image_data.endswith(b"\xff\xd9") or any(marker in image_data for marker in (b"Exif\x00\x00", b"\xff\xe1", b"\xff\xed")): fail(f"invalid or metadata-bearing screenshot: {capture['file']}")
         if set(capture.get("captions", {})) != set(build_site.LOCALES): fail(f"missing translated screenshot captions: {capture['file']}")
-    keys = {"signed_verified", "unsigned_documented", "signature_not_verified", "not_established"}
-    for item in build_site.DOWNLOADS:
-        required = {"name","filename","tag","size","sha256","date","commit","path","architecture","format","signature"}
-        if not required.issubset(item) or set(item) - required not in (set(), {"preview"}): fail("download metadata schema mismatch")
-        if "preview" in item and item["preview"] is not True: fail(f"invalid prerelease marker for {item['filename']}")
-        if item["signature"] not in keys: fail(f"invalid signature status for {item['filename']}")
-        if not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]): fail(f"invalid SHA-256 metadata for {item['filename']}")
-        if len(item["commit"]) != 40 or not item["path"].startswith(item["tag"] + "/"): fail(f"tag/commit/download path malformed for {item['filename']}")
-        url = f"{build_site.REPO}/releases/download/{item['path']}"
-        if urlsplit(url).scheme != "https" or urlsplit(url).netloc != "github.com": fail(f"download URL malformed for {item['filename']}")
-        for loc in build_site.LOCALES:
-            page = (DOCS / ("" if loc == "fr" else loc + "/") / "downloads.html").read_text(encoding="utf-8")
-            if any(value not in page for value in (item["filename"], item["tag"], item["sha256"], item["commit"][:12], url)): fail(f"download metadata missing in {loc} for {item['filename']}")
-            if build_site.LABELS[loc]["signature_status"][item["signature"]] not in page: fail(f"signature status not translated in {loc}")
-    print("PASS: download schema, URL syntax, tags, commits, sizes, architectures/formats, SHA-256 format, per-item signature labels and four-locale consistency")
-    print("NOT RUN: external URL reachability, remote asset existence, artifact download/hash recalculation and digital-signature verification (offline checker)")
+    if build_site.DOWNLOADS:
+        fail("public stable-download catalog must stay empty while publication authorization is NO-GO")
+    print("PASS: stable-download catalog is empty; all four download pages state the pause and contain no old asset links")
+    print("NOT RUN: external link reachability, remote asset access, artifact rehashing and digital-signature verification")
     sitemap = (DOCS / "sitemap.xml").read_text(encoding="utf-8")
     expected = {build_site.BASE}
     expected.update(build_site.BASE + loc + "/" for loc in build_site.LOCALES[1:])

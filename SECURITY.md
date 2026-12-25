@@ -1,17 +1,34 @@
-# Sécurité de CyberShield
+# CyberShield security policy
 
-## Signalement
+## Current release decision
 
-Utilisez le [signalement privé GitHub](https://github.com/oussamaouchefounedim-spec/CyberShield/security/advisories/new). Précisez le composant, la version, le système et le comportement observé. Retirez les clés, e-mails, chemins personnels et documents confidentiels. Ne joignez aucun programme malveillant.
+**CVE-2026-92786 - LightGBM remains open. Publication authorization is NO-GO.** Keep the vulnerability visible in dependency audit results, SBOMs and release reports until an official remediation is available and validated. A passing technical CI run does not override the release gate.
 
-## Téléchargements
+CyberShield has no claimed antivirus or EDR certification and is not a guaranteed replacement for Microsoft Defender or commercial protection. Keep system protections enabled.
 
-Le site vérifie localement les quatre fichiers proposés. Une empreinte identique indique que les octets correspondent à la référence publiée. Le site et les références partagent le même dépôt. Une empreinte seule ne prouve ni l’identité de l’éditeur ni l’innocuité du logiciel. Respectez les avertissements de Windows. Le MSI 0.4.0 est non signé.
+## Reporting a vulnerability
 
-## Maintenance du site
+Use the [private GitHub vulnerability reporting form](https://github.com/oussamaouchefounedim-spec/CyberShield/security/advisories/new). Include the component, version, operating system and observed behavior. Remove keys, email addresses, personal paths and confidential documents. Do not attach malware or personal data.
 
-Après examen des modifications des scripts ou styles, exécutez `python site_integrity.py --write`, inspectez les différences puis vérifiez avec `python site_integrity.py`. Pour une nouvelle version, vérifiez les empreintes des fichiers publiés, actualisez la liste des paquets et retirez les empreintes obsolètes dans le même changement. La CI vérifie les quatre langues. GitHub Pages publie directement le dossier docs de main.
+The project is temporarily paused, so response time is not guaranteed. Avoid public issue reports for details that could expose an exploitable weakness.
 
-Le site n’utilise aucun service d’analyse d’audience. Les fichiers choisis pour le calcul SHA-256 sont lus dans le navigateur. Les requêtes de page et de téléchargement passent par GitHub.
+## Distribution and historical releases
 
-La politique CSP est fournie dans le HTML. La protection contre l’intégration dans un cadre repose sur JavaScript. Pour imposer cette protection au niveau HTTP, configurez `Content-Security-Policy: frame-ancestors 'none'` sur un hébergement permettant des en-têtes personnalisés.
+No stable CyberShield 4.0 package or installer is currently offered. Older GitHub releases and assets are retained as historical records, but they are not recommended for current use. No browser is qualified for a stable extension distribution.
+
+A SHA-256 digest checks bytes against a reference; it does not prove publisher identity or software safety. A signature must be verified separately. Do not treat an old checksum as qualification for a current build.
+
+## Site maintenance
+
+After reviewing website source or styles, build and validate the generated site:
+
+```powershell
+python -B docs/build_site.py
+python -B site_integrity.py
+```
+
+The integrity checker verifies generated pages, local links and anchors, locale metadata, content security policy, static assets, pause messaging, the absence of old asset links and the visible LightGBM NO-GO state. It does not check remote URL availability, recalculate archived artifacts, or verify digital signatures.
+
+GitHub Pages is configured separately. Publishing the source repository and pause-status documentation may proceed under explicit project authorization even while binary distribution remains NO-GO. A site deployment is not product release authorization.
+
+The site does not use analytics. Its HTML includes a restrictive content security policy. The protection against framing is implemented in JavaScript; an HTTP `frame-ancestors 'none'` header requires hosting that permits custom headers.

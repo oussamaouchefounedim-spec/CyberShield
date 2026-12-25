@@ -36,8 +36,8 @@ SOCIAL_LINKS = {
             "id": "linkedin",
             "name": "LinkedIn",
             "icon": "in",
-            "handle": "oussama-ouchefoune-703275280",
-            "url": "https://www.linkedin.com/in/oussama-ouchefoune-703275280/",
+            "handle": "oussama-ouchefounedim-703275280",
+            "url": "https://www.linkedin.com/in/oussama-ouchefounedim-703275280/",
             "description": {
                 "fr": "Parcours professionnel et évolutions du projet.",
                 "en": "Professional updates and project progress.",
@@ -61,8 +61,8 @@ SOCIAL_LINKS = {
             "id": "instagram",
             "name": "Instagram",
             "icon": "◎",
-            "handle": "ossamafoun",
-            "url": "https://www.instagram.com/ossamafoun/",
+            "handle": "ossamaouchefoun",
+            "url": "https://www.instagram.com/ossamaouchefoun/",
             "description": {
                 "fr": "Coulisses du projet et actualités.",
                 "en": "Project snapshots and updates.",
@@ -197,11 +197,11 @@ def validate_social_catalog() -> None:
     if set(SOCIAL_SITE_COPY) != set(SOCIAL_DIALOG_COPY):
         raise ValueError("Social site copy must cover all website locales")
 
-    expected_hosts = {
-        "github": "github.com",
-        "linkedin": "www.linkedin.com",
-        "instagram": "www.instagram.com",
-        "tiktok": "www.tiktok.com",
+    expected_urls = {
+        "github": "https://github.com/oussamaouchefounedim-spec",
+        "linkedin": "https://www.linkedin.com/in/oussama-ouchefounedim-703275280/",
+        "instagram": "https://www.instagram.com/ossamaouchefoun/",
+        "tiktok": "https://www.tiktok.com/@ouch_ouss",
     }
     for item in items:
         if set(item["description"]) != set(SOCIAL_DIALOG_COPY):
@@ -213,7 +213,8 @@ def validate_social_catalog() -> None:
         parts = urlsplit(item["url"])
         if (
             parts.scheme != "https"
-            or parts.hostname != expected_hosts[item["id"]]
+            or item["url"] != expected_urls[item["id"]]
+            or parts.hostname != urlsplit(expected_urls[item["id"]]).hostname
             or parts.username
             or parts.password
             or parts.port
@@ -234,6 +235,11 @@ def validate_social_catalog() -> None:
         or repository.fragment
     ):
         raise ValueError("GitHub profile/repository URLs do not match the verified project")
+
+    if SOCIAL_LINKS["repository_url"] != (
+        "https://github.com/oussamaouchefounedim-spec/CyberShield"
+    ):
+        raise ValueError("GitHub repository URL does not match the verified project")
 
     if SOCIAL_PROMOTION_POLICY["maximum_promotions_per_session"] != 1:
         raise ValueError("Social promotions may be shown at most once per session")

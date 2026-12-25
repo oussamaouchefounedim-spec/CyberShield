@@ -26,8 +26,10 @@ from PySide6.QtGui import QDesktopServices, QFont, QPageSize, QPainter, QPdfWrit
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
+    QCheckBox,
     QFileDialog,
     QHeaderView,
+    QLabel,
     QLineEdit,
     QMessageBox,
     QProgressBar,
@@ -40,6 +42,7 @@ from PySide6.QtWidgets import (
 import activity
 import offline
 import protection
+from about_dialog import AboutDialog
 from assistant_ai import Assistant
 from contracts import ScanReport, ScanRequest, ScanState
 from design import (
@@ -52,10 +55,10 @@ from design import (
     QFrame,
     Qt,
     box,
+    brand_icon,
     button,
     card,
     glyph,
-    icon,
     label,
 )
 from engine import IncidentWriter, Store, regular
@@ -234,7 +237,7 @@ class App(QWidget):
                         (recovered_at, json.dumps(limits, ensure_ascii=False), scan_id),
                     )
         self.setWindowTitle("CyberShield • Centre de sécurité")
-        self.setWindowIcon(icon("shield", MINT, 48))
+        self.setWindowIcon(brand_icon(48))
         self.setStyleSheet(CSS)
         area = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1180, area.width() - 20), min(780, area.height() - 50))
@@ -290,7 +293,10 @@ class App(QWidget):
         outer.addWidget(rail)
         nav = box(rail, False, 14, 4)
         logo = box(None, True, 5, 8)
-        logo.addWidget(glyph("shield", MINT, 31))
+        brand_mark = QLabel()
+        brand_mark.setPixmap(brand_icon(32).pixmap(32, 32))
+        brand_mark.setAccessibleName("Icône officielle CyberShield")
+        logo.addWidget(brand_mark)
         logo.addWidget(label("CyberShield", 20, "white", 700))
         logo.addStretch()
         nav.addLayout(logo)
@@ -307,6 +313,10 @@ class App(QWidget):
             nav.addWidget(b)
             self.links.append(b)
         nav.addStretch()
+        about_button = button("  À propos", self.show_about)
+        about_button.setIcon(brand_icon(24))
+        about_button.setAccessibleName("À propos de CyberShield")
+        nav.addWidget(about_button)
         self.urls = URLDialog(self)
         nav.addWidget(button("  Web et e-mails", self.urls.open, "scan"))
         self.assistant = Assistant(self)
@@ -458,6 +468,10 @@ class App(QWidget):
         except (OSError, PermissionError, ValueError):
             return None
         return True
+
+    def show_about(self):
+        dialog = AboutDialog(open_target=self.open_social_target, parent=self)
+        dialog.exec()
 
     def social_dialog_finished(self, _result):
         self.social_dialog = None
@@ -1649,10 +1663,45 @@ class App(QWidget):
             ("Exclure un dossier", self.exclude),
             ("Retirer l’exclusion", self.include),
         )
+        social_card, social_layout = card(False, 16)
+        social_options = box(None, False, 0, 5)
+        social_title = label("Invitation facultative", 16, "white", 650)
+        social_options.addWidget(social_title)
+        social_options.addWidget(
+            label(
+                "Une petite invitation peut apparaître occasionnellement. Elle est locale, "
+                "facultative et désactivable ici.",
+                13,
+                MUTED,
+            )
+        )
+        social_options.itemAt(1).widget().setWordWrap(True)
+        self.social_promotions_checkbox = QCheckBox("Proposer parfois les profils sociaux")
+        self.social_promotions_checkbox.setChecked(
+            self.social_store.state.get("promotions_enabled", True)
+        )
+        self.social_promotions_checkbox.setEnabled(self.social_store.available)
+        self.social_promotions_checkbox.toggled.connect(
+            self.set_social_promotions_enabled
+        )
+        social_options.addWidget(self.social_promotions_checkbox)
+        social_layout.addLayout(social_options)
+        self.layout_body.addWidget(social_card)
         self.table(
             ["Type", "Exclusions permanentes"],
             self.db.execute("SELECT rowid,'Dossier',path FROM exclusions LIMIT 2000"),
         )
+
+    def set_social_promotions_enabled(self, enabled):
+        try:
+            self.social_store.set_promotions_enabled(enabled)
+        except (OSError, PermissionError, ValueError):
+            self.notice("Impossible d’enregistrer ce réglage local", "settings")
+            self.social_promotions_checkbox.blockSignals(True)
+            self.social_promotions_checkbox.setChecked(
+                self.social_store.state.get("promotions_enabled", True)
+            )
+            self.social_promotions_checkbox.blockSignals(False)
 
     def import_hashes(self):
         path = QFileDialog.getOpenFileName(self, "Liste SHA-256")[0]

@@ -6,7 +6,8 @@ from unittest.mock import Mock, patch
 
 import offline
 from engine import inspect
-from release_assets import ALLOWED, assets, verify_bundle
+from release_assets import ALLOWED, BRANDING, assets, verify_bundle
+from stage_distribution import SOURCES
 
 
 class TestEmberRelease(unittest.TestCase):
@@ -17,6 +18,18 @@ class TestEmberRelease(unittest.TestCase):
             {"language.onnx", "temporal.onnx"},
         )
         self.assertNotIn("pe_metrics.json", names)
+        branded = {
+            Path(path).relative_to(Path("assets/branding")).as_posix(): Path(
+                destination
+            ).as_posix()
+            for path, destination in assets(".")
+            if Path(path).is_relative_to(Path("assets/branding"))
+        }
+        expected_branding = {
+            name: (Path("assets/branding") / Path(name).parent).as_posix()
+            for name in BRANDING
+        }
+        self.assertEqual(branded, expected_branding)
         self.assertEqual(
             set(ALLOWED), set(json.loads(Path("models/checksums.json").read_bytes()))
         )
@@ -47,6 +60,29 @@ class TestEmberRelease(unittest.TestCase):
             (root / "extra.onnx").write_bytes(b"not-a-model")
             with self.assertRaises(ValueError):
                 verify_bundle(root)
+
+    def test_bundle_preserves_asset_subdirectories(self):
+        with tempfile.TemporaryDirectory() as d:
+            bundle = Path(d) / "CyberShield"
+            internal = bundle / "_internal"
+            for source, destination in assets("."):
+                target = internal / destination / Path(source).name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(Path(source).read_bytes())
+            verify_bundle(bundle)
+
+    def test_source_stage_includes_runtime_imports(self):
+        required = {
+            "about_dialog.py",
+            "archive_security.py",
+            "contracts.py",
+            "product_metadata.py",
+            "scan_io.py",
+            "social_dialog.py",
+            "social_links.py",
+            "social_promotions.py",
+        }
+        self.assertTrue(required.issubset(set(SOURCES)))
 
     def test_only_ember_for_mz(self):
         with (

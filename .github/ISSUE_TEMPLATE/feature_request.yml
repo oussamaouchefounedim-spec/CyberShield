@@ -1,0 +1,26 @@
+name: Proposition de fonctionnalité
+description: Décrire un besoin utilisateur et son périmètre
+title: "[Fonction] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Besoin utilisateur
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Comportement proposé
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Périmètre
+      options:
+        - label: Windows 10/11 ou Ubuntu
+          required: true
+        - label: Ne prétend pas à une détection ou compatibilité non vérifiée
+          required: true

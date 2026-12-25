@@ -48,7 +48,10 @@ def _verify_artifact_manifest(root: Path, environment: str) -> str | None:
         if any(character not in "0123456789abcdef" for character in digest):
             return "dependency evidence manifest digest is malformed"
         artifact = _find_unique(root, filename)
-        if artifact is None or hashlib.sha256(artifact.read_bytes()).hexdigest() != digest:
+        if (
+            artifact is None
+            or hashlib.sha256(artifact.read_bytes()).hexdigest() != digest
+        ):
             return f"dependency evidence digest does not match {filename}"
         seen.add(filename)
     required = {
@@ -58,13 +61,17 @@ def _verify_artifact_manifest(root: Path, environment: str) -> str | None:
         f"{environment}-status.json",
     }
     if environment in TRAINING_ENVIRONMENTS:
-        required.update({f"{environment}-isolation-report.json", "isolation-probe.json"})
+        required.update(
+            {f"{environment}-isolation-report.json", "isolation-probe.json"}
+        )
     if not required.issubset(seen):
         return "dependency evidence manifest omits one or more required artifacts"
     return None
 
 
-def _status_record(root: Path, environment: str, commit: str) -> tuple[dict[str, Any] | None, str | None]:
+def _status_record(
+    root: Path, environment: str, commit: str
+) -> tuple[dict[str, Any] | None, str | None]:
     status_path = _find_unique(root, f"{environment}-status.json")
     if status_path is None:
         return None, "dependency status file is missing or ambiguous"
@@ -80,7 +87,11 @@ def _status_record(root: Path, environment: str, commit: str) -> tuple[dict[str,
         relative_status_path = status_path.relative_to(root)
     except ValueError:
         return status, "dependency status is outside the downloaded artifact directory"
-    artifact_root = root / relative_status_path.parts[0] if len(relative_status_path.parts) > 1 else root
+    artifact_root = (
+        root / relative_status_path.parts[0]
+        if len(relative_status_path.parts) > 1
+        else root
+    )
     evidence_error = evidence_failure_reason(status_path)
     if evidence_error:
         return status, evidence_error
@@ -92,7 +103,9 @@ def _status_record(root: Path, environment: str, commit: str) -> tuple[dict[str,
     if not isinstance(sbom_record, dict):
         return status, "SBOM status record is malformed"
     sbom_path = _find_unique(artifact_root, str(sbom_record.get("path", "")))
-    if sbom_path is None or hashlib.sha256(sbom_path.read_bytes()).hexdigest() != sbom_record.get("sha256"):
+    if sbom_path is None or hashlib.sha256(
+        sbom_path.read_bytes()
+    ).hexdigest() != sbom_record.get("sha256"):
         return status, "SBOM file is missing or its recorded digest does not match"
 
     audit_result_path = _find_unique(artifact_root, f"{environment}-audit-result.json")
@@ -116,25 +129,40 @@ def _status_record(root: Path, environment: str, commit: str) -> tuple[dict[str,
         isolation_record = status.get("isolation")
         if not isinstance(isolation_record, dict):
             return status, "training isolation status is malformed"
-        isolation_path = _find_unique(artifact_root, str(isolation_record.get("path", "")))
-        if isolation_path is None or hashlib.sha256(isolation_path.read_bytes()).hexdigest() != isolation_record.get("sha256"):
-            return status, "training isolation report is missing or its digest does not match"
+        isolation_path = _find_unique(
+            artifact_root, str(isolation_record.get("path", ""))
+        )
+        if isolation_path is None or hashlib.sha256(
+            isolation_path.read_bytes()
+        ).hexdigest() != isolation_record.get("sha256"):
+            return (
+                status,
+                "training isolation report is missing or its digest does not match",
+            )
         try:
             isolation = json.loads(isolation_path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            return status, f"training isolation report is unreadable: {type(exc).__name__}"
+            return (
+                status,
+                f"training isolation report is unreadable: {type(exc).__name__}",
+            )
         if (
             not isinstance(isolation, dict)
             or isolation.get("environment") != environment
             or isolation.get("commit") != commit
             or isolation.get("status") != "PASS"
         ):
-            return status, "training isolation report does not prove PASS for this commit"
+            return (
+                status,
+                "training isolation report does not prove PASS for this commit",
+            )
         try:
             sbom_document = json.loads(sbom_path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             return status, f"training SBOM is unreadable: {type(exc).__name__}"
-        components = sbom_document.get("components") if isinstance(sbom_document, dict) else None
+        components = (
+            sbom_document.get("components") if isinstance(sbom_document, dict) else None
+        )
         if not isinstance(components, list):
             return status, "training SBOM has no component inventory"
         component_names = {
@@ -146,16 +174,26 @@ def _status_record(root: Path, environment: str, commit: str) -> tuple[dict[str,
             return status, "training SBOM does not retain LightGBM 4.7.0"
         audit_ids = set(raw_audit.get("vulnerability_ids", []))
         sbom_vulnerabilities = sbom_document.get("vulnerabilities")
-        sbom_ids = {
-            item.get("id")
-            for item in sbom_vulnerabilities
-            if isinstance(item, dict) and isinstance(item.get("id"), str)
-        } if isinstance(sbom_vulnerabilities, list) else set()
+        sbom_ids = (
+            {
+                item.get("id")
+                for item in sbom_vulnerabilities
+                if isinstance(item, dict) and isinstance(item.get("id"), str)
+            }
+            if isinstance(sbom_vulnerabilities, list)
+            else set()
+        )
         if LIGHTGBM_CVE not in audit_ids:
             return status, "training audit does not expose the known LightGBM CVE"
         if LIGHTGBM_CVE not in sbom_ids:
-            return status, "training CycloneDX SBOM does not expose the known LightGBM CVE"
-        if status.get("risk_status") != "MITIGATED" or status.get("vulnerability_status") != "OPEN":
+            return (
+                status,
+                "training CycloneDX SBOM does not expose the known LightGBM CVE",
+            )
+        if (
+            status.get("risk_status") != "MITIGATED"
+            or status.get("vulnerability_status") != "OPEN"
+        ):
             return status, "training risk or vulnerability status is inconsistent"
     return status, None
 
@@ -173,7 +211,10 @@ def build_risk_report(
         status, error = _status_record(artifact_root, environment, commit)
         if status is None or error:
             failures.append(f"{environment}: {error or 'status missing'}")
-            environments[environment] = {"evidence_validation": "FAIL", "detail": error or "status missing"}
+            environments[environment] = {
+                "evidence_validation": "FAIL",
+                "detail": error or "status missing",
+            }
             continue
         audit = status["audit"]
         environments[environment] = {
@@ -186,34 +227,42 @@ def build_risk_report(
             "isolation_status": status["isolation"]["status"],
             "risk_status": status["risk_status"],
             "vulnerability_status": status["vulnerability_status"],
-            "training_execution_authorization": status["training_execution_authorization"],
+            "training_execution_authorization": status[
+                "training_execution_authorization"
+            ],
             "release_gate": status["release_gate"],
         }
 
     if isolation_job_result != "success":
-        failures.append(f"training-isolation-validation job result is {isolation_job_result}")
+        failures.append(
+            f"training-isolation-validation job result is {isolation_job_result}"
+        )
     if dependency_audit_job_result != "success":
-        failures.append(f"dependency-vulnerability-audit job result is {dependency_audit_job_result}")
+        failures.append(
+            f"dependency-vulnerability-audit job result is {dependency_audit_job_result}"
+        )
     for environment in TRAINING_ENVIRONMENTS:
         record = environments.get(environment, {})
         if record.get("evidence_validation") != "PASS":
             continue
         ids = record.get("vulnerability_ids", [])
         if LIGHTGBM_CVE not in ids or record.get("isolation_status") != "PASS":
-            failures.append(f"{environment}: LightGBM finding or isolation proof is missing")
+            failures.append(
+                f"{environment}: LightGBM finding or isolation proof is missing"
+            )
         if record.get("training_execution_authorization") != "ISOLATED_SANDBOX_ONLY":
-            failures.append(f"{environment}: isolated-only training authorization is missing")
+            failures.append(
+                f"{environment}: isolated-only training authorization is missing"
+            )
 
     validated = not failures
-    training_isolation_valid = (
-        isolation_job_result == "success"
-        and all(
-            environments.get(environment, {}).get("evidence_validation") == "PASS"
-            and environments.get(environment, {}).get("isolation_status") == "PASS"
-            and environments.get(environment, {}).get("vulnerability_status") == "OPEN"
-            and LIGHTGBM_CVE in environments.get(environment, {}).get("vulnerability_ids", [])
-            for environment in TRAINING_ENVIRONMENTS
-        )
+    training_isolation_valid = isolation_job_result == "success" and all(
+        environments.get(environment, {}).get("evidence_validation") == "PASS"
+        and environments.get(environment, {}).get("isolation_status") == "PASS"
+        and environments.get(environment, {}).get("vulnerability_status") == "OPEN"
+        and LIGHTGBM_CVE
+        in environments.get(environment, {}).get("vulnerability_ids", [])
+        for environment in TRAINING_ENVIRONMENTS
     )
     training_mitigated = training_isolation_valid and all(
         environments.get(environment, {}).get("risk_status") == "MITIGATED"
@@ -233,16 +282,23 @@ def build_risk_report(
             "training_isolation_validation": isolation_job_result,
             "dependency_vulnerability_audit": dependency_audit_job_result,
         },
-        "report_validation": {"status": "PASS" if validated else "FAIL", "failures": failures},
+        "report_validation": {
+            "status": "PASS" if validated else "FAIL",
+            "failures": failures,
+        },
         "environments": environments,
         "dependency_audit": "VULNERABILITIES_FOUND" if any_findings else "PASS",
         "isolation_validation": "PASS" if training_isolation_valid else "NOT_VERIFIED",
         "risk_status": "MITIGATED" if training_mitigated else "NOT_VERIFIED",
-        "vulnerability_status": "OPEN" if any(
+        "vulnerability_status": "OPEN"
+        if any(
             LIGHTGBM_CVE in record.get("vulnerability_ids", [])
             for record in environments.values()
-        ) else "NOT_DETECTED",
-        "training_execution_authorization": "ISOLATED_SANDBOX_ONLY" if training_mitigated else "BLOCKED",
+        )
+        else "NOT_DETECTED",
+        "training_execution_authorization": "ISOLATED_SANDBOX_ONLY"
+        if training_mitigated
+        else "BLOCKED",
         "release_gate": "FAIL" if any_findings or not validated else "PASS",
         "release_authorization": "NO-GO" if any_findings or not validated else "GO",
     }
