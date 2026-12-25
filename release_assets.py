@@ -71,7 +71,9 @@ def assets(root):
                 with path.open("rb") as stream:
                     if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                         raise ValueError(f"Unverified asset: {name}")
-            yield str(path), destination
+            relative_parent = Path(name).parent
+            target = Path(destination) / relative_parent
+            yield str(path), str(target)
 
 
 def verify_bundle(folder):

@@ -18,11 +18,17 @@ class TestEmberRelease(unittest.TestCase):
         )
         self.assertNotIn("pe_metrics.json", names)
         branded = {
-            Path(path).name
+            Path(path).relative_to(Path("assets/branding")).as_posix(): Path(
+                destination
+            ).as_posix()
             for path, destination in assets(".")
-            if destination == "assets/branding"
+            if Path(path).is_relative_to(Path("assets/branding"))
         }
-        self.assertEqual(branded, {Path(name).name for name in BRANDING})
+        expected_branding = {
+            name: (Path("assets/branding") / Path(name).parent).as_posix()
+            for name in BRANDING
+        }
+        self.assertEqual(branded, expected_branding)
         self.assertEqual(
             set(ALLOWED), set(json.loads(Path("models/checksums.json").read_bytes()))
         )
@@ -53,6 +59,16 @@ class TestEmberRelease(unittest.TestCase):
             (root / "extra.onnx").write_bytes(b"not-a-model")
             with self.assertRaises(ValueError):
                 verify_bundle(root)
+
+    def test_bundle_preserves_asset_subdirectories(self):
+        with tempfile.TemporaryDirectory() as d:
+            bundle = Path(d) / "CyberShield"
+            internal = bundle / "_internal"
+            for source, destination in assets("."):
+                target = internal / destination / Path(source).name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(Path(source).read_bytes())
+            verify_bundle(bundle)
 
     def test_only_ember_for_mz(self):
         with (
