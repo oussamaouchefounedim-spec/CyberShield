@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import re
 import sys
 from html.parser import HTMLParser
@@ -71,7 +72,18 @@ def sri(path: Path) -> str:
 def resolve_local(page: Path, url: str) -> tuple[Path | None, str]:
     parsed = urlsplit(url)
     if parsed.scheme or parsed.netloc:
-        if parsed.scheme not in {"http", "https"} or parsed.netloc.lower() not in {"github.com", "oussamaouchefounedim-spec.github.io"}:
+        site_host = build_site.BASE.removeprefix("https://").split("/", 1)[0].lower()
+        social_urls = {item["url"] for item in build_site.SOCIAL_LINKS["items"]}
+        social_urls.add(build_site.SOCIAL_LINKS["repository_url"])
+        exact_social_url = url in social_urls
+        approved_site_host = (
+            parsed.scheme == "https"
+            and parsed.netloc.lower() in {"github.com", site_host}
+            and not parsed.username
+            and not parsed.password
+            and parsed.port is None
+        )
+        if not (exact_social_url or approved_site_host):
             raise ValueError(f"external URL format/host not approved: {url}")
         return None, ""
     target = page if not parsed.path else (page.parent / unquote(parsed.path)).resolve()
@@ -129,15 +141,24 @@ def main() -> int:
     for loc in build_site.LOCALES[1:]: pages.append(DOCS / loc / "index.html")
     pages.extend(DOCS / ("" if loc == "fr" else loc + "/") / (slug + ".html")
                  for loc in build_site.LOCALES for slug in build_site.PAGES if slug != "index")
-    if len(pages) != 53 or len(set(pages)) != 53 or any(not p.is_file() for p in pages): fail("expected 53 generated HTML files (13 per locale plus 404)")
-    css, js = DOCS / "style.css", DOCS / "language.js"
-    if not css.is_file() or not js.is_file(): fail("shared CSS or JavaScript missing")
-    css_hash, js_hash = sri(css), sri(js)
+    metadata = build_site.PRODUCT_METADATA
+    if not metadata["publication_authorized"] and metadata["candidate_package_published"]:
+        fail("candidate package is marked published while release authorization is false")
+    if any(item["tag"] == f"v{metadata['candidate_version']}" for item in build_site.DOWNLOADS):
+        fail("candidate version appears in the historical download catalog")
+    expected_page_count = len(build_site.PAGES) * len(build_site.LOCALES) + 1
+    if len(pages) != expected_page_count or len(set(pages)) != expected_page_count or any(not p.is_file() for p in pages): fail(f"expected {expected_page_count} generated HTML files ({len(build_site.PAGES)} per locale plus 404)")
+    css, theme_js, js = DOCS / "style.css", DOCS / "theme-bootstrap.js", DOCS / "language.js"
+    if not css.is_file() or not theme_js.is_file() or not js.is_file(): fail("shared CSS or JavaScript missing")
+    css_hash = sri(css)
+    js_hashes = {"theme-bootstrap.js": sri(theme_js), "language.js": sri(js)}
     audits: dict[Path, PageAudit] = {}
     titles: set[str] = set()
     for page in pages:
         rel = page.relative_to(DOCS).as_posix()
         text = page.read_text(encoding="utf-8")
+        if "CVE-" in text:
+            fail(f"{rel}: a vulnerability identifier is exposed in public website content")
         audit = PageAudit(); audit.feed(text)
         if audit.errors: fail(f"{rel}: " + "; ".join(audit.errors))
         if audit.title_count != 1 or audit.h1_count != 1: fail(f"{rel}: expected one title and one h1")
@@ -153,8 +174,19 @@ def main() -> int:
             for target_lang in build_site.LOCALES:
                 value = build_site.locale_href(lang, target_lang, page_slug)
                 if f'value="{value}"' not in text: fail(f"{rel}: language selector path missing for {target_lang}")
+        if page.name != "404.html":
+            social_urls = [item["url"] for item in build_site.SOCIAL_LINKS["items"]]
+            missing_social = [url for url in social_urls if url not in audit.links]
+            if missing_social:
+                fail(f"{rel}: a configured social profile is missing from the footer")
+            if build_site.SOCIAL_LINKS["repository_url"] not in audit.links:
+                fail(f"{rel}: verified CyberShield repository link is missing")
         csp = " ".join(audit.meta.get("content-security-policy", []))
         if not all(x in csp for x in ("default-src 'none'", "script-src-attr 'none'", "connect-src 'none'")): fail(f"{rel}: required CSP directives missing")
+        bootstrap_pos = text.find("theme-bootstrap.js")
+        stylesheet_pos = text.find('rel="stylesheet"')
+        if bootstrap_pos < 0 or stylesheet_pos < 0 or bootstrap_pos > stylesheet_pos:
+            fail(f"{rel}: theme preference must be applied before the shared stylesheet")
         expected_canonical = build_site.BASE + (("" if lang == "fr" else lang + "/") if page.name == "index.html" else ("" if lang == "fr" else lang + "/") + page.name)
         if page.name == "404.html":
             if audit.canonicals or audit.hreflangs or any(k.startswith("og:") for k in audit.meta): fail("404 must not reuse canonical, hreflang, or Open Graph metadata")
@@ -171,7 +203,7 @@ def main() -> int:
         for kind, url, integrity in audit.assets:
             target, _ = resolve_local(page, url)
             if target is None or not target.is_file(): fail(f"{rel}: missing local {kind} asset {url}")
-            expected = js_hash if kind == "script" else css_hash if kind == "style" else ""
+            expected = js_hashes.get(target.name, "") if kind == "script" else css_hash if kind == "style" else ""
             if expected and integrity != expected: fail(f"{rel}: incorrect SRI for {url}")
             if kind == "script" and expected not in csp: fail(f"{rel}: CSP does not authorize JS SRI")
         audits[page.resolve()] = audit
@@ -182,10 +214,14 @@ def main() -> int:
                 if not target.is_file(): fail(f"{page.relative_to(DOCS)}: broken local link {url}")
                 if anchor and target.resolve() in audits and anchor not in audits[target.resolve()].ids: fail(f"{page.relative_to(DOCS)}: missing anchor {url}")
     css_text = css.read_text(encoding="utf-8")
-    if "html[dir=rtl]" not in css_text or "direction:ltr" not in css_text or "prefers-reduced-motion:reduce" not in css_text: fail("RTL/code-direction/reduced-motion CSS hooks missing")
+    if "html[dir=" not in css_text or "direction: ltr" not in css_text or "prefers-reduced-motion: reduce" not in css_text: fail("RTL/code-direction/reduced-motion CSS hooks missing")
+    design_tokens = ("--color-bg-primary", "--color-accent", "--font-heading", "--font-body", "--font-mono", "--space-24", "--container-width", "--section-space", "--transition-normal", "html.light")
+    if any(token not in css_text for token in design_tokens): fail("shared visual design tokens or independent light palette missing")
+    if not all(f"max-width: {width}px" in css_text for width in (360, 620, 980, 1180)): fail("responsive breakpoint coverage is incomplete")
     print("PASS: page count, files, local links/anchors, duplicate IDs, alternatives, canonical and language metadata")
     print("PASS: complete desktop/mobile navigation and locale-preserving language selector")
     print("PASS: CSS/JS presence, SRI hashes and required CSP directives")
+    print("PASS: shared type, spacing, color and motion tokens; theme bootstrap precedes CSS")
     print("PASS: all images have alt text; static heading and keyboard-focus hooks are present")
     # Detect common copied/replacement text corruption without treating legitimate question marks as errors.
     source_and_pages = [DOCS / "build_site.py", *pages]
@@ -196,16 +232,54 @@ def main() -> int:
         if any(marker in text for marker in (chr(0xc3)+chr(0xa9), chr(0xc2)+chr(0x20ac), chr(0xe2)+chr(0x20ac))): fail(f"mojibake sequence in {path.relative_to(ROOT)}")
     for loc in build_site.LOCALES:
         faq = (DOCS / ("" if loc == "fr" else loc + "/") / "faq.html").read_text(encoding="utf-8")
-        if loc == "fr": markers = ("Le d"+chr(0xe9)+"p"+chr(0xf4)+"t indique", "mises "+chr(0xe0)+" jour", "m"+chr(0xe9)+"canisme")
-        elif loc == "en": markers = ("repository specifies", "automatic update mechanism")
-        elif loc == "es": markers = (chr(0xbf)+"CyberShield", chr(0xbf)+"C"+chr(0xf3)+"mo", "actualizaci"+chr(0xf3)+"n autom"+chr(0xe1)+"tica")
-        else: markers = ("هل", "كيف", "تحديث")
+        if faq.count('class="faq-item"') != 25: fail(f"FAQ question count is not 25 for {loc}")
+        if loc == "fr": markers = ("Qu’est-ce que CyberShield ?", "Que signifie PARTIAL ?", "NO-GO")
+        elif loc == "en": markers = ("What is CyberShield?", "What does PARTIAL mean?", "NO-GO")
+        elif loc == "es": markers = ("¿Qué es CyberShield?", "¿Qué significa PARTIAL?", "NO-GO")
+        else: markers = ("ما CyberShield؟", "ماذا تعني PARTIAL؟", "NO-GO")
         if any(x not in faq for x in markers): fail(f"FAQ localization missing/garbled for {loc}")
+        architecture = (DOCS / ("" if loc == "fr" else loc + "/") / "architecture.html").read_text(encoding="utf-8")
+        if "MiniLM" not in architecture or "LightGBM" not in architecture or "COMPLETE" not in architecture or "PARTIAL" not in architecture: fail(f"architecture content missing for {loc}")
     if "f217" + chr(63) in (DOCS / "build_site.py").read_text(encoding="utf-8"): fail("obsolete checksum placeholder remains")
     source = (DOCS / "build_site.py").read_text(encoding="utf-8")
     for token in ("n?a pas", "d?une signature", "Aper?u"):
         if token in source: fail(f"corrupted localized text remains: {token}")
-    print("PASS: localized FAQ text, UTF-8 sanity and obsolete placeholder scan")
+    print("PASS: 25 localized FAQ entries per language, architecture coverage, UTF-8 sanity and obsolete placeholder scan")
+    for loc in build_site.LOCALES:
+        prefix = "" if loc == "fr" else loc + "/"
+        home = (DOCS / prefix / "index.html").read_text(encoding="utf-8")
+        main_content = home.split('<main id="main">', 1)[1].split('</main>', 1)[0]
+        if "macOS" in main_content or "Android" in main_content: fail(f"unsupported platforms appear in the {loc} home page content")
+        if any(platform not in main_content for platform in metadata["supported_platforms"]):
+            fail(f"supported platform scope missing from the {loc} home page")
+        candidate_label = f"CYBERSHIELD {metadata['candidate_version']}"
+        if candidate_label not in main_content:
+            fail(f"candidate version missing from the {loc} home page")
+        security = (DOCS / prefix / "security.html").read_text(encoding="utf-8")
+        if "LightGBM" not in security or "NO-GO" not in security or "CVE-" in security: fail(f"open dependency risk, privacy boundary or release gate missing from {loc} security page")
+        gallery = (DOCS / prefix / "gallery.html").read_text(encoding="utf-8")
+        if gallery.count('class="gallery-open"') != 2 or 'id="gallery-lightbox"' not in gallery: fail(f"real screenshot gallery or lightbox missing for {loc}")
+        if gallery.count('data-gallery-index=') != 2 or 'data-lightbox-prev' not in gallery or 'data-lightbox-next' not in gallery: fail(f"gallery keyboard/button navigation missing for {loc}")
+        if "No Ubuntu screenshot" in gallery and loc != "en": fail(f"gallery has untranslated Ubuntu capture note in {loc}")
+        for slug, marker in (("guide", "PARTIAL"), ("install", "prepare_models.py"), ("update", "git pull --ff-only"), ("latest", "b38179c93872d0231a73de40809e06cb050efc66"), ("changelog", "b38179c93872d0231a73de40809e06cb050efc66"), ("troubleshooting", "--test-local-models")):
+            page_text = (DOCS / prefix / f"{slug}.html").read_text(encoding="utf-8")
+            if marker not in page_text: fail(f"{loc}/{slug}.html: required documentation marker missing")
+    inventory_path = DOCS / "assets" / "screenshots" / "inventory.json"
+    inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+    if inventory.get("schema_version") != 1 or len(inventory.get("captures", [])) != 2: fail("screenshot inventory schema or count mismatch")
+    for capture in inventory["captures"]:
+        image = DOCS / capture["file"]
+        expected_ui_version = f"{metadata['app_ui_version']} experimental"
+        expected_product_scope = f"CyberShield {metadata['candidate_version']} prepublication candidate"
+        if capture.get("ui_version") != expected_ui_version:
+            fail(f"screenshot UI version conflicts with the shared metadata for {capture.get('id')}")
+        if capture.get("product_scope") != expected_product_scope:
+            fail(f"screenshot candidate version conflicts with the shared metadata for {capture.get('id')}")
+        if capture.get("media_type") != "image/jpeg" or capture.get("resolution_px") != [1182, 812] or capture.get("languages_for_caption") != list(build_site.LOCALES): fail(f"invalid screenshot inventory metadata for {capture.get('id')}")
+        if not image.is_file() or image.stat().st_size > 500_000: fail(f"missing or unexpectedly large screenshot: {capture['file']}")
+        image_data = image.read_bytes()
+        if not image_data.startswith(b"\xff\xd8") or not image_data.endswith(b"\xff\xd9") or any(marker in image_data for marker in (b"Exif\x00\x00", b"\xff\xe1", b"\xff\xed")): fail(f"invalid or metadata-bearing screenshot: {capture['file']}")
+        if set(capture.get("captions", {})) != set(build_site.LOCALES): fail(f"missing translated screenshot captions: {capture['file']}")
     keys = {"signed_verified", "unsigned_documented", "signature_not_verified", "not_established"}
     for item in build_site.DOWNLOADS:
         required = {"name","filename","tag","size","sha256","date","commit","path","architecture","format","signature"}

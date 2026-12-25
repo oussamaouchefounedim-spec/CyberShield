@@ -5,14 +5,24 @@ import sqlite3
 import sys
 import threading
 import time
+import uuid
 from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 
 import psutil
 from cryptography.fernet import InvalidToken
-from PySide6.QtCore import QBuffer, QIODevice, QLockFile, QStandardPaths, QTimer
-from PySide6.QtGui import QFont, QPageSize, QPainter, QPdfWriter
+from PySide6.QtCore import (
+    QBuffer,
+    QEvent,
+    QIODevice,
+    QLocale,
+    QLockFile,
+    QStandardPaths,
+    QTimer,
+    QUrl,
+)
+from PySide6.QtGui import QDesktopServices, QFont, QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -49,7 +59,11 @@ from design import (
     label,
 )
 from engine import IncidentWriter, Store, regular
+from product_metadata import PRODUCT_METADATA
 from security_core import Core, State, health
+from social_dialog import SocialInvitationDialog
+from social_links import SOCIAL_LINKS, SOCIAL_PROMOTION_POLICY, locale_for_name
+from social_promotions import SocialPromotionScheduler, SocialPromotionStore
 from url_dialog import URLDialog
 
 MUTED = "#98aac7"
@@ -245,6 +259,13 @@ class App(QWidget):
         self.net_state = "Lecture des connexions…"
         self.core = Core(self.store.base)
         self.notifications = self.core.notifications
+        self.social_store = SocialPromotionStore(self.store.base)
+        self.social_scheduler = SocialPromotionScheduler(self.social_store)
+        self.social_session_id = uuid.uuid4().hex
+        self.social_locale = locale_for_name(QLocale.system().name())
+        self.social_started_at = time.monotonic()
+        self.last_user_interaction = self.social_started_at
+        self.social_dialog = None
         self.last_health = {}
         self.watch_failed = self.install_failed = self.install_ready = False
         self.model_state = State.LOADING
@@ -293,7 +314,7 @@ class App(QWidget):
             button("  Assistant IA", self.assistant.open_mode, "pulse", "primary")
         )
         nav.addWidget(label("  ●   Moteur local", 13, MINT, 600))
-        nav.addWidget(label("  v0.5.1   /   Expérimental", 12, MUTED))
+        nav.addWidget(label(f"  v{PRODUCT_METADATA['app_ui_version']}   /   Expérimental", 12, MUTED))
         self.main = box(None, False, 25, 15)
         outer.addLayout(self.main, 1)
         top = box(None, True)
@@ -343,6 +364,104 @@ class App(QWidget):
         self.monitor = QTimer(self)
         self.monitor.timeout.connect(self.sample)
         self.monitor.start(3000)
+        self.application = QApplication.instance()
+        self.application.installEventFilter(self)
+        self.social_timer = QTimer(self)
+        self.social_timer.setInterval(SOCIAL_PROMOTION_POLICY["check_interval_ms"])
+        self.social_timer.timeout.connect(self.check_social_promotion)
+        self.social_timer.start()
+
+    def eventFilter(self, watched, event):
+        if event.type() in (
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.KeyPress,
+            QEvent.Type.Wheel,
+            QEvent.Type.TouchBegin,
+            QEvent.Type.TabletPress,
+        ):
+            self.last_user_interaction = time.monotonic()
+        return super().eventFilter(watched, event)
+
+    def social_prompt_is_safe(self):
+        status_text = self.status.text().casefold()
+        critical_status_markers = (
+            "erreur",
+            "?chec",
+            "?chou?",
+            "incomplet",
+            "impossible",
+            "failed",
+            "error",
+            "critical",
+        )
+        if any(marker in status_text for marker in critical_status_markers):
+            return False
+        if (
+            not self.isVisible()
+            or not self.isActiveWindow()
+            or self.isMinimized()
+            or self.page != 0
+            or self.busy
+            or self.progress.isVisible()
+            or self.watch is not None
+            or (self.installer is not None and self.installer.is_alive())
+            or self.watch_failed
+            or self.install_failed
+            or bool(self.core_warning.text().strip())
+            or self.model_state in (State.LOADING, State.ERROR)
+            or (self.social_dialog is not None and self.social_dialog.isVisible())
+        ):
+            return False
+        if self.application.activeModalWidget() or self.application.activePopupWidget():
+            return False
+        return not isinstance(self.application.focusWidget(), QLineEdit)
+
+    def check_social_promotion(self):
+        if self.social_dialog is not None:
+            return
+        now = time.monotonic()
+        social_id = self.social_scheduler.choose(
+            now=datetime.now(UTC),
+            runtime_seconds=now - self.social_started_at,
+            idle_seconds=now - self.last_user_interaction,
+            safe_to_show=self.social_prompt_is_safe(),
+            session_id=self.social_session_id,
+        )
+        if social_id is None:
+            return
+        self.social_dialog = SocialInvitationDialog(
+            social_id,
+            open_target=self.open_social_target,
+            locale=self.social_locale,
+            parent=self,
+        )
+        self.social_dialog.finished.connect(self.social_dialog_finished)
+        self.social_dialog.show()
+
+    def open_social_target(self, social_id, target):
+        item = next(
+            (entry for entry in SOCIAL_LINKS["items"] if entry["id"] == social_id),
+            None,
+        )
+        if item is None:
+            return False
+        if target == "profile":
+            url = item["url"]
+        elif social_id == "github" and target == "repository":
+            url = SOCIAL_LINKS["repository_url"]
+        else:
+            return False
+        if not QDesktopServices.openUrl(QUrl(url)):
+            return False
+        try:
+            self.social_store.mark_opened(social_id)
+        except (OSError, PermissionError, ValueError):
+            return None
+        return True
+
+    def social_dialog_finished(self, _result):
+        self.social_dialog = None
+        self.last_user_interaction = time.monotonic()
 
     def go_back(self):
         if not self.trail:
@@ -1595,6 +1714,11 @@ class App(QWidget):
             self.status.setText("Rapport enregistré sans les chemins privés.")
 
     def closeEvent(self, event):
+        self.social_timer.stop()
+        self.application.removeEventFilter(self)
+        if self.social_dialog is not None:
+            self.social_dialog.reject()
+            self.social_dialog = None
         if self.installer:
             self.installer.stop_event.set()
             if self.installer.is_alive():

@@ -4,12 +4,41 @@ from __future__ import annotations
 import base64
 import hashlib
 import html
+import json
+import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from manual_content import (
+    MANUAL_CONTENT,
+    MANUAL_LABELS,
+    MANUAL_META,
+    MANUAL_NAV,
+    SCREENSHOT_COPY,
+    SCREENSHOT_INVENTORY,
+)
+from premium_content import ARCH, ARCH_META, FAQ, HOME, PRODUCT_NOTES, SECURITY_EXTRA
+
+from product_metadata import PRODUCT_METADATA, validate_product_metadata
+from social_links import SOCIAL_LINKS, SOCIAL_SITE_COPY
+
 ROOT = Path(__file__).resolve().parent
-BASE = "https://oussamaouchefounedim-spec.github.io/CyberShield/"
-REPO = "https://github.com/oussamaouchefounedim-spec/CyberShield"
-PAGES = ("index", "product", "windows", "linux", "macos", "android", "extension", "downloads", "gallery", "guide", "faq", "about", "security")
+validate_product_metadata()
+REPO = SOCIAL_LINKS["repository_url"]
+REPO_OWNER = REPO.removeprefix("https://github.com/").split("/", 1)[0]
+REPO_NAME = REPO.rstrip("/").rsplit("/", 1)[-1]
+BASE = f"https://{REPO_OWNER}.github.io/{REPO_NAME}/"
+PAGES = (
+    "index", "product", "architecture", "windows", "linux", "macos", "android",
+    "extension", "downloads", "gallery", "guide", "install", "update", "latest",
+    "changelog", "troubleshooting", "faq", "about", "security",
+)
 LOCALES = ("fr", "en", "es", "ar")
 
 NAV = {
@@ -31,7 +60,6 @@ DATA = {
   "android": ('CyberShield pour Android — non supporté', 'Android n’est pas une plateforme supportée par CyberShield 4.0.', 'Plateforme non supportée', 'Android — non supporté', 'CyberShield 4.0 ne fournit pas de client Android. Le prototype a été archivé et sa qualification ainsi que sa distribution sont abandonnées.', [('Application', 'Aucune application CyberShield Android n’est supportée ni distribuée.'), ('Prototype', 'Le prototype et ses outils de compilation ont été archivés hors du dépôt avant leur retrait.'), ('Analyse de fichiers APK', 'Le moteur desktop peut inspecter un fichier APK comme archive sous Windows ou Ubuntu; cela ne signifie pas qu’un client Android est supporté.')]),
 "extension": ("Extension navigateur CyberShield — portée", "Extension Chromium historique, séparation entre inspection d’onglet et Native Messaging Windows." , "Composant · Extension", "Extension navigateur — expérimental", "Une extension ZIP v2.2.1 est publiée séparément. La compatibilité et le connecteur natif doivent être compris comme deux périmètres différents.", [("Inspection et navigation", "Le code Chromium peut examiner certains onglets/liens et détourner certaines navigations GET principales vers une page de contrôle locale lorsque l’utilisateur active l’option. Cela ne couvre pas DNS, connexions déjà établies, sous-ressources, POST, WebSockets ou changements internes de page."), ("Messagerie native", "Le connecteur identifié est Windows Native Messaging. Le contrôle automatique dépend de permissions, navigateur, profil et installation du host. Ne pas en déduire une compatibilité Firefox ou Linux."), ("E-mail", "L’extension peut lire le contenu visible d’un message au clic dans certaines interfaces webmail. Les vues changent; elle n’authentifie pas l’expéditeur et n’analyse pas le contenu des pièces jointes."), ("Release", "La release v2.2.1 a un ZIP et un SHA-256 publiés par GitHub. Vérifiez la release et l’empreinte; le checksum ne certifie pas l’éditeur.")]),
   "downloads": ('Téléchargements CyberShield — portée officielle', 'CyberShield 4.0 cible Windows 10/11 et Ubuntu. Aucun installateur ou paquet 4.0 n’est publié.', 'Téléchargements', 'Aucune distribution CyberShield 4.0', 'Le support officiel concerne Windows 10/11 et Ubuntu. Les artefacts plus anciens sont historiques et ne représentent pas une distribution CyberShield 4.0. Aucun APK Android n’est proposé.', [('Périmètre', 'Windows 10/11 : supporté. Ubuntu : supporté. macOS et Android : non supportés.'), ('Artefacts historiques', 'Les anciennes releases Windows et Debian restent des artefacts historiques; elles ne constituent pas une release 4.0.'), ('Intégrité', 'Une empreinte SHA-256 vérifie les octets mais ne constitue pas une signature éditeur.')]),
-"gallery": ("Galerie CyberShield — provenance des images", "Captures historiques et illustration vectorielle, sans les présenter comme l’interface 4.0." , "Galerie", "Images avec provenance", "Aucune capture de CyberShield 4.0 n’est disponible. Les images d’interface conservées illustrent des générations expérimentales antérieures et contiennent des données de démonstration.", [("desk0 à desk3", "Captures d’interface desktop historique: un écran affiche explicitement CyberShield 3.0. Elles sont présentées comme aperçus expérimentaux avec données de test, pas comme preuve des fonctions 4.0."), ("app.png", "Aperçu de bureau historique portant une étiquette v0.4 et données de démonstration. Build exact et date de capture non établis."), ("hero.svg", "Illustration vectorielle promotionnelle créée pour le site; ce n’est pas une capture d’écran."), ("Autres page*.png", "Ressources de documentation historiques non reprises comme captures 4.0; provenance/build non suffisamment établi pour leur attribuer une fonction actuelle.")]),
   "guide": ('Guide CyberShield — installation sûre', 'Guides distinguant les anciennes releases expérimentales des plateformes sans paquet disponible.', 'Documentation', 'Guides d’installation et d’utilisation', 'Les instructions s’appliquent uniquement aux composants et versions explicitement indiqués. Faites les essais avec des fichiers inoffensifs et gardez les protections de votre système actives.', [('Avant un téléchargement', 'Confirmez le tag/version, la plateforme, la taille et la SHA-256. Un hash concordant vérifie les octets par rapport à la référence; il ne prouve pas à lui seul l’identité de l’éditeur. Les anciens paquets Windows/Linux sont non signés selon la documentation.'), ('Windows v0.4.0', 'Téléchargez uniquement depuis la release GitHub v0.4.0. Comparez le SHA-256 du MSI. Ce paquet est ancien, expérimental et non signé; n’en déduisez pas le statut de la candidate 4.0.'), ('Linux v0.4.0-linux', 'Le DEB amd64 est expérimental et le chemin du dépôt cible Debian 12. Vérifiez la release et l’empreinte avant installation. RPM/AppImage et autres distributions ne sont pas annoncés.'), ('Plateformes', 'Windows 10/11 et Ubuntu sont supportés. macOS et Android ne le sont pas. Aucun paquet CyberShield 4.0 n’est publié.'), ('Résultats et quarantaine', 'Un résultat sans indice ne certifie pas un fichier. Un statut incomplet signifie qu’un ou plusieurs contrôles n’ont pas abouti. Avant une opération de quarantaine/restauration, vérifiez l’élément et conservez une sauvegarde indépendante.')]),
   "faq": ('FAQ CyberShield — versions, plateformes, sécurité', 'Réponses factuelles sur disponibilité, analyse locale, modèles, quarantaine et limites.', 'FAQ', 'Questions fréquentes', 'CyberShield 4.0 est en développement. Les réponses ci-dessous distinguent code présent, packages publiés et capacités réellement vérifiées.', [('CyberShield 4.0 est-il disponible ?', 'Non. Le socle racine 0.5 est la base candidate selon le plan du dépôt. L’ancienne release publique est 0.4.0 expérimentale.'), ('CyberShield remplace-t-il un antivirus ?', 'Non. Il ne garantit pas la détection exhaustive, la protection permanente, le blocage avant exécution ou la prévention ransomware. Gardez les protections du système actives.'), ('Fonctionne-t-il hors ligne ?', 'Les analyses locales peuvent fonctionner hors ligne une fois les ressources nécessaires disponibles. La préparation initiale de modèles manquants peut demander une connexion. Le site et les téléchargements passent par GitHub.'), ('Utilise-t-il OpenAI ?', 'Aucune API OpenAI n’est identifiée dans la candidate racine. MiniLM oriente des questions vers des fiches locales; ce n’est pas un assistant génératif général.'), ('Android est-il supporté ?', 'Non. Android n’est pas supporté; le prototype est archivé et aucune application Android n’est distribuée.'), ('Puis-je signaler un faux positif ou une vulnérabilité ?', 'Utilisez les issues GitHub pour les problèmes non sensibles. Pour une vulnérabilité, suivez SECURITY.md et le canal privé GitHub; n’envoyez pas de fichier suspect ni de données personnelles.')]),
   "about": ('À propos de CyberShield', 'Projet open source en développement: analyse locale, transparence sur les limites et consentement utilisateur.', 'À propos', 'Un projet open source en construction', 'CyberShield est un projet individuel/open source porté dans un dépôt public, distribué sous GPL-3.0-only pour le code d’origine, avec licences tierces séparées. Il n’est pas présenté comme un antivirus certifié ni une entreprise de sécurité.', [('Intention', 'Aider à examiner des fichiers, liens et événements locaux avec des résultats compréhensibles et des limites visibles.'), ('Architecture', 'Le client desktop CyberShield 4.0 supporte Windows 10/11 et Ubuntu. macOS et Android ne sont pas pris en charge.'), ('Développement', 'Le périmètre de la version 4.0 est limité à Windows 10/11 et Ubuntu; aucun autre port n’est annoncé.'), ('Contact', 'Le dépôt GitHub est le canal public vérifiable pour le code, les issues, les releases et la politique de sécurité. Aucun profil social supplémentaire n’est présenté comme vérifié ici.')]),
@@ -46,7 +74,6 @@ DATA = {
   "android": ('CyberShield for Android — unsupported', 'Android is not supported by CyberShield 4.0.', 'Unsupported platform', 'Android — not supported', 'CyberShield 4.0 has no Android client. The prototype is archived, and its qualification and distribution have ended.', [('Application', 'No CyberShield Android app is supported or distributed.'), ('Prototype', 'The prototype and its build tools were archived outside the repository before removal.'), ('APK file analysis', 'The desktop engine can inspect an APK archive on Windows or Ubuntu; that does not mean an Android client is supported.')]),
 "extension": ("CyberShield browser extension — scope", "Historical Chromium extension, separate from Windows Native Messaging host.", "Component · Extension", "Browser extension — experimental", "A v2.2.1 extension ZIP is published separately. Browser compatibility and the native connector are different scopes.", [("Inspection and navigation", "Chromium code can inspect some tabs/links and route certain main-frame GET navigations to a local check page when enabled. It does not cover DNS, existing connections, subresources, POST, WebSockets or internal page changes."), ("Native messaging", "The identified native connector is Windows Native Messaging. Automatic checks depend on permissions, browser, profile and host installation. Do not infer Firefox or Linux support."), ("Email", "The extension may read visible message text on click in some webmail interfaces. Layouts change; it does not authenticate senders or scan attachment contents."), ("Release", "Release v2.2.1 has a ZIP and GitHub-published SHA-256. Check the release and hash; the checksum does not certify publisher identity.")]),
   "downloads": ('CyberShield downloads — official scope', 'CyberShield 4.0 targets Windows 10/11 and Ubuntu. No 4.0 installer or package is published.', 'Downloads', 'No CyberShield 4.0 distribution', 'Official support covers Windows 10/11 and Ubuntu. Older artifacts are historical and are not a CyberShield 4.0 distribution. No Android APK is offered.', [('Scope', 'Windows 10/11: supported. Ubuntu: supported. macOS and Android: unsupported.'), ('Historical artifacts', 'Older Windows and Debian releases remain historical artifacts; they are not a 4.0 release.'), ('Integrity', 'A SHA-256 digest checks bytes but is not a publisher signature.')]),
-"gallery": ("CyberShield gallery — image provenance", "Historical screenshots and a vector illustration, not 4.0 interface claims.", "Gallery", "Images with provenance", "No CyberShield 4.0 screenshot is available. Existing interface images show earlier experimental generations and test data.", [("desk0 to desk3", "Historical desktop interface screenshots: one screen explicitly shows CyberShield 3.0. Presented as experimental previews with test data, not proof of 4.0 features."), ("app.png", "Older desktop preview visibly labeled v0.4 with demonstration data. Exact build and capture date are not established."), ("hero.svg", "Promotional vector illustration made for the website; not an application screenshot."), ("Other page*.png", "Older documentation resources not reused as 4.0 screenshots; provenance/build is insufficient to attribute a current feature.")]),
   "guide": ('CyberShield guide — safe installation', 'Guides distinguish older experimental releases from platforms without an available package.', 'Documentation', 'Installation and usage guides', 'Instructions apply only to explicitly named components and versions. Use harmless test files and keep system protections enabled.', [('Before a download', 'Confirm tag/version, platform, size and SHA-256. A matching hash checks bytes against a reference; it does not alone prove publisher identity. Older Windows/Linux packages are documented unsigned.'), ('Windows v0.4.0', 'Download only from GitHub release v0.4.0. Compare the MSI SHA-256. This package is older, experimental and unsigned; it does not establish candidate 4.0 status.'), ('Linux v0.4.0-linux', 'The amd64 DEB is experimental and the repository packaging path targets Debian 12. Check release and hash before install. RPM/AppImage and other distributions are not announced.'), ('Platform support', 'Windows 10/11 and Ubuntu are supported. macOS and Android are not. No CyberShield 4.0 package is published.'), ('Results and quarantine', 'A result without indicators does not certify a file. Partial means one or more checks did not complete. Before quarantine/restore, verify the item and keep an independent backup.')]),
   "faq": ('CyberShield FAQ — versions, platforms, security', 'Factual answers about availability, local analysis, models, quarantine and limits.', 'FAQ', 'Frequently asked questions', 'CyberShield 4.0 is in development. These answers distinguish code, published packages and verified capabilities.', [('Is CyberShield 4.0 available?', 'No. The root 0.5 foundation is the candidate according to the repository plan. The older public release is experimental 0.4.0.'), ('Does CyberShield replace antivirus software?', 'No. It does not guarantee exhaustive detection, continuous protection, pre-execution blocking or ransomware prevention. Keep system protections enabled.'), ('Does it work offline?', 'Local checks can run offline once required resources are available. Preparing missing models may require a connection. Site and downloads use GitHub.'), ('Does it use OpenAI?', 'No OpenAI API is identified in the root candidate. MiniLM routes questions to local sheets; it is not a general generative assistant.'), ('Is Android supported?', 'No. Android is not supported; the prototype is archived and no Android app is distributed.'), ('How do I report a false positive or vulnerability?', "Use GitHub issues for non-sensitive problems. For vulnerabilities, follow SECURITY.md and GitHub's private reporting channel; do not send suspicious files or personal data.")]),
   "about": ('About CyberShield', 'Open-source project in development: local analysis, transparent limits and user control.', 'About', 'An open-source project in progress', 'CyberShield is an individual/open-source project in a public repository, with original code under GPL-3.0-only and separate third-party licenses. It is not presented as a certified antivirus or security company.', [('Purpose', 'Help examine local files, links and events with understandable results and visible limits.'), ('Architecture', 'The CyberShield 4.0 desktop client supports Windows 10/11 and Ubuntu. macOS and Android are not supported.'), ('Development', 'The 4.0 scope is limited to Windows 10/11 and Ubuntu; no other ports are announced.'), ('Contact', 'GitHub is the verifiable public channel for source, issues, releases and security policy. No other profile is presented as verified here.')]),
@@ -61,7 +88,6 @@ DATA = {
   "android": ('CyberShield para Android — no compatible', 'Android no tiene soporte en CyberShield 4.0.', 'Plataforma no compatible', 'Android — no compatible', 'CyberShield 4.0 no ofrece cliente Android. El prototipo está archivado y se han abandonado su cualificación y distribución.', [('Aplicación', 'No se ofrece soporte ni distribución de una aplicación Android.'), ('Prototipo', 'El prototipo y sus herramientas se archivaron fuera del repositorio antes de retirarlos.'), ('Análisis de APK', 'El motor de escritorio puede inspeccionar un APK en Windows o Ubuntu; eso no implica soporte para una aplicación Android.')]),
 "extension": ("Extensión de navegador CyberShield — alcance", "Extensión Chromium histórica, separada del host Native Messaging de Windows.", "Componente · Extensión", "Extensión de navegador — experimental", "Se publica por separado un ZIP de extensión v2.2.1. La compatibilidad del navegador y el conector nativo son alcances distintos.", [("Inspección y navegación", "El código Chromium puede inspeccionar algunas pestañas/enlaces y dirigir ciertas navegaciones GET principales a una página local si se activa. No cubre DNS, conexiones existentes, subrecursos, POST, WebSockets ni cambios internos."), ("Mensajería nativa", "El conector nativo identificado es Windows Native Messaging. Depende de permisos, navegador, perfil e instalación del host. No implica compatibilidad Firefox o Linux."), ("Correo", "La extensión puede leer texto visible de ciertos webmail al pulsar. Las interfaces cambian; no autentica remitentes ni analiza adjuntos."), ("Release", "La release v2.2.1 tiene ZIP y SHA-256 publicados por GitHub. Comprueba la release y el hash; el checksum no certifica al editor.")]),
   "downloads": ('Descargas CyberShield — alcance oficial', 'CyberShield 4.0 se dirige a Windows 10/11 y Ubuntu. No se publica ningún instalador ni paquete 4.0.', 'Descargas', 'No hay distribución CyberShield 4.0', 'El soporte oficial cubre Windows 10/11 y Ubuntu. Los artefactos anteriores son históricos, no una distribución 4.0. No se ofrece APK Android.', [('Alcance', 'Windows 10/11: compatible. Ubuntu: compatible. macOS y Android: no compatibles.'), ('Artefactos históricos', 'Las versiones antiguas de Windows y Debian siguen siendo artefactos históricos, no una versión 4.0.'), ('Integridad', 'SHA-256 comprueba los bytes, pero no es una firma del editor.')]),
-"gallery": ("Galería CyberShield — procedencia", "Capturas históricas e ilustración vectorial, no afirmaciones sobre la interfaz 4.0.", "Galería", "Imágenes con procedencia", "No hay capturas de CyberShield 4.0. Las imágenes de interfaz existentes muestran generaciones experimentales anteriores y datos de prueba.", [("desk0 a desk3", "Capturas históricas de escritorio: una pantalla indica CyberShield 3.0. Se muestran como vistas previas experimentales con datos de prueba, no como prueba de funciones 4.0."), ("app.png", "Vista previa antigua de escritorio con etiqueta v0.4 y datos demostrativos. No se establece el build ni la fecha exacta."), ("hero.svg", "Ilustración vectorial promocional del sitio; no es una captura de la aplicación."), ("Otros page*.png", "Recursos de documentación antiguos no presentados como capturas 4.0; procedencia/build insuficiente.")]),
   "guide": ('Guía CyberShield — instalación segura', 'Guías que distinguen releases experimentales de plataformas sin paquete disponible.', 'Documentación', 'Guías de instalación y uso', 'Las instrucciones se aplican solo a componentes/versiones indicados. Usa archivos de prueba inocuos y mantén activas las protecciones del sistema.', [('Antes de descargar', 'Confirma tag/versión, plataforma, tamaño y SHA-256. Un hash concordante compara bytes; no demuestra la identidad del editor. Los paquetes antiguos Windows/Linux están documentados sin firma.'), ('Windows v0.4.0', 'Descarga solo desde GitHub release v0.4.0. Compara SHA-256 del MSI. Es antiguo, experimental y sin firma; no define el estado de la candidata 4.0.'), ('Linux v0.4.0-linux', 'El DEB amd64 es experimental y el empaquetado apunta a Debian 12. Comprueba release y hash. No se anuncian RPM/AppImage u otras distribuciones.'), ('Plataformas', 'Windows 10/11 y Ubuntu tienen soporte. macOS y Android no. No se ha publicado ningún paquete CyberShield 4.0.'), ('Resultados y cuarentena', 'Un resultado sin indicios no certifica un archivo. Parcial significa controles sin completar. Antes de cuarentena/restauración, verifica el elemento y guarda una copia independiente.')]),
   "faq": ('FAQ CyberShield — versiones, plataformas y seguridad', 'Respuestas sobre disponibilidad, análisis local, modelos, cuarentena y límites.', 'FAQ', 'Preguntas frecuentes', 'CyberShield 4.0 está en desarrollo. Las respuestas distinguen código, paquetes publicados y capacidades verificadas.', [('¿Está disponible CyberShield 4.0?', 'No. El plan del repositorio elige la base raíz 0.5 como candidata. La release pública anterior es 0.4.0 experimental.'), ('¿Sustituye a un antivirus?', 'No. No garantiza detección exhaustiva, protección continua, bloqueo previo a la ejecución ni prevención de ransomware. Mantén activadas las protecciones del sistema.'), ('¿Funciona sin conexión?', 'Los controles locales pueden funcionar sin conexión cuando los recursos están disponibles. Preparar modelos ausentes puede requerir conexión. El sitio y las descargas usan GitHub.'), ('¿Usa OpenAI?', 'No se identifica una API OpenAI en la candidata raíz. MiniLM dirige preguntas a fichas locales; no es un asistente generativo general.'), ('¿Android tiene soporte?', 'No. Android no tiene soporte; el prototipo está archivado y no se distribuye ninguna aplicación Android.'), ('¿Cómo informar de falso positivo o vulnerabilidad?', 'Usa GitHub Issues para problemas no sensibles. Para vulnerabilidades, sigue SECURITY.md y el canal privado de GitHub; no envíes archivos sospechosos ni datos personales.')]),
   "about": ('Acerca de CyberShield', 'Proyecto open source en desarrollo: análisis local, límites transparentes y control del usuario.', 'Acerca de', 'Un proyecto open source en desarrollo', 'CyberShield es un proyecto individual/open source en un repositorio público, con código original GPL-3.0-only y licencias de terceros separadas. No se presenta como antivirus certificado ni empresa de seguridad.', [('Propósito', 'Ayudar a revisar archivos, enlaces y eventos locales con resultados comprensibles y límites visibles.'), ('Arquitectura', 'El cliente de escritorio CyberShield 4.0 es compatible con Windows 10/11 y Ubuntu. macOS y Android no tienen soporte.'), ('Desarrollo', 'El alcance de la versión 4.0 se limita a Windows 10/11 y Ubuntu; no se anuncian otros puertos.'), ('Contacto', 'GitHub es el canal público verificable de código, incidencias, releases y política de seguridad. No se presenta otro perfil como verificado aquí.')]),
@@ -76,7 +102,6 @@ DATA = {
   "android": ('CyberShield لنظام Android — غير مدعوم', 'لا يدعم CyberShield 4.0 نظام Android.', 'منصة غير مدعومة', 'Android — غير مدعوم', 'لا يوفر CyberShield 4.0 تطبيق Android. حُفظ النموذج الأولي وأوقف تأهيله وتوزيعه.', [('التطبيق', 'لا يُدعم ولا يُوزع تطبيق CyberShield لنظام Android.'), ('النموذج الأولي', 'حُفظ النموذج الأولي وأدوات البناء خارج المستودع قبل إزالتها.'), ('تحليل APK', 'يمكن لمحرك سطح المكتب فحص ملف APK على Windows أو Ubuntu؛ وهذا لا يعني دعم تطبيق Android.')]),
 "extension": ("إضافة CyberShield للمتصفح — النطاق", "إضافة Chromium تاريخية منفصلة عن Native Messaging على Windows.", "مكوّن · الإضافة", "إضافة المتصفح — تجريبية", "يتوفر ZIP للإضافة v2.2.1 منفصلًا. يختلف توافق المتصفح عن نطاق الموصل الأصلي.", [("الفحص والتنقل", "يمكن لكود Chromium فحص بعض التبويبات والروابط وتحويل بعض تنقلات GET الرئيسية إلى صفحة تحقق محلية عند التفعيل. لا يغطي DNS أو الاتصالات القائمة أو الموارد الفرعية أو POST أو WebSockets أو تغييرات الصفحة الداخلية."), ("المراسلة الأصلية", "الموصل الأصلي المحدد هو Windows Native Messaging. يعتمد الفحص التلقائي على الصلاحيات والمتصفح والملف الشخصي وتثبيت المضيف. لا تستنتج دعم Firefox أو Linux."), ("البريد", "قد تقرأ الإضافة النص الظاهر لبعض واجهات البريد عند الطلب. تتغير الواجهات؛ ولا تصادق المرسل ولا تفحص محتوى المرفقات."), ("الإصدار", "يحتوي الإصدار v2.2.1 على ZIP وبصمة SHA-256 منشورة من GitHub. تحقق من الإصدار والبصمة؛ ولا تثبت البصمة هوية الناشر.")]),
   "downloads": ('تنزيلات CyberShield — النطاق الرسمي', 'يستهدف CyberShield 4.0 نظامي Windows 10/11 وUbuntu. لم يُنشر مثبّت أو حزمة 4.0.', 'التنزيلات', 'لا يوجد توزيع CyberShield 4.0', 'يشمل الدعم الرسمي Windows 10/11 وUbuntu. الملفات الأقدم تاريخية وليست توزيعاً لـ4.0. لا يُعرض APK لنظام Android.', [('النطاق', 'Windows 10/11: مدعوم. Ubuntu: مدعوم. macOS وAndroid: غير مدعومين.'), ('الملفات التاريخية', 'تبقى إصدارات Windows وDebian الأقدم ملفات تاريخية وليست إصدار 4.0.'), ('السلامة', 'يتحقق SHA-256 من البايتات لكنه ليس توقيعاً للناشر.')]),
-"gallery": ("معرض CyberShield — مصدر الصور", "لقطات تاريخية ورسم متجهي، وليست واجهة 4.0.", "المعرض", "صور موضّح مصدرها", "لا تتوفر لقطة شاشة لـ CyberShield 4.0. تعرض صور الواجهات أجيالًا تجريبية سابقة وبيانات اختبار.", [("desk0 إلى desk3", "لقطات سطح مكتب تاريخية؛ تظهر إحدى الشاشات CyberShield 3.0 صراحة. تعرض كمعاينات تجريبية ببيانات اختبار، لا كدليل على وظائف 4.0."), ("app.png", "معاينة سطح مكتب قديمة تحمل علامة v0.4 وبيانات تجريبية. لم يثبت رقم البناء أو تاريخ الالتقاط."), ("hero.svg", "رسم متجهي ترويجي للموقع؛ ليس لقطة تطبيق."), ("ملفات page*.png أخرى", "موارد توثيق قديمة لا تعرض كصور 4.0؛ مصدرها وبناؤها غير محددين بما يكفي.")]),
   "guide": ('دليل CyberShield — تثبيت آمن', 'أدلة تميز الإصدارات التجريبية الأقدم عن المنصات التي لا تتوفر لها حزمة.', 'التوثيق', 'أدلة التثبيت والاستخدام', 'تنطبق الخطوات على المكوّن والإصدار المحددين فقط. استخدم ملفات اختبار غير ضارة وأبق حماية النظام مفعّلة.', [('قبل التنزيل', 'تحقق من الوسم والإصدار والمنصة والحجم وSHA-256. تطابق البصمة يقارن البايتات بمرجع؛ ولا يثبت هوية الناشر وحده. توصف حزم Windows وLinux الأقدم بأنها غير موقعة.'), ('Windows v0.4.0', 'نزّل من إصدار GitHub v0.4.0 فقط وقارن SHA-256 لملف MSI. الحزمة قديمة وتجريبية وغير موقعة؛ ولا تحدد حالة المرشح 4.0.'), ('Linux v0.4.0-linux', 'حزمة DEB amd64 تجريبية ومسار الحزم يستهدف Debian 12. تحقق من الإصدار والبصمة. لا تتوفر RPM/AppImage أو توزيعات أخرى معلنة.'), ('المنصات', 'Windows 10/11 وUbuntu مدعومان. macOS وAndroid غير مدعومين. لم تنشر حزمة CyberShield 4.0.'), ('النتائج والعزل', 'عدم وجود مؤشرات لا يصادق على سلامة الملف. الحالة الجزئية تعني عدم اكتمال بعض الفحوص. تحقق من العنصر واحتفظ بنسخة مستقلة قبل العزل أو الاستعادة.')]),
   "faq": ('الأسئلة الشائعة — الإصدارات والمنصات والأمان', 'إجابات حول التوفر والتحليل المحلي والنماذج والعزل والقيود.', 'الأسئلة الشائعة', 'أسئلة شائعة', 'CyberShield 4.0 قيد التطوير. تميز الإجابات بين الشيفرة والحزم المنشورة والقدرات المثبتة.', [('هل يتوفر CyberShield 4.0؟', 'لا. اختارت خطة المستودع قاعدة 0.5 مرشحًا. الإصدار العام الأقدم هو 0.4.0 التجريبي.'), ('هل يستبدل برنامج مكافحة الفيروسات؟', 'لا. لا يضمن الاكتشاف الشامل أو الحماية المستمرة أو الحظر قبل التنفيذ أو منع الفدية. أبق حماية النظام مفعّلة.'), ('هل يعمل دون اتصال؟', 'يمكن للفحوص المحلية العمل بعد توفر الموارد المطلوبة. قد يتطلب تجهيز النماذج الناقصة اتصالًا. يستخدم الموقع والتنزيل GitHub.'), ('هل يستخدم OpenAI؟', 'لم يُحدد API لـ OpenAI في المرشح الجذري. يوجه MiniLM الأسئلة إلى بطاقات محلية؛ وليس مساعدًا توليديًا عامًا.'), ('هل نظام Android مدعوم؟', 'لا. Android غير مدعوم؛ النموذج الأولي محفوظ ولا يوزع تطبيق Android.'), ('كيف أبلغ عن كشف خاطئ أو ثغرة؟', 'استخدم GitHub Issues للمشكلات غير الحساسة. اتبع SECURITY.md وقناة GitHub الخاصة للثغرات؛ ولا ترسل ملفات مشبوهة أو بيانات شخصية.')]),
   "about": ('حول CyberShield', 'مشروع مفتوح المصدر قيد التطوير: تحليل محلي وقيود واضحة وتحكم للمستخدم.', 'حول المشروع', 'مشروع مفتوح المصدر قيد العمل', 'CyberShield مشروع فردي مفتوح المصدر في مستودع عام. الشيفرة الأصلية GPL-3.0-only مع تراخيص منفصلة للمكونات الأخرى. لا يُعرض كمضاد فيروسات معتمد أو شركة أمنية.', [('الهدف', 'مساعدة المستخدم على فحص ملفات وروابط وأحداث محلية بنتائج مفهومة وحدود واضحة.'), ('المعمارية', 'يدعم عميل CyberShield 4.0 لسطح المكتب Windows 10/11 وUbuntu. لا يدعم macOS وAndroid.'), ('التطوير', 'يقتصر نطاق 4.0 على Windows 10/11 وUbuntu؛ ولا يوجد إعلان عن منصات أخرى.'), ('التواصل', 'GitHub هو القناة العامة القابلة للتحقق للشيفرة والمشكلات والإصدارات وسياسة الأمان. لا نعرض ملفات اجتماعية أخرى كمتحقق منها.')]),
@@ -141,6 +166,11 @@ def relative_page(lang: str, page: str) -> str:
     return href(lang, page)
 
 def page_meta(lang: str, page: str):
+    if page == "architecture":
+        return ARCH_META[lang]
+    if page in MANUAL_META[lang]:
+        title, description, *_ = MANUAL_META[lang][page]
+        return title, description
     title, desc, *_ = DATA[lang][page]
     return title, desc
 
@@ -153,17 +183,20 @@ def rel_and_sri(filename: str, lang: str):
 def header(lang: str, page: str):
     n = NAV[lang]
     home = href(lang, "index")
-    labels = {"home":n[0], "product":n[1], "windows":"Windows", "linux":"Ubuntu", "macos":"macOS", "android":"Android", "extension":{"fr":"Extension navigateur","en":"Browser extension","es":"Extensi\u00f3n del navegador","ar":"\u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0645\u062a\u0635\u0641\u062d"}[lang], "gallery":{"fr":"Galerie","en":"Gallery","es":"Galer\u00eda","ar":"\u0645\u0639\u0631\u0636 \u0627\u0644\u0635\u0648\u0631"}[lang], "guide":n[3], "downloads":n[4], "faq":LABELS[lang]["faq"], "about":n[5], "security":{"fr":"S\u00e9curit\u00e9","en":"Security","es":"Seguridad","ar":"\u0627\u0644\u0623\u0645\u0627\u0646"}[lang]}
+    labels = {"home":n[0], "product":n[1], "architecture":{"fr":"Fonctionnement","en":"How it works","es":"Funcionamiento","ar":"آلية العمل"}[lang], "windows":"Windows 10/11", "linux":"Ubuntu", "macos":{"fr":"macOS · non supporté","en":"macOS · unsupported","es":"macOS · no compatible","ar":"macOS · غير مدعوم"}[lang], "android":{"fr":"Android · non supporté","en":"Android · unsupported","es":"Android · no compatible","ar":"Android · غير مدعوم"}[lang], "extension":{"fr":"Extension navigateur","en":"Browser extension","es":"Extensión del navegador","ar":"إضافة المتصفح"}[lang], "gallery":{"fr":"Captures d’écran","en":"Screenshots","es":"Capturas","ar":"لقطات الشاشة"}[lang], "downloads":n[4], "faq":LABELS[lang]["faq"], "about":n[5], "security":{"fr":"Sécurité","en":"Security","es":"Seguridad","ar":"الأمان"}[lang]}
+    labels.update(MANUAL_NAV[lang])
     def nav_link(label, slug):
         current = ' aria-current="page"' if slug == page else ""
         return f'<a href="{href(lang,slug)}"{current}>{esc(label)}</a>'
-    mobile_items = [(labels["home"], "index")] + [(labels[k], k) for k in ("product","windows","linux","macos","android","extension","gallery","guide","downloads","faq","about","security")]
+    mobile_items = [(labels["home"], "index")] + [(labels[k], k) for k in ("product","architecture","windows","linux","macos","android","extension","gallery","guide","install","update","latest","changelog","troubleshooting","downloads","faq","about","security")]
     mobile_links = "".join(nav_link(label, slug) for label,slug in mobile_items)
-    desktop_items = [(labels["home"], "index")] + [(labels[k], k) for k in ("product","extension","gallery","guide","downloads","faq","about","security")]
-    links = "".join(nav_link(label, slug) for label,slug in desktop_items)
-    platform_label = {"fr":"Plateformes","en":"Platforms","es":"Plataformas","ar":"\u0627\u0644\u0645\u0646\u0635\u0627\u062a"}[lang]
+    platform_label = {"fr":"Plateformes","en":"Platforms","es":"Plataformas","ar":"المنصات"}[lang]
+    resources_label = {"fr":"Explorer","en":"Explore","es":"Explorar","ar":"استكشف"}[lang]
     platform_links = "".join(nav_link(labels[k], k) for k in ("windows","linux","macos","android"))
-    desktop_links = links.replace(nav_link(labels["product"], "product"), nav_link(labels["product"], "product") + f'<details class="platform-menu"><summary>{esc(platform_label)}</summary><div>{platform_links}</div></details>')
+    resource_links = "".join(nav_link(labels[k], k) for k in ("architecture","extension","gallery","guide","install","update","latest","changelog","troubleshooting","downloads","faq","about","security"))
+    desktop_links = "".join((nav_link(labels["home"],"index"), nav_link(labels["product"],"product"),
+        f'<details class="menu"><summary>{esc(platform_label)}</summary><div>{platform_links}</div></details>',
+        f'<details class="menu"><summary>{esc(resources_label)}</summary><div>{resource_links}</div></details>'))
     selector = "".join(f'<option value="{esc(locale_href(lang,l,page))}"'+(" selected" if l==lang else "")+f'>{label}</option>' for l,label in (("fr","Français"),("en","English"),("es","Español"),("ar","العربية")))
     return f'''<a class="skip" href="#main">{esc({"fr":"Aller au contenu","en":"Skip to content","es":"Ir al contenido","ar":"تجاوز إلى المحتوى"}[lang])}</a>
 <header class="site-header"><div class="wrap header-row"><a class="brand" href="{home}"><img src="{asset(lang,'icon.svg')}" width="40" height="40" alt=""><span>CyberShield</span></a>
@@ -173,9 +206,74 @@ def header(lang: str, page: str):
 
 def footer(lang: str):
     t = LABELS[lang]
-    msg = {"fr":"Projet open source individuel · aucune certification de sécurité annoncée.","en":"Individual open-source project · no security certification claimed.","es":"Proyecto individual open source · no se afirma certificación de seguridad.","ar":"مشروع فردي مفتوح المصدر · لا ندّعي شهادة أمنية."}[lang]
-    social={"fr":"Profil GitHub","en":"GitHub profile","es":"Perfil de GitHub","ar":"\u0645\u0644\u0641 GitHub"}[lang]
-    return f'''<footer class="site-footer"><div class="wrap"><div class="footer-grid"><div><a class="brand" href="{href(lang,'index')}"><img src="{asset(lang,'icon.svg')}" width="34" height="34" alt=""><span>CyberShield</span></a><p>{esc(msg)}</p></div><div><h2>{esc(t['footer'])}</h2><a href="{REPO}">{esc(t['repo'])}</a><a href="{REPO}/issues">{esc(t['issues'])}</a><a href="{REPO}/blob/main/SECURITY.md">{esc(t['security'])}</a><a href="{REPO}/blob/main/LICENSE">{esc(t['license'])}</a></div><div><h2>{esc(NAV[lang][2])}</h2>{''.join(f'<a href="{href(lang,s)}">{label}</a>' for s,label in (("windows","Windows 10/11"),("linux","Ubuntu"),("extension","Extension")))}<h2>{esc(social)}</h2><a href="https://github.com/oussamaouchefounedim-spec">GitHub · oussamaouchefounedim-spec</a></div></div><div class="footer-note">© CyberShield · GPL-3.0-only · <a href="{href(lang,'security')}">{esc(t['security'])}</a> · <a href="{href(lang,'faq')}">FAQ</a></div></div></footer>'''
+    labels = {
+        "fr": ("Projet open source individuel · aucune certification de sécurité annoncée.", "Explorer", "Code source", "Compatibilité", "© CyberShield · GPL-3.0-only"),
+        "en": ("Individual open-source project · no security certification claimed.", "Explore", "Source code", "Compatibility", "© CyberShield · GPL-3.0-only"),
+        "es": ("Proyecto individual de código abierto · no se afirma certificación de seguridad.", "Explorar", "Código fuente", "Compatibilidad", "© CyberShield · GPL-3.0-only"),
+        "ar": ("مشروع فردي مفتوح المصدر · لا ندّعي شهادة أمنية.", "استكشف", "الشيفرة المصدرية", "التوافق", "© CyberShield · GPL-3.0-only"),
+    }[lang]
+    year = datetime.now(UTC).year
+    platform_joiner = {"fr": " et ", "en": " and ", "es": " y ", "ar": " و "}[lang]
+    platform_names = platform_joiner.join(PRODUCT_METADATA["supported_platforms"])
+    nav_links = "".join(f'<a href="{href(lang, s)}">{esc(text)}</a>' for s, text in (
+        ("product", NAV[lang][1]),
+        ("architecture", {"fr": "Fonctionnement", "en": "How it works", "es": "Funcionamiento", "ar": "آلية العمل"}[lang]),
+        ("gallery", MANUAL_NAV[lang]["gallery"]),
+        ("guide", MANUAL_NAV[lang]["guide"]),
+        ("install", MANUAL_NAV[lang]["install"]),
+        ("update", MANUAL_NAV[lang]["update"]),
+        ("latest", MANUAL_NAV[lang]["latest"]),
+        ("changelog", MANUAL_NAV[lang]["changelog"]),
+        ("troubleshooting", MANUAL_NAV[lang]["troubleshooting"]),
+        ("security", t["security"]),
+        ("faq", t["faq"]),
+    ))
+    social = social_links_html(lang, include_repository=False, compact=True)
+    return f'''<footer class="site-footer"><div class="wrap"><div class="footer-grid"><section class="footer-brand"><a class="brand" href="{href(lang, 'index')}"><img src="{asset(lang, 'icon.svg')}" width="36" height="36" alt=""><span>CyberShield</span></a><p>{esc(labels[0])}</p><span class="footer-platforms">{esc(labels[3])}: <bdi dir="ltr">{esc(platform_names)}</bdi></span></section><nav aria-label="{esc(labels[1])}"><h2>{esc(labels[1])}</h2>{nav_links}</nav><section><h2>{esc(t['footer'])}</h2><a href="{REPO}">{esc(t['repo'])}</a><a href="{REPO}/issues">{esc(t['issues'])}</a><a href="{REPO}/blob/main/SECURITY.md">{esc(t['security'])}</a><a href="{REPO}/blob/main/LICENSE">{esc(t['license'])}</a></section><section class="footer-social"><h2>{esc(SOCIAL_SITE_COPY[lang]['footer_title'])}</h2>{social}</section></div><div class="footer-note">{esc(labels[4])} <time data-current-year datetime="{year}">{year}</time> · <a href="{href(lang, 'security')}">{esc(t['security'])}</a> · <a href="{href(lang, 'faq')}">{esc(t['faq'])}</a></div></div></footer>'''
+
+
+def social_links_html(lang: str, *, include_repository: bool, compact: bool):
+    cards = []
+    icons = {
+        "github": '<svg viewBox="0 0 24 24" focusable="false"><path d="M12 1.2a10.8 10.8 0 0 0-3.4 21c.5.1.7-.2.7-.5v-2c-3 .7-3.7-1.2-3.7-1.2-.5-1.2-1.2-1.5-1.2-1.5-1-.7.1-.7.1-.7 1 .1 1.7 1.1 1.7 1.1 1 .1.7 1.9 2.8 1.3.1-.8.4-1.3.8-1.6-2.5-.3-5.2-1.2-5.2-5.5 0-1.2.4-2.2 1.1-3-.1-.3-.5-1.4.1-3 0 0 .9-.3 3.1 1.1a10.8 10.8 0 0 1 5.7 0c2.2-1.4 3.1-1.1 3.1-1.1.6 1.6.2 2.7.1 3 .7.8 1.1 1.8 1.1 3 0 4.3-2.7 5.2-5.2 5.5.4.3.8 1 .8 2v3c0 .3.2.6.7.5A10.8 10.8 0 0 0 12 1.2Z"/></svg>',
+        "linkedin": "in",
+        "instagram": '<svg viewBox="0 0 24 24" focusable="false"><rect class="icon-outline" x="3" y="3" width="18" height="18" rx="5"/><circle class="icon-outline" cx="12" cy="12" r="4.2"/><circle cx="17.7" cy="6.5" r="1.1"/></svg>',
+        "tiktok": '<svg viewBox="0 0 24 24" focusable="false"><path d="M14 2h3c.2 2 1.2 3.7 3.5 4.6v3.2a9 9 0 0 1-3.5-1.4v6.8a6.7 6.7 0 1 1-6.7-6.7c.5 0 1 .1 1.4.2v3.5a3.3 3.3 0 1 0 2.3 3.2V2Z"/></svg>',
+    }
+    for social in SOCIAL_LINKS["items"]:
+        name = esc(social["name"])
+        handle = esc(social["handle"])
+        description = esc(social["description"][lang])
+        card_class = "social-card social-card--compact" if compact else "social-card"
+        icon = icons[social["id"]]
+        mark_class = "social-mark social-mark--linkedin" if social["id"] == "linkedin" else "social-mark"
+        cards.append(
+            f'<a class="{card_class} social-card--{social["id"]}" '
+            f'href="{esc(social["url"])}" rel="noopener noreferrer" '
+            f'aria-label="{name}: {handle}"><span class="{mark_class}" aria-hidden="true">'
+            f'{icon}</span><span class="social-copy"><strong>{name}</strong>'
+            f'<span class="social-handle">{handle}</span>'
+            f'<span class="social-description">{description}</span></span>'
+            '<span class="social-arrow" aria-hidden="true">↗</span></a>'
+        )
+    if include_repository:
+        copy = SOCIAL_SITE_COPY[lang]
+        cards.append(
+            f'<a class="social-star" href="{esc(SOCIAL_LINKS["repository_url"])}" '
+            f'rel="noopener noreferrer">★ {esc(copy["github_star"])}</a>'
+        )
+    return '<div class="social-grid">' + "".join(cards) + "</div>"
+
+
+def social_section_html(lang: str):
+    copy = SOCIAL_SITE_COPY[lang]
+    cards = social_links_html(lang, include_repository=True, compact=False)
+    return (
+        '<section class="social-feature band"><div class="wrap section">'
+        f'<div class="social-feature-copy"><p class="eyebrow">04 · {esc(copy["footer_title"])}</p>'
+        f'<h2>{esc(copy["title"])}</h2><p>{esc(copy["body"])}</p></div>'
+        f'{cards}</div></section>'
+    )
 
 def cards(lang: str, blocks):
     return '<div class="cards">'+''.join(f'<article class="card"><span class="eyebrow">{esc(DATA[lang]["index"][2])}</span><h2>{esc(h)}</h2><p>{esc(p)}</p></article>' for h,p in blocks)+'</div>'
@@ -194,41 +292,186 @@ def downloads_html(lang: str):
                   (t["source"], f'<a href="{REPO}/commit/{item["commit"]}">{item["commit"][:12]}</a>'))
         details = "".join(f'<div><dt>{esc(k)}</dt><dd>{v if k == t["source"] else esc(v)}</dd></div>' for k, v in fields)
         badge = t["preview"] if item.get("preview") else t["old"]
-        rows.append(f'''<article class="download-card"><div class="download-head"><span class="badge amber">{esc(badge)}</span><span class="arch">{esc(item['architecture'])} · {esc(item['format'])}</span></div><h2>{esc(item['name'])}</h2><dl>{details}</dl><p class="hash"><b>{esc(t['sha'])}</b><code>{item['sha256']}</code><small>{esc(t['check'])}</small></p><a class="button secondary" href="{url}" rel="noopener">{esc({"fr":"Télécharger depuis GitHub","en":"Download from GitHub","es":"Descargar desde GitHub","ar":"تنزيل من GitHub"}[lang])}</a></article>''')
+        rows.append(f'''<article class="download-card"><div class="download-head"><span class="badge amber">{esc(badge)}</span><span class="arch">{esc(item['architecture'])} · {esc(item['format'])}</span></div><h2>{esc(item['name'])}</h2><dl>{details}</dl><p class="hash"><b>{esc(t['sha'])}</b><code>{item['sha256']}</code><small>{esc(t['check'])}</small></p><a class="button secondary" href="{url}" rel="noopener noreferrer">{esc({"fr":"Télécharger depuis GitHub","en":"Download from GitHub","es":"Descargar desde GitHub","ar":"تنزيل من GitHub"}[lang])}</a></article>''')
     no = {"fr":"Windows 10/11 et Ubuntu sont supportés; macOS et Android ne le sont pas. Aucun paquet CyberShield 4.0 n’est publié.", "en":"Windows 10/11 and Ubuntu are supported; macOS and Android are not. No CyberShield 4.0 package is published.", "es":"Windows 10/11 y Ubuntu tienen soporte; macOS y Android no. No se ha publicado ningún paquete CyberShield 4.0.", "ar":"يدعم Windows 10/11 وUbuntu؛ ولا يدعم macOS وAndroid. لم تُنشر حزمة CyberShield 4.0."}[lang]
     sig_note = {"fr":"Une empreinte concordante ne constitue pas une signature numérique et ne prouve pas l’identité de l’éditeur.", "en":"A matching checksum is not a digital signature and does not prove publisher identity.", "es":"Una huella coincidente no es una firma digital ni demuestra la identidad del editor.", "ar":"تطابق البصمة لا يُعد توقيعًا رقميًا ولا يثبت هوية الناشر."}[lang]
     return '<div class="download-grid">'+''.join(rows)+'</div><aside class="callout warning"><strong>'+esc(no)+'</strong><p>'+esc(t['check'])+'. '+esc(sig_note)+'</p></aside>'
 
 def gallery_html(lang: str):
-    notes={"fr":["Capture réelle · CyberShield 3.0 Preview · français · données de test","Capture réelle · CyberShield 3.0 Preview · anglais · données de test","Capture réelle · CyberShield 3.0 Preview · arabe · données de test","Capture réelle · CyberShield 3.0 Preview · espagnol · données de test","Capture réelle ancienne · étiquette v0.4 · build exact non établi","Illustration vectorielle promotionnelle · pas une capture"],"en":["Real screenshot · CyberShield 3.0 Preview · French · test data","Real screenshot · CyberShield 3.0 Preview · English · test data","Real screenshot · CyberShield 3.0 Preview · Arabic · test data","Real screenshot · CyberShield 3.0 Preview · Spanish · test data","Older real screenshot · v0.4 label · exact build unknown","Promotional vector illustration · not a screenshot"],"es":["Captura real · CyberShield 3.0 Preview · francés · datos de prueba","Captura real · CyberShield 3.0 Preview · inglés · datos de prueba","Captura real · CyberShield 3.0 Preview · árabe · datos de prueba","Captura real · CyberShield 3.0 Preview · español · datos de prueba","Captura real antigua · etiqueta v0.4 · build exacto desconocido","Ilustración vectorial promocional · no es captura"],"ar":["لقطة حقيقية · CyberShield 3.0 Preview · الفرنسية · بيانات اختبار","لقطة حقيقية · CyberShield 3.0 Preview · الإنجليزية · بيانات اختبار","لقطة حقيقية · CyberShield 3.0 Preview · العربية · بيانات اختبار","لقطة حقيقية · CyberShield 3.0 Preview · الإسبانية · بيانات اختبار","لقطة حقيقية أقدم · علامة v0.4 · البناء الدقيق غير معروف","رسم متجهي ترويجي · ليس لقطة شاشة"]}[lang]
-    names = {"fr":["Capture CyberShield 3.0","Aper\u00e7u du bureau","Aper\u00e7u du bureau","Aper\u00e7u du bureau","Aper\u00e7u v0.4","Illustration du bouclier"],"en":["CyberShield 3.0 screenshot","Desktop preview","Desktop preview","Desktop preview","v0.4 preview","Shield illustration"],"es":["Captura de CyberShield 3.0","Vista de escritorio","Vista de escritorio","Vista de escritorio","Vista v0.4","Ilustraci\u00f3n del escudo"],"ar":["\u0644\u0642\u0637\u0629 CyberShield 3.0","\u0645\u0639\u0627\u064a\u0646\u0629 \u0633\u0637\u062d \u0627\u0644\u0645\u0643\u062a\u0628","\u0645\u0639\u0627\u064a\u0646\u0629 \u0633\u0637\u062d \u0627\u0644\u0645\u0643\u062a\u0628","\u0645\u0639\u0627\u064a\u0646\u0629 \u0633\u0637\u062d \u0627\u0644\u0645\u0643\u062a\u0628","\u0645\u0639\u0627\u064a\u0646\u0629 v0.4","\u0631\u0633\u0645 \u0627\u0644\u062f\u0631\u0639"]}[lang]
-    images=[(filename,names[i]) for i,filename in enumerate(("desk0.png","desk1.png","desk2.png","desk3.png","app.png","hero.svg"))]
-    return '<div class="gallery-grid">'+''.join(f'<figure class="gallery-item"><img src="{asset(lang,img)}" loading="lazy" width="{640 if img=="hero.svg" else 1270}" height="{540 if img=="hero.svg" else 680}" alt="{esc(notes[images.index((img,alt))])}"><figcaption><strong>{esc(alt)}</strong><span>{esc(notes[i])}</span></figcaption></figure>' for i,(img,alt) in enumerate(images))+'</div>'
+    t = MANUAL_LABELS[lang]
+    cards = []
+    for index, key in enumerate(("dashboard", "scan-selection")):
+        title, alt, description = SCREENSHOT_COPY[lang][key]
+        filename = f"assets/screenshots/windows/{key}.jpg"
+        source = asset(lang, filename)
+        cards.append(
+            f'''<figure class="gallery-item"><button class="gallery-open" type="button" data-gallery-index="{index}" data-gallery-src="{source}" data-gallery-alt="{esc(alt)}" data-gallery-caption="{esc(title)}" data-gallery-description="{esc(description)}" aria-label="{esc(t['open'])}: {esc(title)}"><img src="{source}" loading="lazy" width="1182" height="812" alt="{esc(alt)}"></button><figcaption><strong>{esc(title)}</strong><span>{esc(description)}</span><small>{esc(t['windows'])} · {esc(t['version'])} · {esc(t['captured'])}</small></figcaption></figure>'''
+        )
+    dialog_label = {"fr":"Galerie agrandie", "en":"Expanded screenshot gallery", "es":"Galería ampliada", "ar":"معرض الصور المكبر"}[lang]
+    first_title, first_alt, first_description = SCREENSHOT_COPY[lang]["dashboard"]
+    first_source = asset(lang, "assets/screenshots/windows/dashboard.jpg")
+    dialog = f'''<dialog class="lightbox" id="gallery-lightbox" aria-label="{esc(dialog_label)}"><div class="lightbox-panel"><button class="lightbox-close" type="button" data-lightbox-close aria-label="{esc(t['close'])}">×</button><button class="lightbox-step lightbox-prev" type="button" data-lightbox-prev aria-label="{esc(t['previous'])}">←</button><figure><img id="lightbox-image" src="{first_source}" alt="{esc(first_alt)}"><figcaption id="lightbox-caption"><strong>{esc(first_title)}</strong><span>{esc(first_description)}</span></figcaption></figure><button class="lightbox-step lightbox-next" type="button" data-lightbox-next aria-label="{esc(t['next'])}">→</button></div></dialog>'''
+    ubuntu = f'''<aside class="callout warning"><strong>{esc({"fr":"Captures Ubuntu", "en":"Ubuntu screenshots", "es":"Capturas de Ubuntu", "ar":"لقطات Ubuntu"}[lang])}</strong><p>{esc(t['not_captured'])} {esc({"fr":"Les tests CI Ubuntu ne remplacent pas une capture de l’interface graphique.", "en":"Ubuntu CI tests are not a substitute for a desktop UI capture.", "es":"Las pruebas CI de Ubuntu no sustituyen una captura de la interfaz gráfica.", "ar":"لا تعوّض اختبارات CI على Ubuntu لقطة من الواجهة الرسومية."}[lang])}</p></aside>'''
+    return '<div class="gallery-grid">' + "".join(cards) + "</div>" + ubuntu + dialog
+
+
+def manual_html(lang: str, page: str):
+    _, _, kicker, heading, lead = MANUAL_META[lang][page]
+    sections = MANUAL_CONTENT[lang][page]
+    labels = MANUAL_LABELS[lang]
+    toc = "".join(
+        f'<a href="#{page}-topic-{index}">{esc(section["title"])}</a>'
+        for index, section in enumerate(sections, 1)
+    )
+    rendered = []
+    for index, section in enumerate(sections, 1):
+        body = "".join(f'<p>{esc(text)}</p>' for text in section.get("body", ()))
+        if "steps" in section:
+            body += '<ol class="guide-steps">' + "".join(
+                f'<li><h3>{esc(step_title)}</h3><p>{esc(step_body)}</p></li>'
+                for step_title, step_body in section["steps"]
+            ) + "</ol>"
+        if "bullets" in section:
+            body += '<ul class="manual-list">' + "".join(
+                f'<li>{esc(item)}</li>' for item in section["bullets"]
+            ) + "</ul>"
+        if "table" in section:
+            headers, rows = section["table"]
+            body += '<div class="manual-table-wrap"><table class="manual-table"><thead><tr>'
+            body += "".join(f'<th scope="col">{esc(value)}</th>' for value in headers)
+            body += "</tr></thead><tbody>"
+            body += "".join(
+                f'<tr><th scope="row">{esc(row[0])}</th>'
+                + "".join(f"<td>{esc(value)}</td>" for value in row[1:])
+                + "</tr>"
+                for row in rows
+            ) + "</tbody></table></div>"
+        for caption, code in section.get("code", ()):
+            body += f'<div class="manual-code"><h3>{esc(caption)}</h3><pre><code>{esc(code)}</code></pre></div>'
+        for image_key in section.get("images", ()):
+            image_title, image_alt, image_description = SCREENSHOT_COPY[lang][image_key]
+            image_path = asset(lang, f"assets/screenshots/windows/{image_key}.jpg")
+            body += f'<figure class="manual-figure"><img src="{image_path}" loading="lazy" width="1182" height="812" alt="{esc(image_alt)}"><figcaption><strong>{esc(image_title)}</strong><span>{esc(image_description)}</span></figcaption></figure>'
+        rendered.append(
+            f'<section class="manual-section" id="{page}-topic-{index}"><p class="eyebrow">{index:02d} / {len(sections):02d}</p><h2>{esc(section["title"])}</h2>{body}</section>'
+        )
+    keep_in_mind = {"fr":"À retenir", "en":"Keep in mind", "es":"A tener en cuenta", "ar":"تذكّر"}[lang]
+    candidate = {"fr":"Candidate en prépublication", "en":"Prepublication candidate", "es":"Candidata en prepublicación", "ar":"نسخة مرشحة قبل النشر"}[lang]
+    no_package = {"fr":"Aucun package CyberShield 4.0 n’est publié.", "en":"No CyberShield 4.0 package is published.", "es":"No se ha publicado ningún paquete CyberShield 4.0.", "ar":"لم تُنشر حزمة CyberShield 4.0."}[lang]
+    return f'''<main id="main"><section class="page-hero"><div class="wrap page-hero-grid"><div><p class="eyebrow">{esc(kicker)}</p><h1>{esc(heading)}</h1><p class="lead">{esc(lead)}</p></div><div class="hero-side-card"><span class="status-kicker">{esc(keep_in_mind)}</span><strong>{esc(candidate)}</strong><p>{esc(no_package)}</p></div></div></section><div class="wrap manual-layout"><aside class="manual-toc"><strong>{esc(labels['contents'])}</strong><nav aria-label="{esc(labels['contents'])}">{toc}</nav></aside><div class="manual-content">{"".join(rendered)}</div></div></main>'''
+
 
 def home_platforms(lang: str):
-    {"fr":"Statut vérifié","en":"Reviewed status","es":"Estado revisado","ar":"حالة المراجعة"}[lang]
-    return '<div class="platform-grid">'+''.join(f'<a class="platform-card" href="{href(lang,s)}"><span class="platform-icon">{name[0]}</span><h3>{name}</h3><p>{esc(text)}</p><span class="text-link">{esc(LABELS[lang]["read"])} →</span></a>' for (name,text),s in zip(PLATFORM[lang],("windows","linux","macos","android")))+'</div>'
+    return '<div class="platform-grid supported-grid">'+''.join(
+        f'<a class="platform-card" href="{href(lang,slug)}"><span class="platform-icon" aria-hidden="true">{icon}</span><span class="platform-status">{esc({"fr":"Supporté","en":"Supported","es":"Compatible","ar":"مدعوم"}[lang])}</span><h3>{esc(name)}</h3><p>{esc(text)}</p><span class="text-link">{esc(LABELS[lang]["read"])} →</span></a>'
+        for (_, text), slug, icon, name in zip(PLATFORM[lang][:2], ("windows", "linux"), ("W", "U"), PRODUCT_METADATA["supported_platforms"])
+    )+'</div>'
+
+def home_visual_html(lang: str):
+    dashboard_title, dashboard_alt, dashboard_description = SCREENSHOT_COPY[lang]["dashboard"]
+    scan_title, scan_alt, scan_description = SCREENSHOT_COPY[lang]["scan-selection"]
+    note = {
+        "fr": "Captures réelles Windows · aucun résultat d’analyse n’est montré.",
+        "en": "Real Windows captures · no scan result is shown.",
+        "es": "Capturas reales de Windows · no se muestra ningún resultado.",
+        "ar": "لقطات Windows حقيقية · لا تعرض أي نتيجة فحص.",
+    }[lang]
+    dashboard_path = asset(lang, "assets/screenshots/windows/dashboard.jpg")
+    scan_path = asset(lang, "assets/screenshots/windows/scan-selection.jpg")
+    image_note = MANUAL_LABELS[lang]["image_note"]
+    version = MANUAL_LABELS[lang]["version"]
+    captured = MANUAL_LABELS[lang]["captured"]
+    windows = MANUAL_LABELS[lang]["windows"]
+    return (
+        '<div class="hero-visual hero-captures">'
+        f'<figure class="hero-capture hero-capture-main"><img src="{dashboard_path}" '
+        f'width="1182" height="812" fetchpriority="high" decoding="async" alt="{esc(dashboard_alt)}">'
+        f'<figcaption><strong>{esc(dashboard_title)}</strong><span>{esc(dashboard_description)}</span>'
+        f'<small>{esc(windows)} · {esc(version)} · {esc(captured)} · {esc(image_note)}</small></figcaption></figure>'
+        f'<figure class="hero-capture hero-capture-secondary"><img src="{scan_path}" '
+        f'width="1182" height="812" loading="lazy" decoding="async" alt="{esc(scan_alt)}">'
+        f'<figcaption><strong>{esc(scan_title)}</strong><span>{esc(scan_description)}</span>'
+        f'</figcaption></figure><p class="hero-capture-note">{esc(note)}</p></div>'
+    )
+
+
+def home_html(lang: str):
+    h=HOME[lang]
+    version = PRODUCT_METADATA["candidate_version"]
+    supported = PRODUCT_METADATA["supported_platforms"]
+    candidate_eyebrow = {
+        "fr": f"CYBERSHIELD {version} \u00b7 ANALYSE LOCALE",
+        "en": f"CYBERSHIELD {version} \u00b7 LOCAL FILE ANALYSIS",
+        "es": f"CYBERSHIELD {version} \u00b7 AN\u00c1LISIS LOCAL",
+        "ar": f"CYBERSHIELD {version} \u00b7 \u062a\u062d\u0644\u064a\u0644 \u0645\u062d\u0644\u064a",
+    }[lang]
+    platform_label = {
+        "fr": f"{supported[0]} et {supported[1]}",
+        "en": f"{supported[0]} and {supported[1]}",
+        "es": f"{supported[0]} y {supported[1]}",
+        "ar": f"{supported[0]} \u0648{supported[1]}",
+    }[lang]
+    package_note = {
+        "fr": f"Aucun paquet {version} publi\u00e9",
+        "en": f"No {version} package published",
+        "es": f"Sin paquete {version} publicado",
+        "ar": f"\u0644\u0645 \u062a\u064f\u0646\u0634\u0631 \u062d\u0632\u0645\u0629 {version}",
+    }[lang]
+    feature_blocks=DATA[lang]["product"][5]
+    status_items=''.join(f'<li><span>{esc(a)}</span><strong>{esc(b)}</strong></li>' for a,b in h["status"])
+    reasons=''.join(f'<article class="reason-item"><span class="editorial-index">{i:02d}</span><div><h3>{esc(title)}</h3><p>{esc(body)}</p></div></article>' for i,(title,body) in enumerate(h["why"],1))
+    features=''.join(f'<article class="capability"><span class="capability-index">{i:02d}</span><h3>{esc(title)}</h3><p>{esc(body)}</p></article>' for i,(title,body) in enumerate(feature_blocks,1))
+    flow=''.join(f'<li><span>{i:02d}</span><strong>{esc(step)}</strong></li>' for i,step in enumerate(h["flow"],1))
+    next_links=(("architecture",h["next_title"],{"fr":"Voir le parcours du scan.","en":"Follow the scan flow.","es":"Sigue el recorrido del análisis.","ar":"تعرّف على مسار الفحص."}[lang]),("security",LABELS[lang]["security"],{"fr":"Traitement, stockage et limites.","en":"Processing, storage and limits.","es":"Tratamiento, almacenamiento y límites.","ar":"المعالجة والتخزين والقيود."}[lang]),("downloads",NAV[lang][4],{
+        "fr": f"Versions historiques et \u00e9tat {version}.",
+        "en": f"Historical versions and {version} status.",
+        "es": f"Versiones hist\u00f3ricas y estado de {version}.",
+        "ar": f"\u0627\u0644\u0625\u0635\u062f\u0627\u0631\u0627\u062a \u0627\u0644\u0633\u0627\u0628\u0642\u0629 \u0648\u062d\u0627\u0644\u0629 {version}.",
+    }[lang]))
+    exploration=''.join(f'<a class="explore-link" href="{href(lang,slug)}"><span>{esc(title)}</span><p>{esc(desc)}</p><b aria-hidden="true">↗</b></a>' for slug,title,desc in next_links)
+    repo_label=h["repo"]
+    return f'''<main id="main">
+<section class="hero"><div class="wrap hero-inner"><div class="hero-copy"><span class="badge candidate">{esc(h["pill"])}</span><p class="eyebrow">{esc(candidate_eyebrow)}</p><h1>{esc(h["title"])}</h1><p class="lead">{esc(h["lead"])}</p><div class="actions"><a class="button primary" href="{href(lang,'product')}">{esc(h["primary"])} <span aria-hidden="true">→</span></a><a class="button secondary" href="{href(lang,'architecture')}">{esc(h["secondary"])} <span aria-hidden="true">↗</span></a><a class="button text-button" href="{REPO}" rel="noopener noreferrer">{esc(repo_label)}</a></div><div class="hero-trust"><span><i aria-hidden="true"></i>{esc(platform_label)}</span><span>{esc(package_note)}</span></div></div>{home_visual_html(lang)}</div><div class="wrap hero-status"><div><span class="eyebrow">{esc(h["status_title"])}</span><ul>{status_items}</ul></div></div></section>
+<section class="wrap section"><div class="section-heading"><p class="eyebrow">01 · {esc(NAV[lang][1])}</p><h2>{esc(h["features_title"])}</h2><p class="section-lead">{esc(h["features_lead"])}</p></div><div class="capability-grid">{features}</div><p class="section-link"><a href="{href(lang,'product')}">{esc(LABELS[lang]['read'])} →</a></p></section>
+<section class="band"><div class="wrap section"><div class="section-heading"><p class="eyebrow">02 · {esc({"fr":"Principes du projet","en":"Project principles","es":"Principios del proyecto","ar":"مبادئ المشروع"}[lang])}</p><h2>{esc(h["why_title"])}</h2></div><div class="reason-grid">{reasons}</div></div></section>
+<section class="wrap section"><div class="section-heading"><p class="eyebrow">03 · {esc({"fr":"Parcours d’analyse","en":"Analysis flow","es":"Proceso de análisis","ar":"مسار التحليل"}[lang])}</p><h2>{esc(h["flow_title"])}</h2></div><ol class="flow-strip">{flow}</ol><p class="section-link"><a href="{href(lang,'architecture')}">{esc({"fr":"Lire l’explication complète","en":"Read the full explanation","es":"Leer la explicación completa","ar":"اقرأ الشرح الكامل"}[lang])} →</a></p></section>
+<section class="band"><div class="wrap section"><div class="section-heading"><p class="eyebrow">04 · {esc({"fr":"Compatibilité","en":"Compatibility","es":"Compatibilidad","ar":"التوافق"}[lang])}</p><h2>{esc({"fr":"Deux plateformes dans le périmètre officiel","en":"Two platforms in the official scope","es":"Dos plataformas dentro del alcance oficial","ar":"منصتان ضمن النطاق الرسمي"}[lang])}</h2></div>{home_platforms(lang)}</div></section>
+<section class="wrap section"><div class="section-heading"><p class="eyebrow">05 · {esc({"fr":"À explorer","en":"Explore next","es":"Para explorar","ar":"للاستكشاف"}[lang])}</p><h2>{esc(h["next_title"])}</h2></div><div class="explore-grid">{exploration}</div></section>{social_section_html(lang)}</main>'''
+
+def architecture_html(lang: str):
+    d=ARCH[lang]
+    steps=''.join(f'<li class="flow-step"><span class="flow-number">{num}</span><div class="flow-copy"><h3>{esc(title)}</h3><p>{esc(simple)}</p><aside class="limit-note"><b>{esc({"fr":"Frontière","en":"Boundary","es":"Límite","ar":"الحد"}[lang])}</b><span>{esc(limit)}</span></aside></div></li>' for num,title,simple,limit in d["steps"])
+    statuses=''.join(f'<div class="status-row"><code>{esc(name)}</code><p>{esc(text)}</p></div>' for name,text in d["statuses"])
+    stack=''.join(f'<article class="stack-item"><span class="stack-dot" aria-hidden="true"></span><div><h3>{esc(name)}</h3><p>{esc(text)}</p></div></article>' for name,text in d["stack"])
+    related=''.join(f'<a class="explore-link" href="{href(lang,slug)}"><span>{esc(label)}</span><b aria-hidden="true">↗</b></a>' for slug,label in d["links"])
+    return f'''<main id="main"><section class="page-hero"><div class="wrap page-hero-grid"><div><p class="eyebrow">{esc(d["eyebrow"])}</p><h1>{esc(d["title"])}</h1><p class="lead">{esc(d["lead"])}</p></div><div class="hero-side-card"><span class="status-kicker">{esc({"fr":"Principe de lecture","en":"Reading principle","es":"Principio de lectura","ar":"قاعدة القراءة"}[lang])}</span><strong>{esc({"fr":"Incomplet ≠ propre","en":"Incomplete ≠ clean","es":"Incompleto ≠ limpio","ar":"غير مكتمل ≠ سليم"}[lang])}</strong><p>{esc({"fr":"Un contrôle indisponible reste visible dans l’état et les raisons.","en":"An unavailable check remains visible in state and reasons.","es":"Un control no disponible permanece visible en el estado y los motivos.","ar":"يبقى الفحص غير المتاح ظاهرًا في الحالة والأسباب."}[lang])}</p></div></div></section>
+<section class="wrap section architecture-section"><div class="section-heading"><p class="eyebrow">01 · 08</p><h2>{esc(d["flow_title"])}</h2><p class="section-lead">{esc(d["flow_intro"])}</p></div><ol class="architecture-flow">{steps}</ol></section>
+<section class="band"><div class="wrap section"><div class="section-heading"><p class="eyebrow">02 · {esc({"fr":"Contrat de scan","en":"Scan contract","es":"Contrato de análisis","ar":"عقد الفحص"}[lang])}</p><h2>{esc(d["status_title"])}</h2></div><div class="status-table">{statuses}</div></div></section>
+<section class="wrap section"><div class="section-heading"><p class="eyebrow">03 · {esc({"fr":"Composants réels","en":"Actual components","es":"Componentes reales","ar":"المكونات الفعلية"}[lang])}</p><h2>{esc(d["stack_title"])}</h2></div><div class="stack-list">{stack}</div></section>
+<section class="wrap section"><aside class="callout example-callout"><span class="eyebrow">{esc(d["example_title"])}</span><p>{esc(d["example"])}</p></aside><div class="related-block"><h2>{esc(d["links_title"])}</h2><div class="explore-grid">{related}</div></div></section></main>'''
 
 def page_body(lang: str, page: str):
+    if page == "index":
+        return home_html(lang)
+    if page == "architecture":
+        return architecture_html(lang)
+    if page == "gallery":
+        _, _, kicker, heading, lead = MANUAL_META[lang][page]
+        return f'''<main id="main"><section class="page-hero"><div class="wrap page-hero-grid"><div><p class="eyebrow">{esc(kicker)}</p><h1>{esc(heading)}</h1><p class="lead">{esc(lead)}</p></div><div class="hero-side-card"><span class="status-kicker">{esc(MANUAL_LABELS[lang]['demo'])}</span><strong>{esc(MANUAL_LABELS[lang]['version'])}</strong><p>{esc(MANUAL_LABELS[lang]['image_note'])}</p></div></div></section><div class="wrap page-content">{gallery_html(lang)}</div></main>'''
+    if page in MANUAL_CONTENT[lang]:
+        return manual_html(lang, page)
     _title,_desc,kicker,heading,lead,blocks=DATA[lang][page]
     t=LABELS[lang]
-    if page=="index":
-        return f'''<section class="hero"><div class="wrap hero-inner"><div><span class="badge amber">{esc(t['status'])}</span><p class="eyebrow">{esc(kicker)}</p><h1>{esc(heading)}</h1><p class="lead">{esc(lead)}</p><div class="actions"><a class="button primary" href="{href(lang,'product')}">{esc(NAV[lang][1])} →</a><a class="button secondary" href="{href(lang,'guide')}">{esc(NAV[lang][3])}</a></div></div><img class="hero-art" src="{asset(lang,'hero.svg')}" width="640" height="540" alt="{esc(t['illustration'])}"></div></section><section class="wrap section"><div class="section-heading"><p class="eyebrow">01 · {esc(NAV[lang][1])}</p><h2>{esc({"fr":"Ce que le code permet réellement","en":"What the code actually does","es":"Lo que el código hace realmente","ar":"ما تنفذه الشيفرة فعلًا"}[lang])}</h2></div>{cards(lang,blocks)}<p class="section-link"><a href="{href(lang,'product')}">{esc(LABELS[lang]['read'])} →</a></p></section><section class="band"><div class="wrap section"><div class="section-heading"><p class="eyebrow">02 · {esc(t['platforms'])}</p><h2>{esc({"fr":"Compatibilité officielle","en":"Official compatibility","es":"Compatibilidad oficial","ar":"التوافق الرسمي"}[lang])}</h2></div>{home_platforms(lang)}</div></section><section class="wrap section"><aside class="callout"><strong>{esc(t['page_note'])}</strong><p>{esc({"fr":"Un bouton ou un module présent dans le dépôt ne signifie pas qu’un paquet validé existe.","en":"A button or module in the repository does not mean a validated package exists.","es":"Que exista un botón o módulo en el repositorio no significa que haya un paquete validado.","ar":"وجود زر أو وحدة في المستودع لا يعني توفر حزمة موثقة."}[lang])}</p></aside></section></main>'''
     if page=="downloads":
         extra=downloads_html(lang)
     elif page=="gallery":
         extra=gallery_html(lang)
     elif page=="faq":
-        extra=''.join(f'<details class="faq-item"><summary>{esc(h)}</summary><p>{esc(p)}</p></details>' for h,p in blocks)
-        followups={
-            "fr":[("CyberShield est-il gratuit ?", "Le dépôt indique la licence GPL-3.0-only. Consultez le texte de la licence pour ses conditions."), ("Comment recevoir les mises à jour ?", "Aucun mécanisme de mise à jour automatique n’est documenté comme disponible. Consultez les releases GitHub et vérifiez les empreintes avant installation.")],
-            "en":[("Is CyberShield free to use?", "The repository specifies GPL-3.0-only. Read the license text for its terms."), ("How do I get updates?", "No automatic update mechanism is documented as available. Check GitHub releases and verify the published digests before installation.")],
-            "es":[("¿CyberShield es gratuito?", "El repositorio indica GPL-3.0-only. Consulta el texto de la licencia para conocer sus condiciones."), ("¿Cómo recibo actualizaciones?", "No se documenta un mecanismo de actualización automática disponible. Consulta las releases de GitHub y verifica las huellas publicadas antes de instalar.")],
-            "ar":[("هل CyberShield مجاني؟", "يحدد المستودع ترخيص GPL-3.0-only. راجع نص الترخيص لمعرفة شروطه."), ("كيف أتلقى التحديثات؟", "لا توجد آلية تحديث تلقائي موثقة على أنها متاحة. راجع إصدارات GitHub وتحقق من البصمات المنشورة قبل التثبيت.")]
-        }
-        extra+=''.join(f'<details class="faq-item"><summary>{esc(h)}</summary><p>{esc(p)}</p></details>' for h,p in followups[lang])
+        extra='<div class="faq-list">'+''.join(f'<details class="faq-item"><summary><span class="faq-number">{i:02d}</span><span>{esc(h)}</span><span class="faq-chevron" aria-hidden="true">+</span></summary><p>{esc(p)}</p></details>' for i,(h,p) in enumerate(FAQ[lang],1))+'</div>'
     elif page=="windows":
-        extra='<div class="actions"><a class="button secondary" href="'+href(lang,'downloads')+'">'+esc(NAV[lang][4])+' →</a></div>'
+        extra='<div class="platform-action"><span class="badge supported-badge">'+esc({"fr":"Windows 10/11 · supporté","en":"Windows 10/11 · supported","es":"Windows 10/11 · compatible","ar":"Windows 10/11 · مدعوم"}[lang])+'</span><a class="button secondary" href="'+href(lang,'downloads')+'">'+esc(NAV[lang][4])+' →</a></div>'+cards(lang,blocks)
+    elif page=="linux":
+        extra='<div class="platform-action"><span class="badge supported-badge">'+esc({"fr":"Ubuntu · supporté","en":"Ubuntu · supported","es":"Ubuntu · compatible","ar":"Ubuntu · مدعوم"}[lang])+'</span><a class="button secondary" href="'+href(lang,'downloads')+'">'+esc(NAV[lang][4])+' →</a></div>'+cards(lang,blocks)
     elif page=="guide":
         extra='<ol class="guide-steps">'+''.join(f'<li><h2>{esc(h)}</h2><p>{esc(p)}</p></li>' for h,p in blocks)+'</ol>'
         guide_note=GUIDE_NOTE[lang]
@@ -236,32 +479,59 @@ def page_body(lang: str, page: str):
 sudo apt install ./CyberShield-Linux-amd64.deb
 </code></pre><p>{esc({ "fr":"La commande de retrait concerne uniquement le paquet construit par linux/package.sh (Package: cybershield).", "en":"The removal command applies only to a package built by linux/package.sh (Package: cybershield).", "es":"El comando de retirada aplica solo a paquetes creados por linux/package.sh (Package: cybershield).", "ar":"\u064a\u0646\u0637\u0628\u0642 \u0623\u0645\u0631 \u0627\u0644\u0625\u0632\u0627\u0644\u0629 \u0641\u0642\u0637 \u0639\u0644\u0649 \u062d\u0632\u0645\u0629 \u0623\u0646\u0634\u0626\u062a \u0628\u0648\u0627\u0633\u0637\u0629 linux/package.sh (Package: cybershield)."}[lang])}</p><pre><code>sudo apt remove cybershield</code></pre></aside><figure class="guide-shot"><img src="{asset(lang,'desk0.png')}" loading="lazy" width="1270" height="680" alt="{esc({"fr":"Ancienne interface CyberShield 3.0 Preview en français avec données de test","en":"Older CyberShield 3.0 Preview interface in French with test data","es":"Interfaz anterior CyberShield 3.0 Preview en francés con datos de prueba","ar":"واجهة CyberShield 3.0 Preview أقدم بالفرنسية وبيانات اختبار"}[lang])}"><figcaption>{esc({"fr":"Capture réelle ancienne de CyberShield 3.0 Preview. Elle n’illustre pas la candidate 4.0.","en":"Older real screenshot from CyberShield 3.0 Preview. It does not show candidate 4.0.","es":"Captura real antigua de CyberShield 3.0 Preview. No muestra la candidata 4.0.","ar":"لقطة حقيقية أقدم من CyberShield 3.0 Preview؛ لا تعرض المرشح 4.0."}[lang])}</figcaption></figure>'''
     else:
-        extra=cards(lang,blocks)
+        if page == "product":
+            extra='<div class="feature-detail-grid">'+''.join(f'<article class="feature-detail"><span class="editorial-index">{i:02d}</span><h2>{esc(item[0])}</h2><p>{esc(item[1])}</p><dl><div><dt>{esc({"fr":"Exemple","en":"Example","es":"Ejemplo","ar":"مثال"}[lang])}</dt><dd>{esc(PRODUCT_NOTES[lang][i-1][0])}</dd></div><div><dt>{esc({"fr":"Limite","en":"Limit","es":"Límite","ar":"الحد"}[lang])}</dt><dd>{esc(PRODUCT_NOTES[lang][i-1][1])}</dd></div></dl></article>' for i,item in enumerate(blocks,1))+'</div>'
+        else:
+            extra='<div class="editorial-list">'+''.join(f'<article class="editorial-item"><span class="editorial-index">{i:02d}</span><div class="editorial-copy"><p class="eyebrow">{esc(kicker)}</p><h2>{esc(h)}</h2><p>{esc(p)}</p></div></article>' for i,(h,p) in enumerate(blocks,1))+'</div>'
+        if page == "security":
+            extra+='<div class="security-detail-grid">'+''.join(f'<article class="security-detail"><p class="eyebrow">{esc({"fr":"Contrôle et limite","en":"Control and boundary","es":"Control y límite","ar":"التحقق والحد"}[lang])}</p><h2>{esc(title)}</h2><p>{esc(body)}</p></article>' for title,body in SECURITY_EXTRA[lang])+'</div>'
     notice=''
     if page in ("macos","android"):
         notice=f'<aside class="callout warning"><strong>{esc(t["unavailable"])}</strong><p>{esc({"fr":"Plateforme non supportée; aucune qualification ni distribution.","en":"Unsupported platform; no qualification or distribution.","es":"Plataforma no compatible; sin cualificación ni distribución.","ar":"منصة غير مدعومة؛ لا تأهيل ولا توزيع."}[lang])}</p></aside>'
-    return f'''<main id="main"><section class="page-hero"><div class="wrap"><p class="eyebrow">{esc(kicker)}</p><h1>{esc(heading)}</h1><p class="lead">{esc(lead)}</p>{notice}</div></section><div class="wrap page-content">{extra}</div></main>'''
+    release_gate=''
+    if page=="security":
+        release_gate=f'<aside class="callout warning release-gate"><span class="eyebrow">{esc({"fr":"État de publication","en":"Publication state","es":"Estado de publicación","ar":"حالة النشر"}[lang])}</span><strong>NO-GO</strong><p>{esc({"fr":"Un risque de dépendance LightGBM reste ouvert; l’autorisation de publication demeure bloquée.","en":"A LightGBM dependency risk remains open; publication authorization remains blocked.","es":"Sigue abierto un riesgo de dependencia de LightGBM; la autorización de publicación permanece bloqueada.","ar":"ما زال خطر تبعية LightGBM مفتوحًا؛ ويظل إذن النشر محظورًا."}[lang])}</p></aside>'
+    related_map={"product":("architecture","security","guide"),"windows":("linux","downloads","guide"),"linux":("windows","downloads","guide"),"macos":("windows","linux","faq"),"android":("windows","linux","faq"),"extension":("guide","security","downloads"),"downloads":("windows","linux","security"),"gallery":("product","guide","about"),"guide":("product","architecture","downloads"),"faq":("architecture","security","about"),"about":("product","architecture","faq"),"security":("architecture","faq","guide")}
+    relabel={"fr":{"architecture":"Fonctionnement","security":"Sécurité","guide":"Guide","downloads":"Téléchargements","product":"Produit","faq":"FAQ","about":"À propos","windows":"Windows 10/11","linux":"Ubuntu"},"en":{"architecture":"How it works","security":"Security","guide":"Guide","downloads":"Downloads","product":"Product","faq":"FAQ","about":"About","windows":"Windows 10/11","linux":"Ubuntu"},"es":{"architecture":"Funcionamiento","security":"Seguridad","guide":"Guía","downloads":"Descargas","product":"Producto","faq":"FAQ","about":"Acerca de","windows":"Windows 10/11","linux":"Ubuntu"},"ar":{"architecture":"آلية العمل","security":"الأمان","guide":"الدليل","downloads":"التنزيلات","product":"المنتج","faq":"الأسئلة الشائعة","about":"حول المشروع","windows":"Windows 10/11","linux":"Ubuntu"}}
+    rels=related_map.get(page,())
+    related_html=f'<div class="related-block"><h2>{esc({"fr":"Pour aller plus loin","en":"Explore next","es":"Seguir explorando","ar":"تابع الاستكشاف"}[lang])}</h2><div class="explore-grid">'+''.join(f'<a class="explore-link" href="{href(lang,s)}"><span>{esc(relabel[lang][s])}</span><b aria-hidden="true">↗</b></a>' for s in rels)+'</div></div>' if rels else ''
+    return f'''<main id="main"><section class="page-hero"><div class="wrap page-hero-grid"><div><p class="eyebrow">{esc(kicker)}</p><h1>{esc(heading)}</h1><p class="lead">{esc(lead)}</p></div><div class="hero-side-card"><span class="status-kicker">{esc({"fr":"À retenir","en":"Keep in mind","es":"A tener en cuenta","ar":"تذكّر"}[lang])}</span><strong>{esc({"fr":"Candidate en qualification","en":"Candidate under qualification","es":"Candidata en cualificación","ar":"مرشح قيد التأهيل"}[lang])}</strong><p>{esc({"fr":"Le code, la distribution et le niveau de validation sont trois choses distinctes.","en":"Code, distribution and qualification status are distinct.","es":"El código, la distribución y la cualificación son aspectos distintos.","ar":"الشيفرة والتوزيع وحالة التأهيل أمور مختلفة."}[lang])}</p></div>{notice}</div></section><div class="wrap page-content">{release_gate}{extra}{related_html}</div></main>'''
 
 def render(lang: str, page: str):
     title,desc=page_meta(lang,page)
     canonical=BASE+(locale_dir(lang) if page=="index" else locale_dir(lang)+page+".html")
     css,css_sri=rel_and_sri("style.css",lang)
+    theme_js,theme_js_sri=rel_and_sri("theme-bootstrap.js",lang)
     js,js_sri=rel_and_sri("language.js",lang)
     dir="rtl" if lang=="ar" else "ltr"
     alt="".join(f'<link rel="alternate" hreflang="{l}" href="{BASE}{locale_dir(l) if page=="index" else locale_dir(l)+page+".html"}">' for l in LOCALES)
     main=page_body(lang,page)
-    if page=="index":
-        main=main.replace('<section class="hero">','<main id="main"><section class="hero">',1)
     content=f'''<!doctype html>
 <html lang="{lang}" dir="{dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{theme_js_sri}' '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark light"><meta name="description" content="{esc(desc)}"><meta name="robots" content="index,follow">
 <title>{esc(title)}</title><link rel="canonical" href="{canonical}">{alt}
 <meta property="og:type" content="website"><meta property="og:site_name" content="CyberShield"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{canonical}"><meta property="og:image" content="{BASE}hero.svg">
-<link rel="icon" href="{asset(lang,'icon.svg')}"><link rel="stylesheet" href="{css}" integrity="{css_sri}"><script defer src="{js}" integrity="{js_sri}"></script></head><body id="top">{header(lang,page)}{main}{footer(lang)}</body></html>'''
+<link rel="icon" href="{asset(lang,'icon.svg')}"><script src="{theme_js}" integrity="{theme_js_sri}"></script><link rel="stylesheet" href="{css}" integrity="{css_sri}"><script defer src="{js}" integrity="{js_sri}"></script></head><body id="top">{header(lang,page)}{main}{footer(lang)}</body></html>'''
     return content
 
 def main():
+    inventory = {
+        "schema_version": 1,
+        "captures": [
+            {
+                **capture,
+                "captions": {
+                    lang: dict(zip(("title", "alt", "description"), SCREENSHOT_COPY[lang][capture["id"]]))
+                    for lang in LOCALES
+                },
+            }
+            for capture in SCREENSHOT_INVENTORY
+        ],
+    }
+    inventory_path = ROOT / "assets" / "screenshots" / "inventory.json"
+    inventory_path.parent.mkdir(parents=True, exist_ok=True)
+    inventory_path.write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     for lang in LOCALES:
         outdir=ROOT if lang=="fr" else ROOT/lang
         outdir.mkdir(parents=True,exist_ok=True)
@@ -269,12 +539,13 @@ def main():
             name="index.html" if page=="index" else page+".html"
             (outdir/name).write_text(render(lang,page),encoding="utf-8",newline="\n")
     css, css_sri = rel_and_sri("style.css", "fr")
+    theme_js, theme_js_sri = rel_and_sri("theme-bootstrap.js", "fr")
     js, js_sri = rel_and_sri("language.js", "fr")
     notfound = f'''<!doctype html>
 <html lang="fr" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{theme_js_sri}' '{js_sri}'; script-src-attr 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark light"><meta name="description" content="Cette adresse CyberShield n’existe pas. Revenez à l’accueil du site."><meta name="robots" content="noindex,follow">
-<title>Page introuvable — CyberShield</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="{css}" integrity="{css_sri}"><script defer src="{js}" integrity="{js_sri}"></script></head><body id="top">{header('fr','index')}<main id="main"><section class="page-hero"><div class="wrap"><p class="eyebrow">Erreur 404</p><h1>Page introuvable</h1><p class="lead">Cette adresse ne correspond à aucune page du site.</p><a class="button primary" href="./">Retour à l’accueil</a></div></section></main>{footer('fr')}</body></html>'''
+<title>Page introuvable — CyberShield</title><link rel="icon" href="./icon.svg"><script src="{theme_js}" integrity="{theme_js_sri}"></script><link rel="stylesheet" href="{css}" integrity="{css_sri}"><script defer src="{js}" integrity="{js_sri}"></script></head><body id="top">{header('fr','index')}<main id="main"><section class="page-hero"><div class="wrap"><p class="eyebrow">Erreur 404</p><h1>Page introuvable</h1><p class="lead">Cette adresse ne correspond à aucune page du site.</p><a class="button primary" href="./">Retour à l’accueil</a></div></section></main>{footer('fr')}</body></html>'''
     (ROOT/"404.html").write_text(notfound,encoding="utf-8",newline="\n")
     urls=[BASE]+[BASE+p+".html" for p in PAGES if p!="index"]
     for lang in LOCALES[1:]:

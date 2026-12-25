@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "captures": [
+    {
+      "id": "dashboard",
+      "file": "assets/screenshots/windows/dashboard.jpg",
+      "media_type": "image/jpeg",
+      "platform": "Windows desktop; exact Windows release not recorded",
+      "product_scope": "CyberShield 4.0 prepublication candidate",
+      "ui_version": "0.5.1 experimental",
+      "app_source_commit": "b38179c93872d0231a73de40809e06cb050efc66",
+      "capture_date": "2026-12-25",
+      "resolution_px": [
+        1182,
+        812
+      ],
+      "ui_locale": "fr",
+      "demo_state": "Fresh isolated profile; no scan history, alerts, or quarantined items",
+      "languages_for_caption": [
+        "fr",
+        "en",
+        "es",
+        "ar"
+      ],
+      "captions": {
+        "fr": {
+          "title": "Vue d’ensemble",
+          "alt": "Vue d’ensemble de CyberShield; données de démonstration vides, sans analyse enregistrée.",
+          "description": "Le tableau affiche zéro fichier analysé, zéro alerte et zéro copie en quarantaine. Le panneau des modules indique SHA-256/YARA chargés v0, EMBER PE32/PE64 actif, Files désactivé et Installations désactivées dans ce profil de démonstration."
+        },
+        "en": {
+          "title": "Overview",
+          "alt": "CyberShield overview with an empty demonstration profile and no saved scans.",
+          "description": "The dashboard shows zero files scanned, zero alerts and zero quarantined copies. Its module panel reports SHA-256/YARA loaded v0, EMBER PE32/PE64 active, Files disabled and Installations disabled in this demo profile."
+        },
+        "es": {
+          "title": "Vista general",
+          "alt": "Vista general de CyberShield con un perfil de demostración vacío y sin análisis guardados.",
+          "description": "El panel muestra cero archivos analizados, cero alertas y cero copias en cuarentena. El estado de módulos indica SHA-256/YARA cargados v0, EMBER PE32/PE64 activo, Files desactivado e Installations desactivado en este perfil de demostración."
+        },
+        "ar": {
+          "title": "نظرة عامة",
+          "alt": "نظرة عامة على CyberShield بملف توضيحي فارغ ومن دون فحوص محفوظة.",
+          "description": "تعرض اللوحة صفر ملفات مفحوصة وصفر تنبيهات وصفر نسخ معزولة. وتعرض حالة الوحدات SHA-256/YARA محمّلين v0، وEMBER PE32/PE64 نشطًا، وFiles متوقفًا وInstallations متوقفة في هذا الملف التوضيحي."
+        }
+      }
+    },
+    {
+      "id": "scan-selection",
+      "file": "assets/screenshots/windows/scan-selection.jpg",
+      "media_type": "image/jpeg",
+      "platform": "Windows desktop; exact Windows release not recorded",
+      "product_scope": "CyberShield 4.0 prepublication candidate",
+      "ui_version": "0.5.1 experimental",
+      "app_source_commit": "b38179c93872d0231a73de40809e06cb050efc66",
+      "capture_date": "2026-12-25",
+      "resolution_px": [
+        1182,
+        812
+      ],
+      "ui_locale": "fr",
+      "demo_state": "Scan choices only; no file selected and no scan results",
+      "languages_for_caption": [
+        "fr",
+        "en",
+        "es",
+        "ar"
+      ],
+      "captions": {
+        "fr": {
+          "title": "Choix d’une analyse",
+          "alt": "Écran Analyses avec les options visibles de l’application candidate.",
+          "description": "L’écran propose l’analyse rapide, un fichier, un dossier ou support USB et le volume personnel. Aucun fichier n’est sélectionné et aucun résultat n’est montré. Le texte de l’application indique une limite de 64 Mio par fichier et précise que les archives restent compressées."
+        },
+        "en": {
+          "title": "Choose a scan",
+          "alt": "The Analysis screen with the options visible in the candidate application.",
+          "description": "The screen offers a quick scan, one file, a folder or USB drive, and the personal volume. No file is selected and no result is shown. The app text states a 64 MiB per-file limit and says archives remain compressed."
+        },
+        "es": {
+          "title": "Elegir un análisis",
+          "alt": "Pantalla Análisis con las opciones visibles de la aplicación candidata.",
+          "description": "La pantalla ofrece análisis rápido, un archivo, una carpeta o unidad USB y el volumen personal. No hay archivo seleccionado ni resultado. El texto indica un límite de 64 MiB por archivo y que los archivos comprimidos permanecen comprimidos."
+        },
+        "ar": {
+          "title": "اختيار الفحص",
+          "alt": "شاشة التحليل مع الخيارات الظاهرة في التطبيق المرشح.",
+          "description": "تعرض الشاشة الفحص السريع وملفًا واحدًا ومجلدًا أو وحدة USB ووحدة المستخدم. لم يُحدد ملف ولم تظهر نتيجة. ويذكر نص التطبيق حدًا قدره 64 MiB لكل ملف وأن الأرشيفات تبقى مضغوطة."
+        }
+      }
+    }
+  ]
+}
