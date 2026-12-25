@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 import offline
 from engine import inspect
 from release_assets import ALLOWED, BRANDING, assets, verify_bundle
+from stage_distribution import SOURCES
 
 
 class TestEmberRelease(unittest.TestCase):
@@ -69,6 +70,19 @@ class TestEmberRelease(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(Path(source).read_bytes())
             verify_bundle(bundle)
+
+    def test_source_stage_includes_runtime_imports(self):
+        required = {
+            "about_dialog.py",
+            "archive_security.py",
+            "contracts.py",
+            "product_metadata.py",
+            "scan_io.py",
+            "social_dialog.py",
+            "social_links.py",
+            "social_promotions.py",
+        }
+        self.assertTrue(required.issubset(set(SOURCES)))
 
     def test_only_ember_for_mz(self):
         with (

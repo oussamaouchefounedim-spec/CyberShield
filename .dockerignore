@@ -17,6 +17,14 @@
 !assets/
 !assets/branding/
 !assets/branding/**
+!about_dialog.py
+!archive_security.py
+!contracts.py
+!product_metadata.py
+!scan_io.py
+!social_dialog.py
+!social_links.py
+!social_promotions.py
 !requirements.txt
 !prepare_models.py
 !linux/
