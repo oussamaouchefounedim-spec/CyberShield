@@ -149,7 +149,7 @@ FAQ = {
 ("Comment suivre le développement ?","Consultez le dépôt GitHub. Les artefacts anciens sont distingués des paquets 4.0, qui ne sont pas publiés. Aucun calendrier n’est annoncé."),
 ("Où trouver le code source ?","Dans le dépôt GitHub lié en haut et en bas de chaque page. Vérifiez branche et commit avant de considérer un changement comme une version publiée.")],
 "en":[
-("What is CyberShield?","An open-source desktop client project for local analysis and signal inspection. Candidate 4.0 is under qualification, not a certified antivirus."),
+("What is CyberShield?","An open-source desktop client project for local analysis and signal inspection. Development is temporarily paused, no stable version is available for download, and no antivirus certification is claimed."),
 ("Who is it for?","People who want to inspect files and understand signals, and developers studying the code. It is not suitable as a workstation’s only protection."),
 ("Which platforms are supported?","Windows 10/11 and Ubuntu. CI tests Python 3.12 and 3.13 on both. No 4.0 package is published."),
 ("How does a scan work?","The client checks the target, reads accessible data, calculates SHA-256 and applies local heuristics. YARA and EMBER depend on active packages; archive checks are bounded."),
@@ -172,7 +172,7 @@ FAQ = {
 ("Is it available on macOS?","No. macOS is unsupported, unqualified and not distributed."),
 ("Is it available on Android?","No Android client is supported or distributed; the prototype is archived outside the repository."),
 ("How do I report a problem?","Open a GitHub issue for non-sensitive problems. For a vulnerability follow SECURITY.md and its private channel; do not attach suspicious files."),
-("How can I follow development?","Review the GitHub repository. Older artifacts are distinguished from unpublished 4.0 packages. No release schedule is announced."),
+("How can I follow development?","Development is temporarily paused. Check the GitHub repository for status; no resumption or release date is announced."),
 ("Where is the source code?","In the GitHub repository linked at the top and bottom of every page. Check branch and commit before treating a change as a published version.")],
 "es":[
 ("¿Qué es CyberShield?","Un proyecto de cliente de escritorio de código abierto para análisis local e inspección de señales. La candidata 4.0 está en cualificación, no es un antivirus certificado."),

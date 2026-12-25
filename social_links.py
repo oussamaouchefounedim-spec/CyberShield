@@ -61,8 +61,8 @@ SOCIAL_LINKS = {
             "id": "instagram",
             "name": "Instagram",
             "icon": "◎",
-            "handle": "ossamafoun",
-            "url": "https://www.instagram.com/ossamafoun/",
+            "handle": "ossamaouchefoun",
+            "url": "https://www.instagram.com/ossamaouchefoun/",
             "description": {
                 "fr": "Coulisses du projet et actualités.",
                 "en": "Project snapshots and updates.",
