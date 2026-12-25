@@ -72,7 +72,18 @@ def sri(path: Path) -> str:
 def resolve_local(page: Path, url: str) -> tuple[Path | None, str]:
     parsed = urlsplit(url)
     if parsed.scheme or parsed.netloc:
-        if parsed.scheme not in {"http", "https"} or parsed.netloc.lower() not in {"github.com", "oussamaouchefounedim-spec.github.io"}:
+        site_host = build_site.BASE.removeprefix("https://").split("/", 1)[0].lower()
+        social_urls = {item["url"] for item in build_site.SOCIAL_LINKS["items"]}
+        social_urls.add(build_site.SOCIAL_LINKS["repository_url"])
+        exact_social_url = url in social_urls
+        approved_site_host = (
+            parsed.scheme == "https"
+            and parsed.netloc.lower() in {"github.com", site_host}
+            and not parsed.username
+            and not parsed.password
+            and parsed.port is None
+        )
+        if not (exact_social_url or approved_site_host):
             raise ValueError(f"external URL format/host not approved: {url}")
         return None, ""
     target = page if not parsed.path else (page.parent / unquote(parsed.path)).resolve()
@@ -130,6 +141,11 @@ def main() -> int:
     for loc in build_site.LOCALES[1:]: pages.append(DOCS / loc / "index.html")
     pages.extend(DOCS / ("" if loc == "fr" else loc + "/") / (slug + ".html")
                  for loc in build_site.LOCALES for slug in build_site.PAGES if slug != "index")
+    metadata = build_site.PRODUCT_METADATA
+    if not metadata["publication_authorized"] and metadata["candidate_package_published"]:
+        fail("candidate package is marked published while release authorization is false")
+    if any(item["tag"] == f"v{metadata['candidate_version']}" for item in build_site.DOWNLOADS):
+        fail("candidate version appears in the historical download catalog")
     expected_page_count = len(build_site.PAGES) * len(build_site.LOCALES) + 1
     if len(pages) != expected_page_count or len(set(pages)) != expected_page_count or any(not p.is_file() for p in pages): fail(f"expected {expected_page_count} generated HTML files ({len(build_site.PAGES)} per locale plus 404)")
     css, js = DOCS / "style.css", DOCS / "language.js"
@@ -157,6 +173,13 @@ def main() -> int:
             for target_lang in build_site.LOCALES:
                 value = build_site.locale_href(lang, target_lang, page_slug)
                 if f'value="{value}"' not in text: fail(f"{rel}: language selector path missing for {target_lang}")
+        if page.name != "404.html":
+            social_urls = [item["url"] for item in build_site.SOCIAL_LINKS["items"]]
+            missing_social = [url for url in social_urls if url not in audit.links]
+            if missing_social:
+                fail(f"{rel}: a configured social profile is missing from the footer")
+            if build_site.SOCIAL_LINKS["repository_url"] not in audit.links:
+                fail(f"{rel}: verified CyberShield repository link is missing")
         csp = " ".join(audit.meta.get("content-security-policy", []))
         if not all(x in csp for x in ("default-src 'none'", "script-src-attr 'none'", "connect-src 'none'")): fail(f"{rel}: required CSP directives missing")
         expected_canonical = build_site.BASE + (("" if lang == "fr" else lang + "/") if page.name == "index.html" else ("" if lang == "fr" else lang + "/") + page.name)
@@ -218,7 +241,11 @@ def main() -> int:
         home = (DOCS / prefix / "index.html").read_text(encoding="utf-8")
         main_content = home.split('<main id="main">', 1)[1].split('</main>', 1)[0]
         if "macOS" in main_content or "Android" in main_content: fail(f"unsupported platforms appear in the {loc} home page content")
-        if "Windows 10/11" not in main_content or "Ubuntu" not in main_content: fail(f"supported platform scope missing from the {loc} home page")
+        if any(platform not in main_content for platform in metadata["supported_platforms"]):
+            fail(f"supported platform scope missing from the {loc} home page")
+        candidate_label = f"CYBERSHIELD {metadata['candidate_version']}"
+        if candidate_label not in main_content:
+            fail(f"candidate version missing from the {loc} home page")
         security = (DOCS / prefix / "security.html").read_text(encoding="utf-8")
         if "LightGBM" not in security or "NO-GO" not in security or "CVE-" in security: fail(f"open dependency risk, privacy boundary or release gate missing from {loc} security page")
         gallery = (DOCS / prefix / "gallery.html").read_text(encoding="utf-8")
@@ -233,6 +260,12 @@ def main() -> int:
     if inventory.get("schema_version") != 1 or len(inventory.get("captures", [])) != 2: fail("screenshot inventory schema or count mismatch")
     for capture in inventory["captures"]:
         image = DOCS / capture["file"]
+        expected_ui_version = f"{metadata['app_ui_version']} experimental"
+        expected_product_scope = f"CyberShield {metadata['candidate_version']} prepublication candidate"
+        if capture.get("ui_version") != expected_ui_version:
+            fail(f"screenshot UI version conflicts with the shared metadata for {capture.get('id')}")
+        if capture.get("product_scope") != expected_product_scope:
+            fail(f"screenshot candidate version conflicts with the shared metadata for {capture.get('id')}")
         if capture.get("media_type") != "image/jpeg" or capture.get("resolution_px") != [1182, 812] or capture.get("languages_for_caption") != list(build_site.LOCALES): fail(f"invalid screenshot inventory metadata for {capture.get('id')}")
         if not image.is_file() or image.stat().st_size > 500_000: fail(f"missing or unexpectedly large screenshot: {capture['file']}")
         image_data = image.read_bytes()
