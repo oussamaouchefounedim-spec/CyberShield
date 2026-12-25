@@ -92,13 +92,6 @@ p = sub(
 )
 sub(
     p,
-    "Icon",
-    Id="CyberShieldIcon",
-    SourceFile="../../dist/CyberShield/_internal/assets/branding/icons/cybershield.ico",
-)
-sub(p, "Property", Id="ARPPRODUCTICON", Value="CyberShieldIcon")
-sub(
-    p,
     "Package",
     InstallerVersion="500",
     Compressed="yes",
@@ -106,6 +99,13 @@ sub(
     InstallPrivileges="limited",
     Platform="x64",
 )
+sub(
+    p,
+    "Icon",
+    Id="CyberShieldIcon",
+    SourceFile="../../dist/CyberShield/_internal/assets/branding/icons/cybershield.ico",
+)
+sub(p, "Property", Id="ARPPRODUCTICON", Value="CyberShieldIcon")
 sub(
     p,
     "MajorUpgrade",
