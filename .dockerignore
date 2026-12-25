@@ -14,6 +14,9 @@
 !topics.py
 !models/
 !extension/
+!assets/
+!assets/branding/
+!assets/branding/**
 !requirements.txt
 !prepare_models.py
 !linux/
